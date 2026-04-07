@@ -15,9 +15,9 @@ env:
   IMAGE_NAMESPACE: ${{ github.repository_owner }}
 
 jobs:
-  build-and-push:
-    name: Build / ${{ matrix.name }}
-    runs-on: ubuntu-latest
+  build-amd64:
+    name: Build / ${{ matrix.name }} / amd64
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -45,13 +45,9 @@ jobs:
             workdir: v2/frontend
             dockerfile: v2/frontend/Dockerfile
             context: v2/frontend
-            platforms: linux/amd64,linux/arm64
     steps:
       - name: Checkout
         uses: actions/checkout@v5
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -73,14 +69,159 @@ jobs:
             type=sha,prefix=sha-
             type=raw,value=latest,enable=${{ github.ref_name == 'main' }}
 
-      - name: Build and push image
+      - name: Compute amd64 tags
+        id: platform-tags
+        env:
+          BASE_TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          {
+            echo 'tags<<EOF'
+            while IFS= read -r tag; do
+              [ -n "$tag" ] || continue
+              printf '%s-amd64\n' "$tag"
+            done <<< "$BASE_TAGS"
+            echo EOF
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build and push amd64 image
         uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
-          platforms: ${{ matrix.platforms }}
+          platforms: linux/amd64
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
+          tags: ${{ steps.platform-tags.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=${{ matrix.name }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+          cache-from: type=gha,scope=${{ matrix.name }}-amd64
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}-amd64
+
+  build-arm64:
+    name: Build / ${{ matrix.name }} / arm64
+    runs-on: ubuntu-24.04-arm
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: v1-controller
+            image_name: devbox-v1-controller
+            workdir: v1/controller
+            dockerfile: v1/controller/Dockerfile
+            context: v1/controller
+          - name: v2-controller
+            image_name: devbox-v2-controller
+            workdir: v2/controller
+            dockerfile: v2/controller/Dockerfile
+            context: v2/controller
+          - name: v1-frontend
+            image_name: devbox-v1-frontend
+            workdir: v1/frontend
+            dockerfile: v1/frontend/Dockerfile
+            context: v1/frontend
+          - name: v2-frontend
+            image_name: devbox-v2-frontend
+            workdir: v2/frontend
+            dockerfile: v2/frontend/Dockerfile
+            context: v2/frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/${{ matrix.image_name }}
+          tags: |
+            type=ref,event=branch
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable=${{ github.ref_name == 'main' }}
+
+      - name: Compute arm64 tags
+        id: platform-tags
+        env:
+          BASE_TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          {
+            echo 'tags<<EOF'
+            while IFS= read -r tag; do
+              [ -n "$tag" ] || continue
+              printf '%s-arm64\n' "$tag"
+            done <<< "$BASE_TAGS"
+            echo EOF
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build and push arm64 image
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/arm64
+          push: true
+          tags: ${{ steps.platform-tags.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.name }}-arm64
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}-arm64
+
+  merge-manifests:
+    name: Merge / ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    needs:
+      - build-amd64
+      - build-arm64
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: v1-controller
+            image_name: devbox-v1-controller
+          - name: v2-controller
+            image_name: devbox-v2-controller
+          - name: v1-frontend
+            image_name: devbox-v1-frontend
+          - name: v2-frontend
+            image_name: devbox-v2-frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/${{ matrix.image_name }}
+          tags: |
+            type=ref,event=branch
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable=${{ github.ref_name == 'main' }}
+
+      - name: Create multi-platform manifest
+        env:
+          BASE_TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          while IFS= read -r tag; do
+            [ -n "$tag" ] || continue
+            docker buildx imagetools create \
+              --tag "$tag" \
+              "${tag}-amd64" \
+              "${tag}-arm64"
+          done <<< "$BASE_TAGS"
