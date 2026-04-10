@@ -1,0 +1,49 @@
+# User-customizable values template for devbox-frontend.
+# This file is copied to /root/.sealos/cloud/values/core/devbox-frontend-values.yaml on first deploy.
+# Do not add cluster-discovered or platform-managed values here.
+# The following values are injected automatically by devbox-frontend-entrypoint.sh at deploy time:
+# - autoConfig.cloudDomain
+# - autoConfig.cloudPort
+# - autoConfig.certSecretName
+# - autoConfig.registryAddr
+# - autoConfig.jwtSecret
+# - autoConfig.regionUid
+# - autoConfig.databaseUrl
+# - autoConfig.sshDomain
+# - autoConfig.metricsUrl
+# - autoConfig.devboxDomainChallengeSecret
+# - autoConfig.nfsStorageClassName
+# Keep replicaCount, resources, env, feature flags, and other operator-managed business settings in this file.
+
+replicaCount: 1
+
+resources:
+  limits:
+    cpu: 2000m
+    memory: 2048Mi
+  requests:
+    cpu: 100m
+    memory: 128Mi
+
+env:
+  NODE_TLS_REJECT_UNAUTHORIZED: "1"
+  DOCUMENT_URL_ZH: "https://sealos.run/docs/overview/intro"
+  DOCUMENT_URL_EN: "https://sealos.io/docs/overview/intro"
+  PRIVACY_URL_ZH: "https://sealos.run/docs/msa/privacy-policy"
+  PRIVACY_URL_EN: "https://sealos.io/docs/msa/privacy-policy"
+  ACCOUNT_URL: "http://account-service.account-system.svc.cluster.local:2333"
+  ROOT_RUNTIME_NAMESPACE: "devbox-system"
+  CURRENCY_SYMBOL: "usd"
+  GPU_ENABLE: "false"
+  RETAG_SVC_URL: "http://devbox-service.devbox-system.svc.cluster.local:8092"
+  ENABLE_IMPORT_FEATURE: "false"
+  ENABLE_WEBIDE_FEATURE: "false"
+  DEVBOX_AFFINITY_ENABLE: "true"
+  ENABLE_ADVANCED_CONFIG: "false"
+  STORAGE_LIMIT: "10Gi"
+  CPU_SLIDE_MARK_LIST: "1,2,4,8,16"
+  MEMORY_SLIDE_MARK_LIST: "2,4,8,16,32"
+  WEBIDE_PORT: "9999"
+  GUIDE_ENABLED: "false"
+  FORCED_LANGUAGE: ""
+  CUSTOM_SCRIPTS: "[]"

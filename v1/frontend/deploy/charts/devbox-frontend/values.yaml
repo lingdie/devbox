@@ -1,0 +1,84 @@
+# Default values for the DevBox V1 frontend chart.
+# Auto-discovered values below are placeholders only; devbox-frontend-entrypoint.sh overrides them at deploy time.
+
+image: ghcr.io/sealos-apps/devbox-v1-frontend:latest
+imagePullPolicy: Always
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: "devbox-frontend"
+
+serviceAccount:
+  create: false
+  automount: true
+  annotations: {}
+  name: "default"
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext: {}
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1001
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+
+service:
+  type: ClusterIP
+  port: 3000
+  targetPort: 3000
+  annotations: {}
+
+config:
+  addr: ":3000"
+
+autoConfig:
+  cloudDomain: "127.0.0.1.nip.io"
+  cloudPort: ""
+  certSecretName: "wildcard-cert"
+  registryAddr: "sealos.hub:5000"
+  jwtSecret: ""
+  regionUid: ""
+  databaseUrl: ""
+  sshDomain: ""
+  metricsUrl: "http://vmselect-vm-stack-victoria-metrics-k8s-stack.vm.svc.cluster.local:8481/select/0/prometheus"
+  devboxDomainChallengeSecret: ""
+  nfsStorageClassName: "nfs-csi"
+
+livenessProbe:
+  httpGet:
+    path: /api/healthz
+    port: 3000
+  initialDelaySeconds: 15
+  periodSeconds: 20
+
+readinessProbe:
+  httpGet:
+    path: /api/healthz
+    port: 3000
+  initialDelaySeconds: 5
+  periodSeconds: 10
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity:
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values:
+                  - devbox-frontend
+          topologyKey: kubernetes.io/hostname
+
+volumes: []
+volumeMounts: []

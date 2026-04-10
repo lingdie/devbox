@@ -1,0 +1,4 @@
+1. Check the controller rollout:
+   kubectl rollout status {{ .Values.workload.kind | lower }}/{{ include "devbox-controller.fullname" . }} -n {{ .Release.Namespace }}
+2. Inspect the metrics service:
+   kubectl get svc {{ include "devbox-controller.fullname" . }}-metrics-service -n {{ .Release.Namespace }}

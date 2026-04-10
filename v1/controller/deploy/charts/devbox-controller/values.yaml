@@ -1,0 +1,79 @@
+# Default values for the DevBox V1 controller chart.
+# Auto-discovered registry settings below are placeholders only; devbox-controller-entrypoint.sh overrides them at deploy time.
+
+image: ghcr.io/sealos-apps/devbox-v1-controller:latest
+imagePullPolicy: Always
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: "devbox-controller"
+
+serviceAccount:
+  create: true
+  automount: true
+  annotations: {}
+  name: "devbox-controller-manager"
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+  readOnlyRootFilesystem: true
+
+service:
+  metricsPort: 8443
+
+metrics:
+  enabled: false
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}
+
+volumes: []
+
+volumeMounts: []
+
+autoConfig:
+  registryAddr: "sealos.hub:5000"
+  registryUser: "admin"
+  registryPassword: "passw0rd"
+
+workload:
+  kind: Deployment
+  replicas: 1
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+
+resources:
+  limits:
+    cpu: 500m
+    memory: 128Mi
+  requests:
+    cpu: 10m
+    memory: 64Mi
+
+controllerArgs:
+  metricsBindAddress: ":8443"
+  healthProbeBindAddress: ":8081"
+  leaderElect: true
+  requestCpuRate: 20
+  requestMemoryRate: 10
+  enablePodEphemeralStorageMatcher: false
+  enablePodAnnotationsMatcher: true
+  enablePodEnvMatcher: true
+  enablePodResourceMatcher: true

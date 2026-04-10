@@ -1,0 +1,117 @@
+# Default values for the DevBox V2 controller chart.
+# Auto-discovered registry settings below are placeholders only; devbox-controller-entrypoint.sh overrides them at deploy time.
+
+image: ghcr.io/sealos-apps/devbox-v2-controller:latest
+imagePullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: "devbox-controller"
+
+serviceAccount:
+  create: true
+  automount: true
+  annotations: {}
+  name: "devbox-controller-manager"
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: false
+  runAsUser: 0
+
+securityContext:
+  privileged: true
+  runAsUser: 0
+
+service:
+  metricsPort: 8443
+
+metrics:
+  enabled: false
+
+nodeSelector:
+  devbox.sealos.io/node: ""
+
+tolerations:
+- effect: NoSchedule
+  key: devbox.sealos.io/node
+  operator: Exists
+- effect: NoExecute
+  key: node.kubernetes.io/not-ready
+  operator: Exists
+- effect: NoExecute
+  key: node.kubernetes.io/unreachable
+  operator: Exists
+
+affinity: {}
+
+volumes:
+- hostPath:
+    path: /run/containerd
+    type: Directory
+  name: containerd-run-dir
+- hostPath:
+    path: /var/run/containerd
+    type: Directory
+  name: containerd-var-run-dir
+- hostPath:
+    path: /var/lib/containerd
+    type: Directory
+  name: containerd-dir
+- hostPath:
+    path: /var/lib/containerd-stargz-grpc
+    type: DirectoryOrCreate
+  name: stargz-dir
+- hostPath:
+    path: /etc/containerd/certs.d
+    type: Directory
+  name: hosts-dir
+- hostPath:
+    path: /tmp
+    type: Directory
+  name: tmp-dir
+
+volumeMounts:
+- mountPath: /run/containerd
+  name: containerd-run-dir
+- mountPath: /var/run/containerd
+  name: containerd-var-run-dir
+- mountPath: /var/lib/containerd
+  mountPropagation: Bidirectional
+  name: containerd-dir
+- mountPath: /var/lib/containerd-stargz-grpc
+  mountPropagation: Bidirectional
+  name: stargz-dir
+- mountPath: /etc/containerd/certs.d
+  name: hosts-dir
+- mountPath: /tmp
+  name: tmp-dir
+
+autoConfig:
+  registryAddr: "sealos.hub:5000"
+  registryUser: "admin"
+  registryPassword: "passw0rd"
+
+workload:
+  kind: DaemonSet
+  replicas: 1
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+
+resources:
+  limits:
+    cpu: 1500m
+    memory: 2000Mi
+  requests:
+    cpu: 100m
+    memory: 640Mi
+
+controllerArgs:
+  metricsBindAddress: ":8443"
+  healthProbeBindAddress: ":8081"
+  enableBlockIoResource: true

@@ -1,0 +1,5 @@
+apiVersion: v2
+name: devbox-frontend
+description: Helm chart for the DevBox V1 frontend
+version: 0.1.0
+appVersion: "latest"

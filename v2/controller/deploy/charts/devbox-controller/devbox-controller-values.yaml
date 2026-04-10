@@ -1,0 +1,21 @@
+# User-customizable values template for devbox-controller.
+# This file is copied to /root/.sealos/cloud/values/core/devbox-controller-values.yaml on first deploy.
+# Do not add cluster-discovered or platform-managed values here.
+# The following values are injected automatically by devbox-controller-entrypoint.sh at deploy time:
+# - autoConfig.registryAddr
+# - autoConfig.registryUser
+# - autoConfig.registryPassword
+# Keep workload sizing, resource requests, and controller feature flags in this file.
+
+resources:
+  limits:
+    cpu: 1500m
+    memory: 2000Mi
+  requests:
+    cpu: 100m
+    memory: 640Mi
+
+controllerArgs:
+  metricsBindAddress: ":8443"
+  healthProbeBindAddress: ":8081"
+  enableBlockIoResource: true

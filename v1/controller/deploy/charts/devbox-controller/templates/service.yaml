@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: devbox-controller-manager-metrics-service
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "devbox-controller.labels" . | nindent 4 }}
+spec:
+  ports:
+    - name: https
+      port: {{ .Values.service.metricsPort }}
+      protocol: TCP
+      targetPort: {{ .Values.service.metricsPort }}
+  selector:
+    {{- include "devbox-controller.v1MatchLabels" . | nindent 4 }}

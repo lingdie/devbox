@@ -1,0 +1,91 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: devbox-controller-manager
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "devbox-controller.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.workload.replicas }}
+  selector:
+    matchLabels:
+      {{- include "devbox-controller.v1MatchLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        kubectl.kubernetes.io/default-container: manager
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "devbox-controller.v1MatchLabels" . | nindent 8 }}
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "devbox-controller.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: manager
+          image: {{ .Values.image | quote }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          command:
+            - /manager
+          args:
+            - --metrics-bind-address={{ .Values.controllerArgs.metricsBindAddress }}
+            {{- if .Values.controllerArgs.leaderElect }}
+            - --leader-elect
+            {{- end }}
+            - --health-probe-bind-address={{ .Values.controllerArgs.healthProbeBindAddress }}
+            - --request-cpu-rate={{ .Values.controllerArgs.requestCpuRate }}
+            - --request-memory-rate={{ .Values.controllerArgs.requestMemoryRate }}
+            - --enable-pod-ephemeral-storage-matcher={{ .Values.controllerArgs.enablePodEphemeralStorageMatcher }}
+            - --enable-pod-expected-annotations-matcher={{ .Values.controllerArgs.enablePodAnnotationsMatcher }}
+            - --enable-pod-env-matcher={{ .Values.controllerArgs.enablePodEnvMatcher }}
+            - --enable-pod-extra-resource-matcher={{ .Values.controllerArgs.enablePodResourceMatcher }}
+            - --registry-addr={{ .Values.autoConfig.registryAddr }}
+            - --registry-user={{ .Values.autoConfig.registryUser }}
+            - --registry-password={{ .Values.autoConfig.registryPassword }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8081
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8081
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          {{- with .Values.volumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.volumes }}
+      volumes:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      terminationGracePeriodSeconds: 10

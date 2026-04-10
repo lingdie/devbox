@@ -1,0 +1,169 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "devbox-frontend.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: {{ include "devbox-frontend.name" . }}
+    {{- include "devbox-frontend.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: {{ include "devbox-frontend.name" . }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 25%
+      maxSurge: 25%
+  template:
+    metadata:
+      labels:
+        app: {{ include "devbox-frontend.name" . }}
+        {{- include "devbox-frontend.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "devbox-frontend.serviceAccountName" . }}
+      {{- with .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      initContainers:
+        - name: {{ include "devbox-frontend.name" . }}-init
+          image: {{ .Values.image | quote }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          env:
+            - name: DATABASE_URL
+              value: {{ .Values.autoConfig.databaseUrl | quote }}
+          command:
+            - sh
+            - -c
+          args:
+            - |-
+              cd /app
+              MIGRATION="20260125094114_add_template_repository_kind"
+              HAS_MIGRATION=$(psql "$DATABASE_URL" -tAc "SELECT 1 FROM _prisma_migrations WHERE migration_name='${MIGRATION}' AND rolled_back_at IS NULL LIMIT 1;")
+              if [ "$HAS_MIGRATION" = "1" ]; then
+                prisma migrate deploy
+                exit 0
+              fi
+              HAS_ENUM=$(psql "$DATABASE_URL" -tAc "SELECT 1 FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid WHERE t.typname IN ('TemplateRepositoryKind','template_repository_kind') AND e.enumlabel = 'SERVICE' LIMIT 1;")
+              if [ "$HAS_ENUM" = "1" ]; then
+                prisma migrate resolve --applied "$MIGRATION"
+              fi
+              prisma migrate deploy
+      containers:
+        - name: {{ include "devbox-frontend.name" . }}
+          image: {{ .Values.image | quote }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          env:
+            - name: NODE_TLS_REJECT_UNAUTHORIZED
+              value: {{ .Values.env.NODE_TLS_REJECT_UNAUTHORIZED | quote }}
+            - name: DOCUMENT_URL_ZH
+              value: {{ .Values.env.DOCUMENT_URL_ZH | quote }}
+            - name: DOCUMENT_URL_EN
+              value: {{ .Values.env.DOCUMENT_URL_EN | quote }}
+            - name: PRIVACY_URL_ZH
+              value: {{ .Values.env.PRIVACY_URL_ZH | quote }}
+            - name: PRIVACY_URL_EN
+              value: {{ .Values.env.PRIVACY_URL_EN | quote }}
+            - name: SEALOS_DOMAIN
+              value: {{ .Values.autoConfig.cloudDomain | quote }}
+            - name: INGRESS_SECRET
+              value: {{ .Values.autoConfig.certSecretName | quote }}
+            - name: REGISTRY_ADDR
+              value: {{ .Values.autoConfig.registryAddr | quote }}
+            - name: DEVBOX_AFFINITY_ENABLE
+              value: {{ .Values.env.DEVBOX_AFFINITY_ENABLE | quote }}
+            - name: MONITOR_URL
+              value: {{ .Values.env.MONITOR_URL | quote }}
+            - name: SQUASH_ENABLE
+              value: {{ .Values.env.SQUASH_ENABLE | quote }}
+            - name: ACCOUNT_URL
+              value: {{ .Values.env.ACCOUNT_URL | quote }}
+            - name: ROOT_RUNTIME_NAMESPACE
+              value: {{ .Values.env.ROOT_RUNTIME_NAMESPACE | quote }}
+            - name: INGRESS_DOMAIN
+              value: {{ .Values.autoConfig.cloudDomain | quote }}
+            - name: CURRENCY_SYMBOL
+              value: {{ .Values.env.CURRENCY_SYMBOL | quote }}
+            - name: GPU_ENABLE
+              value: {{ .Values.env.GPU_ENABLE | quote }}
+            - name: PRIVACY_URL
+              value: {{ .Values.env.PRIVACY_URL | quote }}
+            - name: RETAG_SVC_URL
+              value: {{ .Values.env.RETAG_SVC_URL | quote }}
+            - name: JWT_SECRET
+              value: {{ .Values.autoConfig.jwtSecret | quote }}
+            - name: REGION_UID
+              value: {{ .Values.autoConfig.regionUid | quote }}
+            - name: DATABASE_URL
+              value: {{ .Values.autoConfig.databaseUrl | quote }}
+            - name: ENABLE_IMPORT_FEATURE
+              value: {{ .Values.env.ENABLE_IMPORT_FEATURE | quote }}
+            - name: ENABLE_WEBIDE_FEATURE
+              value: {{ .Values.env.ENABLE_WEBIDE_FEATURE | quote }}
+            - name: ENABLE_ADVANCED_CONFIG
+              value: {{ default "" .Values.env.ENABLE_ADVANCED_CONFIG | quote }}
+            - name: ENABLE_ADVANCED_ENV_AND_CONFIGMAP
+              value: {{ default "" .Values.env.ENABLE_ADVANCED_ENV_AND_CONFIGMAP | quote }}
+            - name: ENABLE_ADVANCED_NFS
+              value: {{ default "" .Values.env.ENABLE_ADVANCED_NFS | quote }}
+            - name: ENABLE_ADVANCED_SHARED_MEMORY
+              value: {{ default "" .Values.env.ENABLE_ADVANCED_SHARED_MEMORY | quote }}
+            - name: STORAGE_DEFAULT
+              value: {{ default "" .Values.env.STORAGE_DEFAULT | quote }}
+            - name: NFS_STORAGE_CLASS_NAME
+              value: {{ .Values.autoConfig.nfsStorageClassName | quote }}
+            - name: NFS_MAX_SIZE
+              value: {{ default "" .Values.env.NFS_MAX_SIZE | quote }}
+            - name: WEBIDE_PORT
+              value: {{ default "" .Values.env.WEBIDE_PORT | quote }}
+            - name: DEVBOX_DOMAIN_CHALLENGE_SECRET
+              value: {{ .Values.autoConfig.devboxDomainChallengeSecret | quote }}
+            - name: GUIDE_ENABLED
+              value: {{ default "" .Values.env.GUIDE_ENABLED | quote }}
+            - name: FORCED_LANGUAGE
+              value: {{ default "" .Values.env.FORCED_LANGUAGE | quote }}
+            - name: CUSTOM_SCRIPTS
+              value: {{ default "" .Values.env.CUSTOM_SCRIPTS | quote }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          livenessProbe:
+            {{- toYaml .Values.livenessProbe | nindent 12 }}
+          readinessProbe:
+            {{- toYaml .Values.readinessProbe | nindent 12 }}
+          volumeMounts:
+            - name: devbox-frontend-volume
+              mountPath: /config.yaml
+              subPath: config.yaml
+            {{- with .Values.volumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+      affinity:
+        {{- toYaml .Values.affinity | nindent 8 }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      volumes:
+        - name: devbox-frontend-volume
+          configMap:
+            name: {{ include "devbox-frontend.fullname" . }}-config
+        {{- with .Values.volumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}

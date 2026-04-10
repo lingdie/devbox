@@ -1,0 +1,5 @@
+apiVersion: v2
+name: devbox-controller
+description: Helm chart for the DevBox V2 controller
+version: 0.1.0
+appVersion: "latest"

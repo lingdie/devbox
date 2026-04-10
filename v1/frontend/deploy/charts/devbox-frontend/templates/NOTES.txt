@@ -1,0 +1,4 @@
+1. Get the application URL from the `App` resource in `app-system`:
+   kubectl get app devbox -n app-system -o yaml
+2. Check rollout status:
+   kubectl rollout status deployment/{{ include "devbox-frontend.fullname" . }} -n {{ .Release.Namespace }}
