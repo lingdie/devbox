@@ -43,13 +43,18 @@ Common v2 frontend settings include:
 - `ACCOUNT_URL`
 - `METRICS_URL`; the metrics SDK expects a Prometheus-compatible query endpoint, for example the VictoriaMetrics select service at `http://vmselect-vm-stack-victoria-metrics-k8s-stack.vm.svc.cluster.local:8481/select/0/prometheus`
 - `DATABASE_URL`
+- `DATABASE_PROVIDER`
 - `REGISTRY_ADDR`, `REGISTRY_USER`, `REGISTRY_PASSWORD`
 - `GPU_ENABLE`
 - `GPU_SCHEDULER_MODE`, with `native` and `hami` supported
+- `DEVBOX_RUNTIME_CLASS_NAME`, the RuntimeClass written by v2 frontend create flows; default `devbox-runtime`, with `devbox-stargz-runtime` available when the cluster has the matching runtime handler and snapshotter
 - `ENABLED_IDES`
 - `ENABLE_ADVANCED_CONFIG`; set it to `true` to show advanced env and ConfigMap editing in the frontend
+- `ENABLE_ADVANCED_ENV_AND_CONFIGMAP`, `ENABLE_ADVANCED_NFS`, and `ENABLE_ADVANCED_SHARED_MEMORY` are kept in the chart and template for deployment compatibility; current v2 UI gating reads `ENABLE_ADVANCED_CONFIG`
 - `STORAGE_LIMIT`
 - `APP_LAUNCHPAD_URL`
+- `GUIDE_ENABLED`
+- `FORCED_LANGUAGE`
 - `DEVBOX_DOMAIN_CHALLENGE_SECRET`
 
 Registry retagging requires HTTPS registry access from the frontend route handlers.
@@ -77,6 +82,8 @@ make test
 make build
 ```
 
+The v2 server reads create defaults from its YAML config. `devbox.createDefaults.runtimeClassName` controls the RuntimeClass written by server-side create requests and defaults to `devbox-runtime`.
+
 Gateway checks:
 
 ```bash
@@ -91,7 +98,14 @@ make build
 
 ## Troubleshooting
 
+- Create DevBox click does nothing and the browser console shows
+  `function is not declare`: the customer Desktop likely does not provide the
+  `account.getWorkspaceQuota` bridge. The v2 frontend should skip the
+  client-side quota guard through `utils/workspaceQuota.ts`; verify the deployed
+  image includes that adapter and that later failures, if any, come from
+  `/api/createDevbox` or Kubernetes quota enforcement.
 - GPU inventory missing: check `GPU_ENABLE`, `GPU_SCHEDULER_MODE`, and the `node-system/node-gpu-info` ConfigMap.
+- DevBox pods fail after changing RuntimeClass: confirm the cluster has the matching RuntimeClass, runtime handler, and snapshotter installed; the controller manifest creates the RuntimeClass objects, but node runtime support must exist separately.
 - Quota errors look like permissions errors: inspect `services/backend/response.ts` mapping and the raw Kubernetes status message.
 - Advanced env or ConfigMap UI missing: check `/api/getEnv` and confirm `enableAdvancedConfig` is `true`, then verify the Deployment has `ENABLE_ADVANCED_CONFIG=true`.
 - ConfigMap edits do not appear in the workspace: restart the DevBox after update.

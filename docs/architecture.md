@@ -32,6 +32,13 @@ v2 frontend changes should preserve:
 - `mergeBaseImageTopLayer` handling for create/edit YAML generation.
 - `@labring/sealos-shared-sdk` quota guard behavior in create/edit UI.
 
+The v2 frontend wraps the Desktop SDK passed into `QuotaGuardProvider` with a
+small compatibility adapter. If the customer Desktop does not declare
+`account.getWorkspaceQuota` and replies with `function is not declare`, the
+frontend treats workspace quota as unsupported for the session and bypasses only
+the client-side quota guard. Environments with the bridge still use the shared
+SDK quota dialog, and backend/Kubernetes quota enforcement remains unchanged.
+
 ## GPU Scheduling
 
 GPU frontend logic supports two scheduler modes:
@@ -40,6 +47,10 @@ GPU frontend logic supports two scheduler modes:
 - `hami`: writes the `nvidia.com/use-gputype` annotation and uses alias-defined resource keys.
 
 GPU prices and inventory come from the `node-system/node-gpu-info` ConfigMap plus account resource price data. The frontend keeps alias metadata such as display names, icons, resource keys, product names, and node names so create/edit/detail screens can round-trip existing DevBoxes.
+
+## RuntimeClass Routing
+
+v2 DevBox CRs carry `spec.runtimeClassName`, and the controller copies that value into the reconciled Pod spec. The default frontend-created RuntimeClass comes from `DEVBOX_RUNTIME_CLASS_NAME`, while server-created DevBoxes use `devbox.createDefaults.runtimeClassName` from the server YAML config. Empty values fall back to `devbox-runtime`.
 
 ## ConfigMap Mounts
 

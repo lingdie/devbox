@@ -17,6 +17,7 @@ import { usePriceStore } from '@/stores/price';
 import { useGlobalStore } from '@/stores/global';
 import { getLangStore, setLangStore } from '@/utils/cookie';
 import { cleanSession, setSessionToSessionStorage } from '@/utils/user';
+import { createQuotaCompatibleSealosApp } from '@/utils/workspaceQuota';
 
 import { Toaster } from '@labring/sealos-ui/sonner';
 import RouteHandlerProvider from '@/components/providers/MyRouteHandlerProvider';
@@ -40,6 +41,7 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
 
   const [init, setInit] = useState(false);
   const [refresh, setRefresh] = useState(false);
+  const [quotaCompatibleSealosApp, setQuotaCompatibleSealosApp] = useState<typeof sealosApp>();
   const locale = useLocale();
 
   const getSession = useCallback(() => {
@@ -49,6 +51,7 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
   // init session
   useEffect(() => {
     const response = createSealosApp();
+    setQuotaCompatibleSealosApp(createQuotaCompatibleSealosApp(sealosApp));
     (async () => {
       try {
         const newSession = JSON.stringify(await sealosApp.getSession());
@@ -149,7 +152,7 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
   }, [router, searchParams]);
 
   return (
-    <QuotaGuardProvider getSession={getSession} sealosApp={sealosApp}>
+    <QuotaGuardProvider getSession={getSession} sealosApp={quotaCompatibleSealosApp}>
       <RouteHandlerProvider>
         <ConfirmChild />
         <Toaster />

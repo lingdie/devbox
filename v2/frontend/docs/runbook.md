@@ -23,11 +23,18 @@ REGION_UID='<region uid>'
 DATABASE_URL='<template database url>'
 METRICS_URL='http://vmselect-vm-stack-victoria-metrics-k8s-stack.vm.svc.cluster.local:8481/select/0/prometheus'
 STORAGE_LIMIT='20Gi'
+DEVBOX_RUNTIME_CLASS_NAME='devbox-runtime'
+GPU_SCHEDULER_MODE='native'
 APP_LAUNCHPAD_URL='http://applaunchpad-frontend.applaunchpad-frontend.svc.cluster.local:3000/api/v1alpha'
 ENABLE_ADVANCED_CONFIG='true'
 ```
 
 Do not commit real `.env.*.local` secrets.
+
+The template also documents deployment compatibility and optional UI switches:
+`DATABASE_PROVIDER`, `ENABLED_IDES`, `ENABLE_ADVANCED_ENV_AND_CONFIGMAP`,
+`ENABLE_ADVANCED_NFS`, `ENABLE_ADVANCED_SHARED_MEMORY`, `GUIDE_ENABLED`, and
+`FORCED_LANGUAGE`.
 
 `REGISTRY_ADDR` is used over HTTPS for backend retag requests. It may be set as
 `hub.example.com`; the frontend server adds `https://` when no scheme is
@@ -93,6 +100,16 @@ Template repository create/update depends on:
 If retagging fails immediately with `Registry HTTP endpoints are not supported`,
 remove the `http://` scheme from `REGISTRY_ADDR` or switch it to an HTTPS
 registry endpoint.
+
+## Desktop Quota Bridge Compatibility
+
+Create, import, and create-page submit actions use the shared SDK quota guard.
+Some customer Desktop deployments do not declare `account.getWorkspaceQuota` and
+reply with `function is not declare`; in that case `utils/workspaceQuota.ts`
+caches the unsupported signal and returns an empty quota list so the guarded
+action can continue. Do not add an env switch for this case. If creation still
+fails after the click reaches the create page or `/api/createDevbox`, inspect the
+API response and Kubernetes quota state separately.
 
 ## Cluster 70 Notes
 
