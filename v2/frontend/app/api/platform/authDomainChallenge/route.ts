@@ -2,14 +2,59 @@ import type { NextRequest } from 'next/server';
 import { customAlphabet } from 'nanoid';
 import crypto from 'crypto';
 import { jsonRes } from '@/services/backend/response';
+import { authSession } from '@/services/backend/auth';
+import { getK8s } from '@/services/backend/kubernetes';
+import { ERROR_ENUM } from '@/services/error';
+import {
+  fetchHttpChallengeUrlByHost,
+  fetchHttpsChallengeUrlByHost,
+  formatChallengeHost,
+  getSafeHttpsRedirectUrl,
+  resolveChallengeHosts,
+  sanitizeChallengeDomain
+} from '@/services/backend/domainChallenge';
 
 export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
 
 const nanoid = customAlphabet('abcdefghijklmnopqrstuvwxyz0123456789', 16);
 
 export interface AuthDomainChallengeParams {
   customDomain: string;
 }
+
+const getChallengePath = (token: string) => `/api/.well-known/devbox-domain-challenge/${token}`;
+
+const authenticateRequest = async (request: NextRequest) => {
+  const kubeconfig = await authSession(request.headers);
+  const { k8sCore, namespace } = await getK8s({ kubeconfig });
+  await k8sCore.listNamespacedService(
+    namespace,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    1
+  );
+};
+
+const getAuthErrorCode = (error: any) => {
+  if (error === ERROR_ENUM.unAuthorization) return 401;
+
+  const statusCode =
+    error?.body?.code ||
+    error?.response?.status ||
+    error?.response?.statusCode ||
+    error?.status ||
+    error?.statusCode;
+
+  if (statusCode === 401 || statusCode === 403) {
+    return statusCode;
+  }
+
+  return null;
+};
 
 function isTimestampValid(timestamp: number, maxAge: number = 600): boolean {
   const now = Math.floor(Date.now() / 1000);
@@ -19,6 +64,23 @@ function isTimestampValid(timestamp: number, maxAge: number = 600): boolean {
 
 export async function POST(request: NextRequest) {
   try {
+    try {
+      await authenticateRequest(request);
+    } catch (authError) {
+      const authErrorCode = getAuthErrorCode(authError);
+      if (!authErrorCode) {
+        throw authError;
+      }
+
+      return jsonRes({
+        code: authErrorCode,
+        error: {
+          code: authErrorCode === 403 ? 'FORBIDDEN' : 'UNAUTHORIZED',
+          message: authErrorCode === 403 ? 'Insufficient permissions' : 'Authentication required'
+        }
+      });
+    }
+
     const { customDomain } = (await request.json()) as AuthDomainChallengeParams;
 
     if (!customDomain) {
@@ -27,169 +89,203 @@ export async function POST(request: NextRequest) {
         error: 'Missing required parameter: customDomain'
       });
     }
-    const token = nanoid();
 
-    const challengeUrl = `http://${customDomain}/api/.well-known/devbox-domain-challenge/${token}`;
-
-    console.log('Attempting domain challenge:', challengeUrl);
-
-    try {
-      // Make HTTP request to user's domain
-      const response = await fetch(challengeUrl, {
-        method: 'GET',
-        headers: {
-          'User-Agent': 'Sealos-Devbox-Domain-Verifier/1.0'
-        },
-        // Set timeout to 10 seconds
-        signal: AbortSignal.timeout(10000)
-      });
-
-      if (!response.ok) {
-        return jsonRes({
-          code: 400,
-          error: {
-            code: 'CHALLENGE_REQUEST_FAILED',
-            message: `Challenge request failed with status: ${response.status}`,
-            status: response.status,
-            url: challengeUrl
-          }
-        });
-      }
-
-      const challengeResponse = await response.json();
-      const challengeData = challengeResponse.data || challengeResponse; // Handle both formats
-
-      // Validate required fields
-      if (
-        !challengeData.signature ||
-        !challengeData.host ||
-        !challengeData.token ||
-        !challengeData.timestamp ||
-        !challengeData.service
-      ) {
-        return jsonRes({
-          code: 400,
-          error: {
-            code: 'INVALID_CHALLENGE_RESPONSE',
-            message:
-              'Challenge response missing required fields (signature, host, token, timestamp, service)',
-            response: challengeResponse
-          }
-        });
-      }
-
-      // Validate timestamp to prevent replay attacks
-      if (!isTimestampValid(challengeData.timestamp)) {
-        return jsonRes({
-          code: 400,
-          error: {
-            code: 'TIMESTAMP_EXPIRED',
-            message: 'Challenge response timestamp is expired or invalid',
-            timestamp: challengeData.timestamp,
-            now: Math.floor(Date.now() / 1000)
-          }
-        });
-      }
-
-      // Validate service field
-      if (challengeData.service !== 'devbox') {
-        return jsonRes({
-          code: 400,
-          error: {
-            code: 'INVALID_SERVICE',
-            message: 'Challenge response service field mismatch',
-            expected: 'devbox',
-            received: challengeData.service
-          }
-        });
-      }
-
-      // Verify the signature using the same format as the challenge endpoint
-      const secret =
-        process.env.DEVBOX_DOMAIN_CHALLENGE_SECRET || 'default-dev-secret-change-in-production';
-
-      const signatureData = `${challengeData.host}:${challengeData.token}:${challengeData.timestamp}:${challengeData.service}:${challengeData.isProxy}`;
-      const expectedSignature = crypto
-        .createHmac('sha256', secret)
-        .update(signatureData)
-        .digest('hex');
-
-      if (challengeData.signature !== expectedSignature) {
-        return jsonRes({
-          code: 400,
-          error: {
-            code: 'SIGNATURE_VERIFICATION_FAILED',
-            message: 'Domain challenge signature verification failed',
-            expected: expectedSignature,
-            received: challengeData.signature,
-            signatureData
-          }
-        });
-      }
-
-      // Verify that the token matches what we sent
-      if (challengeData.token !== token) {
-        return jsonRes({
-          code: 400,
-          error: {
-            code: 'TOKEN_MISMATCH',
-            message: 'Challenge token mismatch',
-            expected: token,
-            received: challengeData.token
-          }
-        });
-      }
-
-      // Verify that the host matches the custom domain
-      if (challengeData.host !== customDomain) {
-        return jsonRes({
-          code: 400,
-          error: {
-            code: 'HOST_MISMATCH',
-            message: 'Challenge host mismatch',
-            expected: customDomain,
-            received: challengeData.host
-          }
-        });
-      }
-
-      console.log('Domain challenge successful for:', customDomain);
-
-      return jsonRes({
-        data: {
-          verified: true,
-          domain: customDomain,
-          challengeUrl,
-          proxy: {
-            isProxy: challengeData.isProxy || false
-          }
-        },
-        message: 'Domain ownership verified successfully'
-      });
-    } catch (fetchError: any) {
-      console.log('Domain challenge fetch error:', fetchError);
-
-      if (fetchError.name === 'TimeoutError') {
-        return jsonRes({
-          code: 400,
-          error: {
-            code: 'CHALLENGE_TIMEOUT',
-            message: `Challenge request timeout for domain: ${customDomain}`,
-            url: challengeUrl
-          }
-        });
-      }
-
+    const verifiedDomain = sanitizeChallengeDomain(customDomain);
+    if (!verifiedDomain) {
       return jsonRes({
         code: 400,
         error: {
-          code: 'CHALLENGE_NETWORK_ERROR',
-          message: `Network error during challenge request: ${fetchError.message}`,
-          url: challengeUrl,
-          originalError: fetchError.code || fetchError.name
+          code: 'INVALID_CUSTOM_DOMAIN',
+          message: 'customDomain must be a public hostname without port, path, query, or fragment'
         }
       });
     }
+
+    const token = nanoid();
+    const challengePath = getChallengePath(token);
+    const { nonPublicHost, resolvedHosts } = await resolveChallengeHosts(verifiedDomain);
+
+    if (nonPublicHost) {
+      return jsonRes({
+        code: 400,
+        error: {
+          code: 'PRIVATE_ADDRESS_NOT_ALLOWED',
+          message: 'customDomain must not resolve to a private or reserved address'
+        }
+      });
+    }
+
+    if (resolvedHosts.length === 0) {
+      return jsonRes({
+        code: 400,
+        error: {
+          code: 'DOMAIN_RESOLVE_FAILED',
+          message: 'customDomain must resolve to a public A or AAAA record'
+        }
+      });
+    }
+
+    const challengeTargets = resolvedHosts.map((host) => ({
+      host,
+      url: `http://${formatChallengeHost(host)}${challengePath}`
+    }));
+
+    console.log(
+      'URLs to attempt for domain',
+      verifiedDomain,
+      ':',
+      challengeTargets.map((target) => target.url)
+    );
+
+    let response: Response | null = null;
+    let challengeUrl: string | null = null;
+
+    for (const { host, url } of challengeTargets) {
+      console.log('Attempting domain challenge:', url);
+      challengeUrl = url;
+
+      response = await fetchHttpChallengeUrlByHost(host, verifiedDomain, challengePath).catch(
+        () => null
+      );
+
+      const httpsRedirectUrl = response
+        ? getSafeHttpsRedirectUrl(response, verifiedDomain, challengePath)
+        : null;
+
+      if (httpsRedirectUrl) {
+        challengeUrl = httpsRedirectUrl;
+        response = await fetchHttpsChallengeUrlByHost(httpsRedirectUrl, verifiedDomain, host).catch(
+          () => null
+        );
+      }
+
+      if (response?.ok) {
+        break;
+      }
+    }
+
+    if (!response) {
+      return jsonRes({
+        code: 400,
+        error: {
+          code: 'CHALLENGE_REQUEST_FAILED',
+          message: 'Challenge request failed',
+          status: 400,
+          url: challengeUrl
+        }
+      });
+    }
+
+    if (!response.ok) {
+      return jsonRes({
+        code: 400,
+        error: {
+          code: 'CHALLENGE_REQUEST_FAILED',
+          message: `Challenge request failed with status: ${response.status}`,
+          status: response.status,
+          url: challengeUrl
+        }
+      });
+    }
+
+    const challengeResponse = await response.json();
+    const challengeData = challengeResponse.data || challengeResponse;
+
+    if (
+      !challengeData.signature ||
+      !challengeData.host ||
+      !challengeData.token ||
+      !challengeData.timestamp ||
+      !challengeData.service
+    ) {
+      return jsonRes({
+        code: 400,
+        error: {
+          code: 'INVALID_CHALLENGE_RESPONSE',
+          message:
+            'Challenge response missing required fields (signature, host, token, timestamp, service)'
+        }
+      });
+    }
+
+    if (!isTimestampValid(challengeData.timestamp)) {
+      return jsonRes({
+        code: 400,
+        error: {
+          code: 'TIMESTAMP_EXPIRED',
+          message: 'Challenge response timestamp is expired or invalid'
+        }
+      });
+    }
+
+    if (challengeData.service !== 'devbox') {
+      return jsonRes({
+        code: 400,
+        error: {
+          code: 'INVALID_SERVICE',
+          message: 'Challenge response service field mismatch',
+          expected: 'devbox',
+          received: challengeData.service
+        }
+      });
+    }
+
+    const secret =
+      process.env.DEVBOX_DOMAIN_CHALLENGE_SECRET || 'default-dev-secret-change-in-production';
+
+    const signatureData = `${challengeData.host}:${challengeData.token}:${challengeData.timestamp}:${challengeData.service}:${challengeData.isProxy}`;
+    const expectedSignature = crypto
+      .createHmac('sha256', secret)
+      .update(signatureData)
+      .digest('hex');
+
+    if (challengeData.signature !== expectedSignature) {
+      return jsonRes({
+        code: 400,
+        error: {
+          code: 'SIGNATURE_VERIFICATION_FAILED',
+          message: 'Domain challenge signature verification failed'
+        }
+      });
+    }
+
+    if (challengeData.token !== token) {
+      return jsonRes({
+        code: 400,
+        error: {
+          code: 'TOKEN_MISMATCH',
+          message: 'Challenge token mismatch',
+          expected: token,
+          received: challengeData.token
+        }
+      });
+    }
+
+    if (challengeData.host !== verifiedDomain) {
+      return jsonRes({
+        code: 400,
+        error: {
+          code: 'HOST_MISMATCH',
+          message: 'Challenge host mismatch',
+          expected: verifiedDomain,
+          received: challengeData.host
+        }
+      });
+    }
+
+    console.log('Domain challenge successful for:', verifiedDomain);
+
+    return jsonRes({
+      data: {
+        verified: true,
+        domain: verifiedDomain,
+        challengeUrl,
+        proxy: {
+          isProxy: challengeData.isProxy || false
+        }
+      },
+      message: 'Domain ownership verified successfully'
+    });
   } catch (error: any) {
     console.log('Domain challenge error:', error);
     return jsonRes({
