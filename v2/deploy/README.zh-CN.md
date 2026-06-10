@@ -30,7 +30,7 @@
 
 所有 workload 都部署到 Helm release namespace。默认 namespace 是 `devbox-system`。
 
-Sealos App CR 的 namespace 单独可配，默认跟随 Helm release namespace，即 `devbox-system/devbox`。
+Sealos App CR 固定在共享的 `app-system` namespace，即 `app-system/devbox`。
 
 ## Values
 
@@ -41,6 +41,16 @@ Sealos App CR 的 namespace 单独可配，默认跟随 Helm release namespace�
 ```
 
 为了兼容迁移，同目录下匹配 `devbox-v2-*-values.yaml` 的文件也会按稳定顺序加载。v1 的 `devbox-v1-values.yaml` 不会被加载。
+
+Helm values 优先级是：
+
+1. 安装固定的 `--set-string` 值，例如 `app.namespace=app-system`
+2. 额外的 `HELM_OPTS`
+3. `install.sh` 写入的 runtime values
+4. `/root/.sealos/cloud/values/apps/devbox` 下的 app values
+5. global values 和 chart defaults
+
+`install.sh` 会按显式环境变量、app values、Sealos 配置、已有 v2 资源和内置默认值解析 runtime values，然后把解析结果写入临时 Helm values。这样既能自动注入集群默认值，也能保留 app values 里的标量覆盖项，并避免旧版生成的空字段把探测值清空。与旧版生成默认值完全相同的字段会在 runtime 解析时视为未设置。Sealos App namespace（`app-system`）和 frontend runtime namespace 这类安装固定值仍会在用户 values 后传入。
 
 `install.sh` 会注入平台派生值，包括：
 
@@ -80,7 +90,7 @@ python3 /Users/cuisongliu/.codex/skills/sealos-app-source-audit/scripts/audit_se
 ## 打包流程
 
 1. 构建并发布 v2 runtime images 的 amd64/arm64 版本。
-2. 更新 `charts/devbox-v2/values.yaml` 和 `charts/devbox-v2/devbox-v2-values.yaml` 中的镜像仓库和 tag。
+2. 更新 `charts/devbox-v2/values.yaml` 中的镜像仓库和 tag。
 3. 执行 `./scripts/sync-crds.sh`。
 4. 执行 `sealos registry save --registry-dir=registry --arch <arch> .`。
 5. 构建 `Kubefile`，产出最终 `devbox-v2-cluster` 镜像。

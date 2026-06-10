@@ -58,9 +58,8 @@ The unified v2 Sealos app package lives under `v2/deploy`. Its main Helm chart
 renders controller and frontend resources, and vendors `server`, `httpgate`, and
 `sshgate` as subcharts. The install entrypoint reads app overrides from
 `/root/.sealos/cloud/values/apps/devbox/devbox-v2-values.yaml`, defaults the
-release namespace to `devbox-system`, and defaults the App CR to the release
-namespace while keeping it value-configurable. Helm does not own shared
-namespaces.
+release namespace to `devbox-system`, and keeps the Sealos App CR fixed at
+`app-system/devbox`. Helm does not own shared namespaces.
 
 During migration, `install.sh` uninstalls or deletes the old frontend, server,
 HTTP gateway, and SSH gateway deploy surfaces before deploying the unified

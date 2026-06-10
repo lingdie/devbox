@@ -91,7 +91,14 @@ python3 /Users/cuisongliu/.codex/skills/sealos-app-source-audit/scripts/audit_se
 Cluster installs read app values from
 `/root/.sealos/cloud/values/apps/devbox/devbox-v2-values.yaml`. The default
 release namespace is `devbox-system`; override `NAMESPACE` only when the cluster
-is intentionally merging all DevBox v2 components into another namespace.
+is intentionally merging all DevBox v2 components into another namespace. The
+Sealos App CR remains fixed at `app-system/devbox`.
+
+`install.sh` writes discovered runtime values into a temporary Helm values file,
+loads app values, then locks install-fixed values such as `app.namespace` and
+`frontend.env.rootRuntimeNamespace` with final `--set-string` arguments. Existing
+generated app values that still contain old default scalars are treated as unset
+for runtime resolution so they do not clear discovered cluster values.
 
 Server checks:
 

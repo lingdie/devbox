@@ -30,7 +30,7 @@ Subcharts own:
 
 All workloads are deployed into the Helm release namespace. The default install namespace is `devbox-system`.
 
-The Sealos App CR remains configurable and defaults to the Helm release namespace, `devbox-system/devbox`.
+The Sealos App CR is fixed in the shared `app-system` namespace as `app-system/devbox`.
 
 ## Values
 
@@ -41,6 +41,16 @@ The install entrypoint uses the app values path:
 ```
 
 For migration compatibility, files matching `devbox-v2-*-values.yaml` in the same directory are also loaded in stable sort order. v1 values such as `devbox-v1-values.yaml` are intentionally not loaded.
+
+Helm value precedence is:
+
+1. install-fixed `--set-string` values, such as `app.namespace=app-system`
+2. extra `HELM_OPTS`
+3. runtime values written by `install.sh`
+4. app values from `/root/.sealos/cloud/values/apps/devbox`
+5. global values and chart defaults
+
+`install.sh` resolves runtime values from explicit environment variables, app values, Sealos config, existing v2 resources, and built-in defaults, then writes the resolved result into a temporary Helm values file. This keeps cluster defaults automatic, preserves scalar overrides from app values, and prevents stale generated app values with empty fields from clearing discovered values. Values that exactly match the old generated defaults are treated as unset for runtime resolution. Install-fixed values such as the Sealos App namespace (`app-system`) and frontend runtime namespace are still passed after user values.
 
 Platform-derived values are injected by `install.sh`, including:
 
@@ -80,7 +90,7 @@ python3 /Users/cuisongliu/.codex/skills/sealos-app-source-audit/scripts/audit_se
 ## Packaging Flow
 
 1. Build and publish v2 runtime images for amd64 and arm64.
-2. Update `charts/devbox-v2/values.yaml` and `charts/devbox-v2/devbox-v2-values.yaml` image repositories and tags.
+2. Update `charts/devbox-v2/values.yaml` image repositories and tags.
 3. Run `./scripts/sync-crds.sh`.
 4. Run `sealos registry save --registry-dir=registry --arch <arch> .`.
 5. Build `Kubefile` to produce the final `devbox-v2-cluster` image.

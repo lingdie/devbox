@@ -20,6 +20,7 @@ spec:
       insecureSkipVerify: true
   selector:
     matchLabels:
+      app.kubernetes.io/name: devbox
       control-plane: commit-worker
 ---
 {{- end }}
@@ -43,5 +44,6 @@ spec:
       insecureSkipVerify: true
   selector:
     matchLabels:
+      app.kubernetes.io/name: devbox
       control-plane: controller-manager
 {{- end }}

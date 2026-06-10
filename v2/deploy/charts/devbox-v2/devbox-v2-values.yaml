@@ -1,82 +1,76 @@
-cloudDomain: "127.0.0.1.nip.io"
-cloudPort: ""
-httpPort: ""
-disableHttps: false
-certSecretName: "wildcard-cert"
+# DevBox v2 app values.
+#
+# install.sh injects platform-derived defaults before this file is loaded.
+# Uncomment only the fields that need to override cluster defaults.
 
-global:
-  cloudDomain: "127.0.0.1.nip.io"
-  cloudPort: ""
-  httpPort: ""
-  disableHttps: false
-  certSecretName: "wildcard-cert"
+# cloudDomain: "devbox.example.com"
+# cloudPort: ""
+# httpPort: ""
+# disableHttps: false
+# certSecretName: "wildcard-cert"
 
-registry:
-  addr: ""
-  user: ""
-  password: ""
+# registry:
+#   addr: "sealos.hub:5000"
+#   user: ""
+#   password: ""
 
-platform:
-  databaseUrl: ""
-  databaseProvider: "cockroachdb"
-  jwtSecret: ""
-  regionUid: ""
-  tlsRejectUnauthorized: "1"
+# platform:
+#   databaseUrl: ""
+#   jwtSecret: ""
+#   regionUid: ""
+#   tlsRejectUnauthorized: "1"
 
-controller:
-  enabled: true
-  replicas: 2
-  image:
-    repository: ghcr.io/sealos-apps/devbox-v2-controller
-    tag: latest
-    pullPolicy: IfNotPresent
-  commitWorker:
-    defaultBaseImage: docker.io/library/alpine:3.23
+# controller:
+#   image:
+#     repository: ghcr.io/sealos-apps/devbox-v2-controller
+#     tag: latest
+#     pullPolicy: IfNotPresent
+#   commitWorker:
+#     defaultBaseImage: docker.io/library/alpine:3.23
 
-frontend:
-  enabled: true
-  image:
-    repository: ghcr.io/sealos-apps/devbox-v2-frontend
-    tag: latest
-    pullPolicy: Always
-  initImage:
-    repository: ghcr.io/sealos-apps/devbox-v2-frontend
-    tag: latest
-    pullPolicy: Always
-  env:
-    storageLimit: 20Gi
-    storageDefault: "20"
-    gpuSchedulerMode: native
-    gpuEnable: "false"
+# frontend:
+#   image:
+#     repository: ghcr.io/sealos-apps/devbox-v2-frontend
+#     tag: latest
+#     pullPolicy: Always
+#   initImage:
+#     repository: ghcr.io/sealos-apps/devbox-v2-frontend
+#     tag: latest
+#     pullPolicy: Always
+#   env:
+#     storageLimit: 20Gi
+#     storageDefault: "20"
+#     gpuSchedulerMode: native
+#     gpuEnable: "false"
 
-server:
-  enabled: true
-  image:
-    repository: ghcr.io/sealos-apps/devbox-v2-server
-    tag: latest
-  config:
-    ssh:
-      host: ""
-      port: 2233
-    gateway:
-      domain: ""
-      pathPrefix: /codex
-    devbox:
-      createDefaults:
-        storageLimit: 20Gi
-        runtimeClassName: devbox-runtime
+# server:
+#   image:
+#     repository: ghcr.io/sealos-apps/devbox-v2-server
+#     tag: latest
+#   auth:
+#     jwtSigningKey: ""
+#   config:
+#     ssh:
+#       host: ""
+#       port: 2233
+#     gateway:
+#       domain: ""
+#       pathPrefix: /codex
+#     devbox:
+#       createDefaults:
+#         image: ghcr.io/labring-actions/devbox-runtime-expt/python-3.12:v2.5.0-zh-cn
+#         storageLimit: 20Gi
+#         runtimeClassName: devbox-runtime
 
-httpgate:
-  enabled: true
-  image:
-    repository: ghcr.io/sealos-apps/devbox-v2-httpgate
-    tag: latest
+# httpgate:
+#   image:
+#     repository: ghcr.io/sealos-apps/devbox-v2-httpgate
+#     tag: latest
 
-sshgate:
-  enabled: true
-  image: ghcr.io/sealos-apps/devbox-v2-sshgate:latest
+# sshgate:
+#   image: ghcr.io/sealos-apps/devbox-v2-sshgate:latest
+#   sshHostKeySeed: ""
 
-app:
-  enabled: true
-  namespace: "app-system"
-  name: devbox
+# app:
+#   enabled: true
+#   name: devbox

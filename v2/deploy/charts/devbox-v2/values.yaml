@@ -4,13 +4,6 @@ httpPort: ""
 disableHttps: false
 certSecretName: "wildcard-cert"
 
-global:
-  cloudDomain: "127.0.0.1.nip.io"
-  cloudPort: ""
-  httpPort: ""
-  disableHttps: false
-  certSecretName: "wildcard-cert"
-
 registry:
   addr: ""
   user: ""
