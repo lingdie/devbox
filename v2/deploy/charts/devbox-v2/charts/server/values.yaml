@@ -43,7 +43,7 @@ config:
       port: 1318
   devbox:
     createDefaults:
-      image: ghcr.io/labring-actions/devbox-runtime-expt/python-3.12:v2.5.0-zh-cn
+      image: ghcr.io/labring-actions/devbox-runtime-images/python-3.12:2026-5-stable-zh-cn
       storageLimit: 20Gi
       runtimeClassName: devbox-runtime
       resource:
