@@ -141,7 +141,7 @@ ingress:
 
 app:
   enabled: true
-  namespace: ""
+  namespace: "app-system"
   name: devbox
   displayType: normal
   type: iframe
