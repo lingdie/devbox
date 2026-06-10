@@ -74,6 +74,25 @@ make test
 make build
 ```
 
+## v2 Sealos Deployment
+
+The v2 Sealos deployment entrypoint is `v2/deploy/install.sh`, with the unified
+chart at `v2/deploy/charts/devbox-v2`.
+
+```bash
+helm lint v2/deploy/charts/devbox-v2
+helm template devbox-v2 v2/deploy/charts/devbox-v2 --namespace devbox-system --include-crds
+python3 /Users/cuisongliu/.codex/skills/sealos-app-source-audit/scripts/audit_sealos_app_source.py \
+  /Users/cuisongliu/Workspaces/go/src/github.com/sealos-apps/devbox \
+  --deploy-dir v2/deploy \
+  --app-type app
+```
+
+Cluster installs read app values from
+`/root/.sealos/cloud/values/apps/devbox/devbox-v2-values.yaml`. The default
+release namespace is `devbox-system`; override `NAMESPACE` only when the cluster
+is intentionally merging all DevBox v2 components into another namespace.
+
 Server checks:
 
 ```bash

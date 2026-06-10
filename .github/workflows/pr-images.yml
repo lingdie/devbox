@@ -19,6 +19,7 @@ concurrency:
 env:
   LOCAL_REGISTRY: 127.0.0.1:5000/devbox-pr
   LOCAL_SEALOS_IMAGE: devbox-v1-cluster-pr
+  LOCAL_V2_SEALOS_IMAGE: devbox-v2-cluster-pr
 
 jobs:
   v1-runtime-images:
@@ -194,6 +195,261 @@ jobs:
           tags: ${{ env.LOCAL_SEALOS_IMAGE }}:${{ steps.meta.outputs.pr_tag }}-${{ matrix.arch }}
           cache-from: type=gha,scope=pr-devbox-v1-cluster-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=pr-devbox-v1-cluster-${{ matrix.arch }}
+      - name: Cleanup temporary local registry
+        if: always()
+        run: docker rm -f devbox-pr-registry >/dev/null 2>&1 || true
+
+  v2-runtime-images:
+    name: Build / v2-runtime / ${{ matrix.name }} / ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: controller
+            image_name: devbox-v2-controller
+            dockerfile: v2/controller/Dockerfile
+            context: v2/controller
+            arch: amd64
+            runner: namespace-profile-sealos-apps-amd64
+          - name: controller
+            image_name: devbox-v2-controller
+            dockerfile: v2/controller/Dockerfile
+            context: v2/controller
+            arch: arm64
+            runner: namespace-profile-sealos-apps-arm64
+          - name: frontend
+            image_name: devbox-v2-frontend
+            dockerfile: v2/frontend/Dockerfile
+            context: v2/frontend
+            arch: amd64
+            runner: namespace-profile-sealos-apps-amd64
+          - name: frontend
+            image_name: devbox-v2-frontend
+            dockerfile: v2/frontend/Dockerfile
+            context: v2/frontend
+            arch: arm64
+            runner: namespace-profile-sealos-apps-arm64
+          - name: server
+            image_name: devbox-v2-server
+            dockerfile: v2/server/Dockerfile
+            context: v2/server
+            build_contexts: |
+              controller=v2/controller
+            arch: amd64
+            runner: namespace-profile-sealos-apps-amd64
+          - name: server
+            image_name: devbox-v2-server
+            dockerfile: v2/server/Dockerfile
+            context: v2/server
+            build_contexts: |
+              controller=v2/controller
+            arch: arm64
+            runner: namespace-profile-sealos-apps-arm64
+          - name: httpgate
+            image_name: devbox-v2-httpgate
+            dockerfile: v2/httpgate/Dockerfile
+            context: v2/httpgate
+            arch: amd64
+            runner: namespace-profile-sealos-apps-amd64
+          - name: httpgate
+            image_name: devbox-v2-httpgate
+            dockerfile: v2/httpgate/Dockerfile
+            context: v2/httpgate
+            arch: arm64
+            runner: namespace-profile-sealos-apps-arm64
+          - name: sshgate
+            image_name: devbox-v2-sshgate
+            dockerfile: v2/sshgate/Dockerfile
+            context: v2/sshgate
+            arch: amd64
+            runner: namespace-profile-sealos-apps-amd64
+          - name: sshgate
+            image_name: devbox-v2-sshgate
+            dockerfile: v2/sshgate/Dockerfile
+            context: v2/sshgate
+            arch: arm64
+            runner: namespace-profile-sealos-apps-arm64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Generate image tag
+        id: meta
+        run: |
+          set -euo pipefail
+          SHORT_SHA="$(echo "${{ github.event.pull_request.head.sha }}" | cut -c1-7)"
+          PR_TAG="pr-${{ github.event.pull_request.number }}-${SHORT_SHA}"
+          echo "pr_tag=${PR_TAG}" >> "${GITHUB_OUTPUT}"
+
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          build-contexts: ${{ matrix.build_contexts || '' }}
+          platforms: linux/${{ matrix.arch }}
+          push: false
+          tags: ${{ matrix.image_name }}:${{ steps.meta.outputs.pr_tag }}-${{ matrix.arch }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.event.pull_request.head.sha }}
+            org.opencontainers.image.version=${{ steps.meta.outputs.pr_tag }}
+            org.opencontainers.image.architecture=${{ matrix.arch }}
+            runnumber=${{ github.run_id }}
+          cache-from: type=gha,scope=pr-${{ matrix.image_name }}-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=pr-${{ matrix.image_name }}-${{ matrix.arch }}
+
+  v2-cluster-image:
+    name: Build / v2-cluster / ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    needs:
+      - v2-runtime-images
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: namespace-profile-sealos-apps-amd64
+          - arch: arm64
+            runner: namespace-profile-sealos-apps-arm64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Generate image tag
+        id: meta
+        run: |
+          set -euo pipefail
+          SHORT_SHA="$(echo "${{ github.event.pull_request.head.sha }}" | cut -c1-7)"
+          PR_TAG="pr-${{ github.event.pull_request.number }}-${SHORT_SHA}"
+          echo "short_sha=${SHORT_SHA}" >> "${GITHUB_OUTPUT}"
+          echo "pr_tag=${PR_TAG}" >> "${GITHUB_OUTPUT}"
+
+      - name: Build controller image
+        uses: docker/build-push-action@v6
+        with:
+          context: v2/controller
+          file: v2/controller/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          push: false
+          load: true
+          tags: devbox-v2-controller:${{ steps.meta.outputs.pr_tag }}-${{ matrix.arch }}
+          cache-from: type=gha,scope=pr-devbox-v2-controller-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=pr-devbox-v2-controller-${{ matrix.arch }}
+
+      - name: Build frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: v2/frontend
+          file: v2/frontend/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          push: false
+          load: true
+          tags: devbox-v2-frontend:${{ steps.meta.outputs.pr_tag }}-${{ matrix.arch }}
+          cache-from: type=gha,scope=pr-devbox-v2-frontend-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=pr-devbox-v2-frontend-${{ matrix.arch }}
+
+      - name: Build server image
+        uses: docker/build-push-action@v6
+        with:
+          context: v2/server
+          file: v2/server/Dockerfile
+          build-contexts: |
+            controller=v2/controller
+          platforms: linux/${{ matrix.arch }}
+          push: false
+          load: true
+          tags: devbox-v2-server:${{ steps.meta.outputs.pr_tag }}-${{ matrix.arch }}
+          cache-from: type=gha,scope=pr-devbox-v2-server-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=pr-devbox-v2-server-${{ matrix.arch }}
+
+      - name: Build httpgate image
+        uses: docker/build-push-action@v6
+        with:
+          context: v2/httpgate
+          file: v2/httpgate/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          push: false
+          load: true
+          tags: devbox-v2-httpgate:${{ steps.meta.outputs.pr_tag }}-${{ matrix.arch }}
+          cache-from: type=gha,scope=pr-devbox-v2-httpgate-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=pr-devbox-v2-httpgate-${{ matrix.arch }}
+
+      - name: Build sshgate image
+        uses: docker/build-push-action@v6
+        with:
+          context: v2/sshgate
+          file: v2/sshgate/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          push: false
+          load: true
+          tags: devbox-v2-sshgate:${{ steps.meta.outputs.pr_tag }}-${{ matrix.arch }}
+          cache-from: type=gha,scope=pr-devbox-v2-sshgate-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=pr-devbox-v2-sshgate-${{ matrix.arch }}
+
+      - name: Start temporary local registry
+        run: |
+          set -euo pipefail
+          docker rm -f devbox-pr-registry >/dev/null 2>&1 || true
+          docker run -d -p 5000:5000 --name devbox-pr-registry registry:2
+
+      - name: Push runtime images to temporary local registry
+        run: |
+          set -euo pipefail
+          PR_TAG="${{ steps.meta.outputs.pr_tag }}"
+          for image in controller frontend server httpgate sshgate; do
+            docker tag "devbox-v2-${image}:${PR_TAG}-${{ matrix.arch }}" "${LOCAL_REGISTRY}/devbox-v2-${image}:${PR_TAG}"
+            docker push "${LOCAL_REGISTRY}/devbox-v2-${image}:${PR_TAG}"
+          done
+
+      - name: Install sealos
+        run: sudo bash ./.github/scripts/install-sealos.sh
+
+      - name: Validate chart and cache images for sealos
+        working-directory: v2/deploy
+        run: |
+          set -euo pipefail
+          PR_TAG="${{ steps.meta.outputs.pr_tag }}"
+          ./scripts/sync-crds.sh
+          for values_file in charts/devbox-v2/values.yaml charts/devbox-v2/devbox-v2-values.yaml; do
+            sed -i "/^controller:/,/^frontend:/ s#^\([[:space:]]*repository:[[:space:]]*\).*#\1${LOCAL_REGISTRY}/devbox-v2-controller#" "${values_file}"
+            sed -i "/^controller:/,/^frontend:/ s#^\([[:space:]]*tag:[[:space:]]*\).*#\1${PR_TAG}#" "${values_file}"
+            sed -i "/^frontend:/,/^ingress:/ s#^\([[:space:]]*repository:[[:space:]]*\).*#\1${LOCAL_REGISTRY}/devbox-v2-frontend#" "${values_file}"
+            sed -i "/^frontend:/,/^ingress:/ s#^\([[:space:]]*tag:[[:space:]]*\).*#\1${PR_TAG}#" "${values_file}"
+            sed -i "/^server:/,/^httpgate:/ s#^\([[:space:]]*repository:[[:space:]]*\).*#\1${LOCAL_REGISTRY}/devbox-v2-server#" "${values_file}"
+            sed -i "/^server:/,/^httpgate:/ s#^\([[:space:]]*tag:[[:space:]]*\).*#\1${PR_TAG}#" "${values_file}"
+            sed -i "/^httpgate:/,/^sshgate:/ s#^\([[:space:]]*repository:[[:space:]]*\).*#\1${LOCAL_REGISTRY}/devbox-v2-httpgate#" "${values_file}"
+            sed -i "/^httpgate:/,/^sshgate:/ s#^\([[:space:]]*tag:[[:space:]]*\).*#\1${PR_TAG}#" "${values_file}"
+            sed -i "/^sshgate:/,/^extraManifests:/ s#^\([[:space:]]*image:[[:space:]]*\).*#\1${LOCAL_REGISTRY}/devbox-v2-sshgate:${PR_TAG}#" "${values_file}"
+          done
+          sed -i "s#^  repository: .*#  repository: ${LOCAL_REGISTRY}/devbox-v2-server#" charts/devbox-v2/charts/server/values.yaml
+          sed -i "s#^  tag: .*#  tag: ${PR_TAG}#" charts/devbox-v2/charts/server/values.yaml
+          sed -i "s#^  repository: .*#  repository: ${LOCAL_REGISTRY}/devbox-v2-httpgate#" charts/devbox-v2/charts/httpgate/values.yaml
+          sed -i "s#^  tag: .*#  tag: ${PR_TAG}#" charts/devbox-v2/charts/httpgate/values.yaml
+          sed -i "s#^image: .*#image: ${LOCAL_REGISTRY}/devbox-v2-sshgate:${PR_TAG}#" charts/devbox-v2/charts/sshgate/values.yaml
+          helm lint charts/devbox-v2
+          helm template devbox-v2 charts/devbox-v2 --include-crds >/tmp/devbox-v2-rendered.yaml
+          sudo sealos registry save --registry-dir=registry --arch ${{ matrix.arch }} .
+
+      - name: Build cluster image
+        uses: docker/build-push-action@v6
+        with:
+          context: v2/deploy
+          file: v2/deploy/Kubefile
+          platforms: linux/${{ matrix.arch }}
+          push: false
+          load: true
+          tags: ${{ env.LOCAL_V2_SEALOS_IMAGE }}:${{ steps.meta.outputs.pr_tag }}-${{ matrix.arch }}
+          cache-from: type=gha,scope=pr-devbox-v2-cluster-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=pr-devbox-v2-cluster-${{ matrix.arch }}
+
       - name: Cleanup temporary local registry
         if: always()
         run: docker rm -f devbox-pr-registry >/dev/null 2>&1 || true

@@ -1,0 +1,19 @@
+apiVersion: v2
+name: devbox-v2
+description: DevBox v2 Sealos deployment
+type: application
+version: 0.1.0
+appVersion: "latest"
+dependencies:
+  - name: server
+    version: 0.1.0
+    repository: file://charts/server
+    condition: server.enabled
+  - name: httpgate
+    version: 0.1.0
+    repository: file://charts/httpgate
+    condition: httpgate.enabled
+  - name: sshgate
+    version: 0.1.0
+    repository: file://charts/sshgate
+    condition: sshgate.enabled

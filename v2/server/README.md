@@ -45,17 +45,18 @@ Key sections:
 
 ## Kubernetes Deployment
 
-Deployment manifest mounts config and JWT key files:
+The Sealos deployment entrypoint is the unified v2 app chart under
+[`v2/deploy`](../deploy). `v2/server` is packaged as the `server` subchart
+because it provides the public REST API and gateway reverse proxy used by app
+clients.
+
+The chart mounts config and JWT key files:
 
 - ConfigMap: `/etc/devbox-server/config/config.yaml`
 - Secret: `/etc/devbox-server/secret/jwt-signing.key`
 - Container args: `--config=/etc/devbox-server/config/config.yaml`
-- The sample Deployment listens on `8090` for API traffic and `8091` for gateway reverse-proxy traffic.
-- The sample manifest only creates the API Deployment and Service. Ingress is intentionally left to external infra.
-
-Manifest:
-
-- [`v2/server/deploy/devbox-api.yaml`](./deploy/devbox-api.yaml)
+- The Deployment listens on `8090` for API traffic and `8091` for gateway reverse-proxy traffic.
+- API and gateway Ingress can be enabled through `v2/deploy/charts/devbox-v2/values.yaml`.
 
 ## Token Script
 

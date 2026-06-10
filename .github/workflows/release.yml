@@ -436,6 +436,152 @@ jobs:
             "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v1-cluster:latest-arm64"
           docker manifest push "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v1-cluster:latest"
 
+  v2-cluster-image:
+    name: Release Image / v2-cluster / ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    needs:
+      - v2-image-manifests
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: namespace-profile-sealos-apps-amd64
+          - arch: arm64
+            runner: namespace-profile-sealos-apps-arm64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install sealos
+        run: sudo bash ./.github/scripts/install-sealos.sh
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Cache images for sealos
+        working-directory: v2/deploy
+        run: |
+          set -euo pipefail
+          sudo sealos login -u "${{ github.actor }}" -p "${{ secrets.GITHUB_TOKEN }}" ghcr.io
+          ./scripts/sync-crds.sh
+          for values_file in charts/devbox-v2/values.yaml charts/devbox-v2/devbox-v2-values.yaml; do
+            sed -i "/^controller:/,/^frontend:/ s#^\([[:space:]]*repository:[[:space:]]*\).*#\1${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-controller#" "${values_file}"
+            sed -i "/^controller:/,/^frontend:/ s#^\([[:space:]]*tag:[[:space:]]*\).*#\1${GITHUB_REF_NAME}#" "${values_file}"
+            sed -i "/^frontend:/,/^ingress:/ s#^\([[:space:]]*repository:[[:space:]]*\).*#\1${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-frontend#" "${values_file}"
+            sed -i "/^frontend:/,/^ingress:/ s#^\([[:space:]]*tag:[[:space:]]*\).*#\1${GITHUB_REF_NAME}#" "${values_file}"
+            sed -i "/^server:/,/^httpgate:/ s#^\([[:space:]]*repository:[[:space:]]*\).*#\1${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-server#" "${values_file}"
+            sed -i "/^server:/,/^httpgate:/ s#^\([[:space:]]*tag:[[:space:]]*\).*#\1${GITHUB_REF_NAME}#" "${values_file}"
+            sed -i "/^httpgate:/,/^sshgate:/ s#^\([[:space:]]*repository:[[:space:]]*\).*#\1${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-httpgate#" "${values_file}"
+            sed -i "/^httpgate:/,/^sshgate:/ s#^\([[:space:]]*tag:[[:space:]]*\).*#\1${GITHUB_REF_NAME}#" "${values_file}"
+            sed -i "/^sshgate:/,/^extraManifests:/ s#^\([[:space:]]*image:[[:space:]]*\).*#\1${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-sshgate:${GITHUB_REF_NAME}#" "${values_file}"
+          done
+          sed -i "s#^  repository: .*#  repository: ${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-server#" charts/devbox-v2/charts/server/values.yaml
+          sed -i "s#^  tag: .*#  tag: ${GITHUB_REF_NAME}#" charts/devbox-v2/charts/server/values.yaml
+          sed -i "s#^  repository: .*#  repository: ${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-httpgate#" charts/devbox-v2/charts/httpgate/values.yaml
+          sed -i "s#^  tag: .*#  tag: ${GITHUB_REF_NAME}#" charts/devbox-v2/charts/httpgate/values.yaml
+          sed -i "s#^image: .*#image: ${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-sshgate:${GITHUB_REF_NAME}#" charts/devbox-v2/charts/sshgate/values.yaml
+          helm lint charts/devbox-v2
+          helm template devbox-v2 charts/devbox-v2 --include-crds >/tmp/devbox-v2-rendered.yaml
+          sudo sealos registry save --registry-dir=registry --arch ${{ matrix.arch }} .
+
+      - name: Build and push cluster image
+        run: |
+          set -euo pipefail
+          IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster"
+          TAGS=(
+            "${IMAGE}:${GITHUB_REF_NAME}-${{ matrix.arch }}"
+            "${IMAGE}:latest-${{ matrix.arch }}"
+          )
+
+          BUILD_ARGS=(
+            --platform "linux/${{ matrix.arch }}"
+            --file v2/deploy/Kubefile
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}"
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}"
+            --label "org.opencontainers.image.version=${GITHUB_REF_NAME}"
+            --label "org.opencontainers.image.architecture=${{ matrix.arch }}"
+            --label "runnumber=${GITHUB_RUN_ID}"
+          )
+          for tag in "${TAGS[@]}"; do
+            BUILD_ARGS+=(--tag "${tag}")
+          done
+
+          docker build "${BUILD_ARGS[@]}" v2/deploy
+          for tag in "${TAGS[@]}"; do
+            docker push "${tag}"
+          done
+
+      - name: Save cluster image package
+        run: |
+          set -euo pipefail
+          SOURCE_IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:${GITHUB_REF_NAME}-${{ matrix.arch }}"
+          PACKAGE_IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:${GITHUB_REF_NAME}-${{ matrix.arch }}"
+          docker pull "${SOURCE_IMAGE}"
+          docker tag "${SOURCE_IMAGE}" "${PACKAGE_IMAGE}"
+          mkdir -p release-assets
+          docker save "${PACKAGE_IMAGE}" | gzip > "release-assets/devbox-v2-cluster-${GITHUB_REF_NAME}-${{ matrix.arch }}.tar.gz"
+          ls -lh release-assets
+
+      - name: Install OSS tools
+        run: |
+          set -euo pipefail
+          sudo -v
+          curl -fsSL https://gosspublic.alicdn.com/ossutil/install.sh | sudo bash
+
+      - name: Upload cluster image package to OSS
+        env:
+          OSS_ENDPOINT: ${{ secrets.OSS_ENDPOINT }}
+          OSS_ACCESS_KEY_ID: ${{ secrets.OSS_ACCESS_KEY_ID }}
+          OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
+          OSS_BUCKET: ${{ vars.OSS_BUCKET }}
+        run: |
+          set -euo pipefail
+          : "${OSS_ENDPOINT:?OSS_ENDPOINT is required}"
+          : "${OSS_ACCESS_KEY_ID:?OSS_ACCESS_KEY_ID is required}"
+          : "${OSS_ACCESS_KEY_SECRET:?OSS_ACCESS_KEY_SECRET is required}"
+          : "${OSS_BUCKET:?OSS_BUCKET is required}"
+          TAR_NAME="release-assets/devbox-v2-cluster-${GITHUB_REF_NAME}-${{ matrix.arch }}.tar.gz"
+          md5sum "${TAR_NAME}" > "${TAR_NAME}.md5"
+          OSS_PREFIX="release/${GITHUB_REF_NAME}"
+          OSS_TAR_NAME="devbox-v2-cluster-${GITHUB_REF_NAME}-${{ matrix.arch }}.tar"
+          ossutil64 cp -f -e "${OSS_ENDPOINT}" -i "${OSS_ACCESS_KEY_ID}" -k "${OSS_ACCESS_KEY_SECRET}" \
+            "${TAR_NAME}" \
+            "oss://${OSS_BUCKET}/${OSS_PREFIX}/${OSS_TAR_NAME}"
+          ossutil64 cp -f -e "${OSS_ENDPOINT}" -i "${OSS_ACCESS_KEY_ID}" -k "${OSS_ACCESS_KEY_SECRET}" \
+            "${TAR_NAME}.md5" \
+            "oss://${OSS_BUCKET}/${OSS_PREFIX}/${OSS_TAR_NAME}.md5"
+
+  v2-cluster-manifest:
+    name: Release Image / v2-cluster manifest
+    runs-on: namespace-profile-sealos-apps-amd64
+    needs:
+      - v2-cluster-image
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create multi-arch manifests
+        run: |
+          set -euo pipefail
+          docker manifest create "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:${GITHUB_REF_NAME}" \
+            "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:${GITHUB_REF_NAME}-amd64" \
+            "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:${GITHUB_REF_NAME}-arm64"
+          docker manifest push "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:${GITHUB_REF_NAME}"
+
+          docker manifest create "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:latest" \
+            "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:latest-amd64" \
+            "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:latest-arm64"
+          docker manifest push "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:latest"
+
   v1-cri-shim-patch-oss:
     name: OSS / v1-cri-shim-patch / ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
@@ -597,80 +743,46 @@ jobs:
           path: v2/server/bin/devbox-api-${{ matrix.target_arch }}
           if-no-files-found: error
 
-  v2-httpgate-chart:
-    name: Release Artifact / v2-httpgate-chart
+  v2-deploy-chart:
+    name: Release Artifact / v2-deploy-chart
     runs-on: namespace-profile-sealos-apps-amd64
     env:
-      HTTPGATE_APP_VERSION: ${{ github.ref_name }}
-      HTTPGATE_IMAGE_REPOSITORY: ghcr.io/${{ github.repository_owner }}/devbox-v2-httpgate
+      V2_APP_VERSION: ${{ github.ref_name }}
+      V2_IMAGE_NAMESPACE: ghcr.io/${{ github.repository_owner }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Package httpgate chart
+      - name: Package DevBox v2 chart
         run: |
           workdir=$(mktemp -d)
-          mkdir -p /tmp/httpgate-chart
-          cp -R v2/httpgate/deploy/charts/httpgate "$workdir/httpgate"
-          sed -i.bak "s#^appVersion: .*#appVersion: \"${HTTPGATE_APP_VERSION}\"#" "$workdir/httpgate/Chart.yaml"
-          sed -i.bak "s#^  repository: .*#  repository: ${HTTPGATE_IMAGE_REPOSITORY}#" "$workdir/httpgate/values.yaml"
-          rm "$workdir/httpgate/Chart.yaml.bak" "$workdir/httpgate/values.yaml.bak"
-          tar -C "$workdir" -czf /tmp/httpgate-chart/devbox-v2-httpgate-chart-${{ github.ref_name }}.tgz httpgate
+          mkdir -p /tmp/devbox-v2-chart
+          cp -R v2/deploy/charts/devbox-v2 "$workdir/devbox-v2"
+          sed -i.bak "s#^appVersion: .*#appVersion: \"${V2_APP_VERSION}\"#" "$workdir/devbox-v2/Chart.yaml"
+          for values_file in "$workdir/devbox-v2/values.yaml" "$workdir/devbox-v2/devbox-v2-values.yaml"; do
+            sed -i.bak "/^controller:/,/^frontend:/ s#^\([[:space:]]*repository:[[:space:]]*\).*#\1${V2_IMAGE_NAMESPACE}/devbox-v2-controller#" "$values_file"
+            sed -i.bak "/^controller:/,/^frontend:/ s#^\([[:space:]]*tag:[[:space:]]*\).*#\1${V2_APP_VERSION}#" "$values_file"
+            sed -i.bak "/^frontend:/,/^ingress:/ s#^\([[:space:]]*repository:[[:space:]]*\).*#\1${V2_IMAGE_NAMESPACE}/devbox-v2-frontend#" "$values_file"
+            sed -i.bak "/^frontend:/,/^ingress:/ s#^\([[:space:]]*tag:[[:space:]]*\).*#\1${V2_APP_VERSION}#" "$values_file"
+            sed -i.bak "/^server:/,/^httpgate:/ s#^\([[:space:]]*repository:[[:space:]]*\).*#\1${V2_IMAGE_NAMESPACE}/devbox-v2-server#" "$values_file"
+            sed -i.bak "/^server:/,/^httpgate:/ s#^\([[:space:]]*tag:[[:space:]]*\).*#\1${V2_APP_VERSION}#" "$values_file"
+            sed -i.bak "/^httpgate:/,/^sshgate:/ s#^\([[:space:]]*repository:[[:space:]]*\).*#\1${V2_IMAGE_NAMESPACE}/devbox-v2-httpgate#" "$values_file"
+            sed -i.bak "/^httpgate:/,/^sshgate:/ s#^\([[:space:]]*tag:[[:space:]]*\).*#\1${V2_APP_VERSION}#" "$values_file"
+            sed -i.bak "/^sshgate:/,/^extraManifests:/ s#^\([[:space:]]*image:[[:space:]]*\).*#\1${V2_IMAGE_NAMESPACE}/devbox-v2-sshgate:${V2_APP_VERSION}#" "$values_file"
+          done
+          sed -i.bak "s#^  repository: .*#  repository: ${V2_IMAGE_NAMESPACE}/devbox-v2-server#" "$workdir/devbox-v2/charts/server/values.yaml"
+          sed -i.bak "s#^  tag: .*#  tag: ${V2_APP_VERSION}#" "$workdir/devbox-v2/charts/server/values.yaml"
+          sed -i.bak "s#^  repository: .*#  repository: ${V2_IMAGE_NAMESPACE}/devbox-v2-httpgate#" "$workdir/devbox-v2/charts/httpgate/values.yaml"
+          sed -i.bak "s#^  tag: .*#  tag: ${V2_APP_VERSION}#" "$workdir/devbox-v2/charts/httpgate/values.yaml"
+          sed -i.bak "s#^image: .*#image: ${V2_IMAGE_NAMESPACE}/devbox-v2-sshgate:${V2_APP_VERSION}#" "$workdir/devbox-v2/charts/sshgate/values.yaml"
+          find "$workdir/devbox-v2" -name '*.bak' -delete
+          tar -C "$workdir" -czf /tmp/devbox-v2-chart/devbox-v2-chart-${{ github.ref_name }}.tgz devbox-v2
 
-      - name: Upload httpgate chart artifact
+      - name: Upload DevBox v2 chart artifact
         uses: namespace-actions/upload-artifact@v1
         with:
-          name: v2-httpgate-chart
-          path: /tmp/httpgate-chart/devbox-v2-httpgate-chart-${{ github.ref_name }}.tgz
-          if-no-files-found: error
-
-  v2-sshgate-chart:
-    name: Release Artifact / v2-sshgate-chart
-    runs-on: namespace-profile-sealos-apps-amd64
-    env:
-      SSHGATE_APP_VERSION: ${{ github.ref_name }}
-      SSHGATE_IMAGE: ghcr.io/${{ github.repository_owner }}/devbox-v2-sshgate:${{ github.ref_name }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Package sshgate chart
-        run: |
-          workdir=$(mktemp -d)
-          mkdir -p /tmp/sshgate-chart
-          cp -R v2/sshgate/deploy/charts/sshgate "$workdir/sshgate"
-          sed -i.bak "s#^appVersion: .*#appVersion: \"${SSHGATE_APP_VERSION}\"#" "$workdir/sshgate/Chart.yaml"
-          sed -i.bak "s#^image: .*#image: ${SSHGATE_IMAGE}#" "$workdir/sshgate/values.yaml"
-          rm "$workdir/sshgate/Chart.yaml.bak" "$workdir/sshgate/values.yaml.bak"
-          tar -C "$workdir" -czf /tmp/sshgate-chart/devbox-v2-sshgate-chart-${{ github.ref_name }}.tgz sshgate
-
-      - name: Upload sshgate chart artifact
-        uses: namespace-actions/upload-artifact@v1
-        with:
-          name: v2-sshgate-chart
-          path: /tmp/sshgate-chart/devbox-v2-sshgate-chart-${{ github.ref_name }}.tgz
-          if-no-files-found: error
-
-  v2-server-manifest:
-    name: Release Artifact / v2-server-manifest
-    runs-on: namespace-profile-sealos-apps-amd64
-    env:
-      SERVER_IMAGE: ghcr.io/${{ github.repository_owner }}/devbox-v2-server:${{ github.ref_name }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Prepare server manifest artifact
-        run: |
-          cp v2/server/deploy/devbox-api.yaml v2/server/dist-v2-server-deploy.yaml
-          sed -i.bak -E "s#ghcr.io/[^[:space:]\"]+/devbox-v2-server:[^[:space:]\"]+#${SERVER_IMAGE}#" v2/server/dist-v2-server-deploy.yaml
-          rm v2/server/dist-v2-server-deploy.yaml.bak
-
-      - name: Upload server manifest artifact
-        uses: namespace-actions/upload-artifact@v1
-        with:
-          name: v2-server-manifest
-          path: v2/server/dist-v2-server-deploy.yaml
+          name: v2-deploy-chart
+          path: /tmp/devbox-v2-chart/devbox-v2-chart-${{ github.ref_name }}.tgz
           if-no-files-found: error
 
   github-release:
@@ -681,12 +793,11 @@ jobs:
       - v2-image-manifests
       - v1-cluster-manifest
       - v1-cri-shim-patch-oss
+      - v2-cluster-manifest
       - controller-manifests
       - v1-cri-shim-binaries
       - v2-server-binaries
-      - v2-httpgate-chart
-      - v2-sshgate-chart
-      - v2-server-manifest
+      - v2-deploy-chart
     steps:
       - name: Download manifest artifacts
         uses: namespace-actions/download-artifact@v2
@@ -703,9 +814,7 @@ jobs:
             artifacts/v1-cri-shim-binaries/*
             artifacts/v2-server-binaries-amd64/devbox-api-amd64
             artifacts/v2-server-binaries-arm64/devbox-api-arm64
-            artifacts/v2-httpgate-chart/devbox-v2-httpgate-chart-${{ github.ref_name }}.tgz
-            artifacts/v2-sshgate-chart/devbox-v2-sshgate-chart-${{ github.ref_name }}.tgz
-            artifacts/v2-server-manifest/dist-v2-server-deploy.yaml
+            artifacts/v2-deploy-chart/devbox-v2-chart-${{ github.ref_name }}.tgz
           body: |
             Container images published for `${{ github.ref_name }}`:
 
@@ -718,18 +827,19 @@ jobs:
             - `ghcr.io/${{ github.repository_owner }}/devbox-v2-server:${{ github.ref_name }}`
             - `ghcr.io/${{ github.repository_owner }}/devbox-v2-httpgate:${{ github.ref_name }}`
             - `ghcr.io/${{ github.repository_owner }}/devbox-v2-sshgate:${{ github.ref_name }}`
+            - `ghcr.io/${{ github.repository_owner }}/devbox-v2-cluster:${{ github.ref_name }}`
 
             Binary artifacts attached to this release:
 
             - `v1-cri-shim` Linux binaries
             - `v2-server` Linux binaries (`amd64`, `arm64`)
-            - `v2-httpgate` Helm chart package
-            - `v2-sshgate` Helm chart package
-            - `v2-server` deployment manifest
+            - `v2/deploy` umbrella Helm chart package
 
             Offline image packages uploaded to OSS:
 
             - `release/${{ github.ref_name }}/devbox-v1-cluster-${{ github.ref_name }}-amd64.tar`
             - `release/${{ github.ref_name }}/devbox-v1-cluster-${{ github.ref_name }}-arm64.tar`
+            - `release/${{ github.ref_name }}/devbox-v2-cluster-${{ github.ref_name }}-amd64.tar`
+            - `release/${{ github.ref_name }}/devbox-v2-cluster-${{ github.ref_name }}-arm64.tar`
             - `release/${{ github.ref_name }}/devbox-v1-cri-shim-patch-${{ github.ref_name }}-amd64.tar`
             - `release/${{ github.ref_name }}/devbox-v1-cri-shim-patch-${{ github.ref_name }}-arm64.tar`

@@ -1,0 +1,1 @@
+{{- /* Shared app namespaces are created by install.sh so Helm does not own them. */ -}}

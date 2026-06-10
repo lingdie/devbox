@@ -52,6 +52,21 @@ GPU prices and inventory come from the `node-system/node-gpu-info` ConfigMap plu
 
 v2 DevBox CRs carry `spec.runtimeClassName`, and the controller copies that value into the reconciled Pod spec. The default frontend-created RuntimeClass comes from `DEVBOX_RUNTIME_CLASS_NAME`, while server-created DevBoxes use `devbox.createDefaults.runtimeClassName` from the server YAML config. Empty values fall back to `devbox-runtime`.
 
+## v2 Deployment Shape
+
+The unified v2 Sealos app package lives under `v2/deploy`. Its main Helm chart
+renders controller and frontend resources, and vendors `server`, `httpgate`, and
+`sshgate` as subcharts. The install entrypoint reads app overrides from
+`/root/.sealos/cloud/values/apps/devbox/devbox-v2-values.yaml`, defaults the
+release namespace to `devbox-system`, keeps the App CR in `app-system`, and
+does not make Helm own shared namespaces.
+
+During migration, `install.sh` uninstalls or deletes the old frontend, server,
+HTTP gateway, and SSH gateway deploy surfaces before deploying the unified
+chart. Existing controller resources are adopted into the Helm release instead
+of being deleted, preserving controller continuity while allowing future chart
+upgrades.
+
 ## ConfigMap Mounts
 
 ConfigMap files are represented as form entries and rendered into ConfigMap volumes and volumeMounts. Editing ConfigMap content or mount paths requires a DevBox restart from the frontend flow so mounted files take effect in the workspace.

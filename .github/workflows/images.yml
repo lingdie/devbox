@@ -460,6 +460,169 @@ jobs:
             docker manifest push "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v1-cluster:latest"
           fi
 
+  v2-cluster-image:
+    name: Build / v2-cluster-image / ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    needs:
+      - v2-image-manifests
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: namespace-profile-sealos-apps-amd64
+          - arch: arm64
+            runner: namespace-profile-sealos-apps-arm64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install sealos
+        run: sudo bash ./.github/scripts/install-sealos.sh
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Cache images for sealos
+        working-directory: v2/deploy
+        run: |
+          set -euo pipefail
+          sudo sealos login -u "${{ github.actor }}" -p "${{ secrets.GITHUB_TOKEN }}" ghcr.io
+          ./scripts/sync-crds.sh
+          for values_file in charts/devbox-v2/values.yaml charts/devbox-v2/devbox-v2-values.yaml; do
+            sed -i "/^controller:/,/^frontend:/ s#^\([[:space:]]*repository:[[:space:]]*\).*#\1${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-controller#" "${values_file}"
+            sed -i "/^controller:/,/^frontend:/ s#^\([[:space:]]*tag:[[:space:]]*\).*#\1${GITHUB_REF_NAME}#" "${values_file}"
+            sed -i "/^frontend:/,/^ingress:/ s#^\([[:space:]]*repository:[[:space:]]*\).*#\1${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-frontend#" "${values_file}"
+            sed -i "/^frontend:/,/^ingress:/ s#^\([[:space:]]*tag:[[:space:]]*\).*#\1${GITHUB_REF_NAME}#" "${values_file}"
+            sed -i "/^server:/,/^httpgate:/ s#^\([[:space:]]*repository:[[:space:]]*\).*#\1${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-server#" "${values_file}"
+            sed -i "/^server:/,/^httpgate:/ s#^\([[:space:]]*tag:[[:space:]]*\).*#\1${GITHUB_REF_NAME}#" "${values_file}"
+            sed -i "/^httpgate:/,/^sshgate:/ s#^\([[:space:]]*repository:[[:space:]]*\).*#\1${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-httpgate#" "${values_file}"
+            sed -i "/^httpgate:/,/^sshgate:/ s#^\([[:space:]]*tag:[[:space:]]*\).*#\1${GITHUB_REF_NAME}#" "${values_file}"
+            sed -i "/^sshgate:/,/^extraManifests:/ s#^\([[:space:]]*image:[[:space:]]*\).*#\1${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-sshgate:${GITHUB_REF_NAME}#" "${values_file}"
+          done
+          sed -i "s#^  repository: .*#  repository: ${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-server#" charts/devbox-v2/charts/server/values.yaml
+          sed -i "s#^  tag: .*#  tag: ${GITHUB_REF_NAME}#" charts/devbox-v2/charts/server/values.yaml
+          sed -i "s#^  repository: .*#  repository: ${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-httpgate#" charts/devbox-v2/charts/httpgate/values.yaml
+          sed -i "s#^  tag: .*#  tag: ${GITHUB_REF_NAME}#" charts/devbox-v2/charts/httpgate/values.yaml
+          sed -i "s#^image: .*#image: ${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-sshgate:${GITHUB_REF_NAME}#" charts/devbox-v2/charts/sshgate/values.yaml
+          helm lint charts/devbox-v2
+          helm template devbox-v2 charts/devbox-v2 --include-crds >/tmp/devbox-v2-rendered.yaml
+          sudo sealos registry save --registry-dir=registry --arch ${{ matrix.arch }} .
+
+      - name: Build and push cluster image
+        run: |
+          set -euo pipefail
+          SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster"
+          TAGS=(
+            "${IMAGE}:${GITHUB_REF_NAME}-${{ matrix.arch }}"
+            "${IMAGE}:sha-${SHORT_SHA}-${{ matrix.arch }}"
+          )
+          if [ "${GITHUB_REF_NAME}" = "main" ]; then
+            TAGS+=("${IMAGE}:latest-${{ matrix.arch }}")
+          fi
+
+          BUILD_ARGS=(
+            --platform "linux/${{ matrix.arch }}"
+            --file v2/deploy/Kubefile
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}"
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}"
+            --label "org.opencontainers.image.version=${GITHUB_REF_NAME}"
+            --label "org.opencontainers.image.architecture=${{ matrix.arch }}"
+            --label "runnumber=${GITHUB_RUN_ID}"
+          )
+          for tag in "${TAGS[@]}"; do
+            BUILD_ARGS+=(--tag "${tag}")
+          done
+
+          docker build "${BUILD_ARGS[@]}" v2/deploy
+          for tag in "${TAGS[@]}"; do
+            docker push "${tag}"
+          done
+
+      - name: Save cluster image package
+        if: github.ref_name == 'main'
+        run: |
+          set -euo pipefail
+          SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          SOURCE_IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:sha-${SHORT_SHA}-${{ matrix.arch }}"
+          PACKAGE_IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:main-${SHORT_SHA}-${{ matrix.arch }}"
+          docker pull "${SOURCE_IMAGE}"
+          docker tag "${SOURCE_IMAGE}" "${PACKAGE_IMAGE}"
+          mkdir -p release-assets
+          docker save "${PACKAGE_IMAGE}" | gzip > "release-assets/devbox-v2-cluster-main-${SHORT_SHA}-${{ matrix.arch }}.tar.gz"
+          ls -lh release-assets
+
+      - name: Install OSS tools
+        if: github.ref_name == 'main'
+        run: |
+          set -euo pipefail
+          sudo -v
+          curl -fsSL https://gosspublic.alicdn.com/ossutil/install.sh | sudo bash
+
+      - name: Upload cluster image package to OSS
+        if: github.ref_name == 'main'
+        env:
+          OSS_ENDPOINT: ${{ secrets.OSS_ENDPOINT }}
+          OSS_ACCESS_KEY_ID: ${{ secrets.OSS_ACCESS_KEY_ID }}
+          OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
+          OSS_BUCKET: ${{ vars.OSS_BUCKET }}
+        run: |
+          set -euo pipefail
+          : "${OSS_ENDPOINT:?OSS_ENDPOINT is required}"
+          : "${OSS_ACCESS_KEY_ID:?OSS_ACCESS_KEY_ID is required}"
+          : "${OSS_ACCESS_KEY_SECRET:?OSS_ACCESS_KEY_SECRET is required}"
+          : "${OSS_BUCKET:?OSS_BUCKET is required}"
+          SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          TAR_NAME="release-assets/devbox-v2-cluster-main-${SHORT_SHA}-${{ matrix.arch }}.tar.gz"
+          md5sum "${TAR_NAME}" > "${TAR_NAME}.md5"
+          OSS_PREFIX="ci/main/${SHORT_SHA}"
+          OSS_TAR_NAME="devbox-v2-cluster-main-${SHORT_SHA}-${{ matrix.arch }}.tar"
+          ossutil64 cp -f -e "${OSS_ENDPOINT}" -i "${OSS_ACCESS_KEY_ID}" -k "${OSS_ACCESS_KEY_SECRET}" \
+            "${TAR_NAME}" \
+            "oss://${OSS_BUCKET}/${OSS_PREFIX}/${OSS_TAR_NAME}"
+          ossutil64 cp -f -e "${OSS_ENDPOINT}" -i "${OSS_ACCESS_KEY_ID}" -k "${OSS_ACCESS_KEY_SECRET}" \
+            "${TAR_NAME}.md5" \
+            "oss://${OSS_BUCKET}/${OSS_PREFIX}/${OSS_TAR_NAME}.md5"
+
+  v2-cluster-manifest:
+    name: Publish / v2-cluster-image manifest
+    runs-on: namespace-profile-sealos-apps-amd64
+    needs:
+      - v2-cluster-image
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create multi-arch manifests
+        run: |
+          set -euo pipefail
+          docker manifest create "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:${GITHUB_REF_NAME}" \
+            "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:${GITHUB_REF_NAME}-amd64" \
+            "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:${GITHUB_REF_NAME}-arm64"
+          docker manifest push "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:${GITHUB_REF_NAME}"
+
+          SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          docker manifest create "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:sha-${SHORT_SHA}" \
+            "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:sha-${SHORT_SHA}-amd64" \
+            "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:sha-${SHORT_SHA}-arm64"
+          docker manifest push "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:sha-${SHORT_SHA}"
+
+          if [ "${GITHUB_REF_NAME}" = "main" ]; then
+            docker manifest create "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:latest" \
+              "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:latest-amd64" \
+              "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:latest-arm64"
+            docker manifest push "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:latest"
+          fi
+
   v1-cri-shim-patch-oss:
     name: OSS / v1-cri-shim-patch / ${{ matrix.arch }}
     if: github.ref_name == 'main'

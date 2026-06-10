@@ -1,0 +1,191 @@
+cloudDomain: "127.0.0.1.nip.io"
+cloudPort: ""
+httpPort: ""
+disableHttps: false
+certSecretName: "wildcard-cert"
+
+global:
+  cloudDomain: "127.0.0.1.nip.io"
+  cloudPort: ""
+  httpPort: ""
+  disableHttps: false
+  certSecretName: "wildcard-cert"
+
+registry:
+  addr: ""
+  user: ""
+  password: ""
+
+platform:
+  databaseUrl: ""
+  databaseProvider: "cockroachdb"
+  jwtSecret: ""
+  regionUid: ""
+  tlsRejectUnauthorized: "1"
+
+controller:
+  enabled: true
+  replicas: 2
+  image:
+    repository: ghcr.io/sealos-apps/devbox-v2-controller
+    tag: latest
+    pullPolicy: IfNotPresent
+  manager:
+    resources:
+      limits:
+        cpu: 1000m
+        memory: 1000Mi
+      requests:
+        cpu: 100m
+        memory: 256Mi
+  commitWorker:
+    enabled: true
+    defaultBaseImage: docker.io/library/alpine:3.23
+    nodeSelector:
+      devbox.sealos.io/node: ""
+    tolerations:
+      - effect: NoSchedule
+        key: devbox.sealos.io/node
+        operator: Exists
+      - effect: NoExecute
+        key: node.kubernetes.io/not-ready
+        operator: Exists
+      - effect: NoExecute
+        key: node.kubernetes.io/unreachable
+        operator: Exists
+    resources:
+      limits:
+        cpu: 1500m
+        memory: 2000Mi
+      requests:
+        cpu: 100m
+        memory: 640Mi
+  runtimeClasses:
+    devbox:
+      enabled: true
+      name: devbox-runtime
+      handler: devbox-runc
+    stargz:
+      enabled: true
+      name: devbox-stargz-runtime
+      handler: devbox-stargz-runc
+  defaultUserRoleBinding:
+    enabled: true
+
+frontend:
+  enabled: true
+  replicas: 1
+  image:
+    repository: ghcr.io/sealos-apps/devbox-v2-frontend
+    tag: latest
+    pullPolicy: Always
+  initImage:
+    repository: ghcr.io/sealos-apps/devbox-v2-frontend
+    tag: latest
+    pullPolicy: Always
+  runtimeSecret:
+    enabled: true
+    name: devbox-frontend-runtime
+  config:
+    addr: ":3000"
+  resources:
+    limits:
+      cpu: 2000m
+      memory: 2048Mi
+    requests:
+      cpu: 100m
+      memory: 128Mi
+  env:
+    documentUrlZh: https://sealos.run/docs/overview/intro
+    documentUrlEn: https://sealos.io/docs/overview/intro
+    privacyUrlZh: https://sealos.run/docs/msa/privacy-policy
+    privacyUrlEn: https://sealos.io/docs/msa/privacy-policy
+    sshDomain: ""
+    ingressSecret: ""
+    devboxAffinityEnable: "true"
+    runtimeClassName: devbox-runtime
+    metricsUrl: http://vmselect-vm-stack-victoria-metrics-k8s-stack.vm.svc.cluster.local:8481/select/0/prometheus
+    monitorUrl: http://launchpad-monitor.sealos.svc.cluster.local:8428
+    accountUrl: http://account-service.account-system.svc.cluster.local:2333
+    appLaunchpadUrl: http://applaunchpad-frontend.applaunchpad-frontend.svc.cluster.local:3000/api/v1alpha
+    rootRuntimeNamespace: devbox-system
+    currencySymbol: shellCoin
+    gpuEnable: "false"
+    gpuSchedulerMode: native
+    squashEnable: "false"
+    retagSvcUrl: ""
+    enableImportFeature: "true"
+    enableWebideFeature: "true"
+    enabledIDEs: ""
+    enableAdvancedConfig: "true"
+    enableAdvancedEnvAndConfigmap: "true"
+    enableAdvancedNfs: "true"
+    enableAdvancedSharedMemory: "true"
+    cpuSlideMarkList: "2,4,8,16,32"
+    memorySlideMarkList: "4,8,16,32,64"
+    storageLimit: 20Gi
+    storageDefault: "20"
+    domainChallengeSecret: ""
+    nfsStorageClassName: nfs-csi
+    nfsMaxSize: "1000"
+    webidePort: "9999"
+    customScripts: ""
+
+ingress:
+  enabled: true
+  className: nginx
+  hostPrefix: devbox
+
+app:
+  enabled: true
+  namespace: app-system
+  name: devbox
+  displayType: normal
+  type: iframe
+
+server:
+  enabled: true
+  fullnameOverride: devbox-server
+  image:
+    repository: ghcr.io/sealos-apps/devbox-v2-server
+    tag: latest
+    pullPolicy: IfNotPresent
+  auth:
+    jwtSigningKey: ""
+  config:
+    ssh:
+      host: ""
+    gateway:
+      domain: ""
+    devbox:
+      createDefaults:
+        storageLimit: 20Gi
+        runtimeClassName: devbox-runtime
+
+httpgate:
+  enabled: true
+  fullnameOverride: httpgate
+  image:
+    repository: ghcr.io/sealos-apps/devbox-v2-httpgate
+    tag: latest
+    pullPolicy: IfNotPresent
+  ingress:
+    enabled: true
+    ingressClassName: nginx
+    hosts:
+      - host: "*.127.0.0.1.nip.io"
+        paths:
+          - path: /
+            pathType: Prefix
+    tls: []
+  tolerations:
+    - operator: Exists
+
+sshgate:
+  enabled: true
+  fullnameOverride: sshgate
+  image: ghcr.io/sealos-apps/devbox-v2-sshgate:latest
+  tolerations:
+    - operator: Exists
+
+extraManifests: []

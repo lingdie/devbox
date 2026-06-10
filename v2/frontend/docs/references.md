@@ -4,11 +4,11 @@
 
 - `README.md` - local frontend setup.
 - `.env.template` - environment variable template.
-- `deploy/Kubefile` - Sealos package entrypoint for the frontend chart.
-- `deploy/install.sh` - cluster install script that reads Sealos global and app
+- `../deploy/Kubefile` - Sealos package entrypoint for the unified v2 chart.
+- `../deploy/install.sh` - cluster install script that reads Sealos global and app
   values before running Helm.
-- `deploy/charts/devbox-v2-frontend` - Helm chart for the frontend Deployment,
-  runtime Secret, Service, Ingresses, and App CR.
+- `../deploy/charts/devbox-v2` - unified Helm chart for controller, frontend,
+  server, HTTP gateway, SSH gateway, runtime Secret, Ingresses, and App CR.
 - `services/backend/registry-retag.ts` - HTTPS-only registry retag helper.
 
 ## Related Notes

@@ -8,6 +8,7 @@
 - `.github/workflows/ci.yml`: CI verification commands.
 - `.github/workflows/images.yml`: image build workflow for main/manual dispatch.
 - `.github/workflows/release.yml`: tag release workflow.
+- `v2/deploy`: unified v2 Sealos app chart and cluster image entrypoint.
 - `.codex/environments/environment.toml`: local Codex run actions for v1/v2 frontend.
 
 ## External Documentation

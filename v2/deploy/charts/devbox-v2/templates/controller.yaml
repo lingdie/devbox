@@ -1,0 +1,215 @@
+{{- if .Values.controller.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    {{- include "devbox-v2.labels" . | nindent 4 }}
+    control-plane: controller-manager
+  name: devbox-controller-manager-metrics-service
+  namespace: {{ .Release.Namespace | quote }}
+spec:
+  ports:
+  - name: https
+    port: 8443
+    protocol: TCP
+    targetPort: 8443
+  selector:
+    app.kubernetes.io/name: devbox
+    control-plane: controller-manager
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    {{- include "devbox-v2.labels" . | nindent 4 }}
+    control-plane: controller-manager
+  name: devbox-controller-manager
+  namespace: {{ .Release.Namespace | quote }}
+spec:
+  replicas: {{ .Values.controller.replicas }}
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: devbox
+      control-plane: controller-manager
+  template:
+    metadata:
+      annotations:
+        kubectl.kubernetes.io/default-container: manager
+      labels:
+        app.kubernetes.io/name: devbox
+        control-plane: controller-manager
+    spec:
+      containers:
+      - args:
+        - --metrics-bind-address=:8443
+        - --run-mode=controller
+        - --leader-elect=true
+        - --health-probe-bind-address=:8081
+        - {{ printf "--registry-addr=%s" (include "devbox-v2.registryAddr" .) | quote }}
+        - {{ printf "--registry-user=%s" (include "devbox-v2.registryUser" .) | quote }}
+        - {{ printf "--registry-password=%s" (include "devbox-v2.registryPassword" .) | quote }}
+        command:
+        - /manager
+        image: {{ include "devbox-v2.controllerImage" . | quote }}
+        imagePullPolicy: {{ .Values.controller.image.pullPolicy }}
+        livenessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /healthz
+            port: 8081
+            scheme: HTTP
+          initialDelaySeconds: 15
+          periodSeconds: 20
+          successThreshold: 1
+          timeoutSeconds: 1
+        name: manager
+        readinessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /readyz
+            port: 8081
+            scheme: HTTP
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          successThreshold: 1
+          timeoutSeconds: 1
+        resources:
+          {{- toYaml .Values.controller.manager.resources | nindent 10 }}
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      serviceAccountName: devbox-controller-manager
+      terminationGracePeriodSeconds: 10
+{{- if .Values.controller.commitWorker.enabled }}
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  labels:
+    {{- include "devbox-v2.labels" . | nindent 4 }}
+    control-plane: commit-worker
+  name: devbox-commit-worker
+  namespace: {{ .Release.Namespace | quote }}
+spec:
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: devbox
+      control-plane: commit-worker
+  template:
+    metadata:
+      annotations:
+        kubectl.kubernetes.io/default-container: commit-worker
+      labels:
+        app.kubernetes.io/name: devbox
+        control-plane: commit-worker
+    spec:
+      containers:
+      - args:
+        - --run-mode=commit
+        - --health-probe-bind-address=:8081
+        - --metrics-bind-address=0
+        - {{ printf "--default-base-image=%s" .Values.controller.commitWorker.defaultBaseImage | quote }}
+        - {{ printf "--registry-addr=%s" (include "devbox-v2.registryAddr" .) | quote }}
+        - {{ printf "--registry-user=%s" (include "devbox-v2.registryUser" .) | quote }}
+        - {{ printf "--registry-password=%s" (include "devbox-v2.registryPassword" .) | quote }}
+        command:
+        - /manager
+        env:
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: spec.nodeName
+        image: {{ include "devbox-v2.controllerImage" . | quote }}
+        imagePullPolicy: {{ .Values.controller.image.pullPolicy }}
+        livenessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /healthz
+            port: 8081
+            scheme: HTTP
+          initialDelaySeconds: 15
+          periodSeconds: 20
+          successThreshold: 1
+          timeoutSeconds: 1
+        name: commit-worker
+        readinessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /readyz
+            port: 8081
+            scheme: HTTP
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          successThreshold: 1
+          timeoutSeconds: 1
+        resources:
+          {{- toYaml .Values.controller.commitWorker.resources | nindent 10 }}
+        securityContext:
+          privileged: true
+          runAsUser: 0
+        volumeMounts:
+        - mountPath: /run/containerd
+          name: containerd-run-dir
+        - mountPath: /var/run/containerd
+          name: containerd-var-run-dir
+        - mountPath: /var/lib/containerd
+          mountPropagation: Bidirectional
+          name: containerd-dir
+        - mountPath: /var/lib/containerd-stargz-grpc
+          mountPropagation: Bidirectional
+          name: stargz-dir
+        - mountPath: /etc/containerd/certs.d
+          name: hosts-dir
+        - mountPath: /tmp
+          name: tmp-dir
+      dnsPolicy: ClusterFirst
+      {{- with .Values.controller.commitWorker.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      priorityClassName: system-node-critical
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext:
+        runAsUser: 0
+      serviceAccountName: devbox-controller-manager
+      terminationGracePeriodSeconds: 10
+      {{- with .Values.controller.commitWorker.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      volumes:
+      - hostPath:
+          path: /run/containerd
+          type: Directory
+        name: containerd-run-dir
+      - hostPath:
+          path: /var/run/containerd
+          type: Directory
+        name: containerd-var-run-dir
+      - hostPath:
+          path: /var/lib/containerd
+          type: Directory
+        name: containerd-dir
+      - hostPath:
+          path: /var/lib/containerd-stargz-grpc
+          type: DirectoryOrCreate
+        name: stargz-dir
+      - hostPath:
+          path: /etc/containerd/certs.d
+          type: Directory
+        name: hosts-dir
+      - hostPath:
+          path: /tmp
+          type: Directory
+        name: tmp-dir
+  updateStrategy:
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+    type: RollingUpdate
+{{- end }}
+{{- end }}

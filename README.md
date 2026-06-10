@@ -5,9 +5,9 @@
   <p>Cloud development workspace platform for Sealos</p>
 </div>
 
-This repository contains the DevBox codebase split by version (`v1` and `v2`), with each version including:
-- a `frontend` app (Next.js)
-- a `controller` service (Kubernetes operator)
+This repository contains the DevBox codebase split by version (`v1` and `v2`):
+- v1 includes a `frontend` app (Next.js) and `controller` service.
+- v2 includes a `frontend`, `controller`, API `server`, `httpgate`, and `sshgate`.
 
 It also contains the shared VS Code extension used by both frontend versions to open DevBox environments in compatible local IDEs.
 
@@ -28,6 +28,10 @@ DevBox provides a cloud IDE/workspace experience on Kubernetes. The frontend han
 | `v1/controller` | DevBox v1 Kubernetes controller (Kubebuilder project) |
 | `v2/frontend` | DevBox v2 web app (Next.js + TypeScript, current) |
 | `v2/controller` | DevBox v2 Kubernetes controller (Kubebuilder project, current) |
+| `v2/server` | DevBox v2 REST API and gateway reverse-proxy service |
+| `v2/httpgate` | DevBox v2 HTTP gateway |
+| `v2/sshgate` | DevBox v2 SSH gateway |
+| `v2/deploy` | Unified v2 Sealos app deployment package and Helm chart |
 | `extensions/vscode` | DevBox VS Code extension (`labring.devbox-aio`) |
 
 ## Prerequisites
@@ -120,8 +124,8 @@ You can override these at build or deploy time with `IMG=...` for controllers an
 GitHub Actions workflows live under [`.github/workflows`](./.github/workflows) and are split into three stages:
 
 - `CI`: validates `v1/v2` controllers, frontends, gateways/services, and the VS Code extension on pull requests and pushes to `main`
-- `Images`: builds and pushes GHCR images on `main` or manual dispatch, and uploads `main` branch v1 offline image packages to OSS
-- `Release`: builds release images on `v*` tags, publishes a GitHub Release with manifests/binaries/charts, and uploads v1 offline image packages to OSS
+- `Images`: builds and pushes GHCR images on `main` or manual dispatch, and uploads `main` branch v1/v2 offline image packages to OSS
+- `Release`: builds release images on `v*` tags, publishes a GitHub Release with manifests/binaries/charts, and uploads v1/v2 offline image packages to OSS
 
 Tagging a release such as `v1.2.3` will publish:
 
@@ -134,6 +138,7 @@ Tagging a release such as `v1.2.3` will publish:
 - `ghcr.io/sealos-apps/devbox-v2-server:v1.2.3`
 - `ghcr.io/sealos-apps/devbox-v2-httpgate:v1.2.3`
 - `ghcr.io/sealos-apps/devbox-v2-sshgate:v1.2.3`
+- `ghcr.io/sealos-apps/devbox-v2-cluster:v1.2.3`
 
 The release workflow also uploads controller manifest bundles generated from:
 
@@ -143,6 +148,7 @@ The release workflow also uploads controller manifest bundles generated from:
 Large offline image packages are not attached to GitHub Releases. They are uploaded to OSS instead:
 
 - `release/<tag>/devbox-v1-cluster-<tag>-<arch>.tar`
+- `release/<tag>/devbox-v2-cluster-<tag>-<arch>.tar`
 - `release/<tag>/devbox-v1-cri-shim-patch-<tag>-<arch>.tar`
 
 If you need to publish manually, you can still run the local make targets:

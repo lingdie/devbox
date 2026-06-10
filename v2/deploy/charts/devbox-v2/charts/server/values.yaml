@@ -1,0 +1,86 @@
+replicaCount: 1
+
+image:
+  repository: ghcr.io/sealos-apps/devbox-v2-server
+  tag: latest
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+rbac:
+  create: true
+
+auth:
+  existingSecret: ""
+  secretName: devbox-server-jwt-key
+  secretKey: jwt-signing.key
+  jwtSigningKey: ""
+
+config:
+  server:
+    listenAddress: ":8090"
+    gatewayListenAddress: ":8091"
+    logLevel: info
+    lifecycleResyncInterval: 30m
+  ssh:
+    user: devbox
+    host: ""
+    port: 2233
+    privateKeySecretKey: SEALOS_DEVBOX_PRIVATE_KEY
+  gateway:
+    domain: ""
+    pathPrefix: /codex
+    port: 1317
+    codeServer:
+      pathPrefix: /code-server
+      port: 1318
+  devbox:
+    createDefaults:
+      image: ghcr.io/labring-actions/devbox-runtime-expt/python-3.12:v2.5.0-zh-cn
+      storageLimit: 20Gi
+      runtimeClassName: devbox-runtime
+      resource:
+        cpu: 200m
+        memory: 512Mi
+
+service:
+  type: ClusterIP
+  apiPort: 8090
+  gatewayPort: 8091
+
+ingress:
+  api:
+    enabled: false
+    className: nginx
+    host: ""
+    annotations: {}
+    tls: []
+  gateway:
+    enabled: false
+    className: nginx
+    host: ""
+    annotations: {}
+    tls: []
+
+podAnnotations: {}
+podSecurityContext: {}
+securityContext: {}
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 1
+    memory: 512Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

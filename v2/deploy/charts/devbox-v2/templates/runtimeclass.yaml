@@ -1,0 +1,15 @@
+{{- if .Values.controller.runtimeClasses.devbox.enabled }}
+apiVersion: node.k8s.io/v1
+handler: {{ .Values.controller.runtimeClasses.devbox.handler | quote }}
+kind: RuntimeClass
+metadata:
+  name: {{ .Values.controller.runtimeClasses.devbox.name | quote }}
+{{- end }}
+{{- if .Values.controller.runtimeClasses.stargz.enabled }}
+---
+apiVersion: node.k8s.io/v1
+handler: {{ .Values.controller.runtimeClasses.stargz.handler | quote }}
+kind: RuntimeClass
+metadata:
+  name: {{ .Values.controller.runtimeClasses.stargz.name | quote }}
+{{- end }}

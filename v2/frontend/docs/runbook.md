@@ -55,19 +55,19 @@ command.
 
 ## Helm Deployment
 
-The v2 frontend deployment package lives under `v2/frontend/deploy` and now uses
-the same chart-based shape as the other v2 deployable components:
+The v2 deployment package lives under `v2/deploy` and uses a single app chart
+for controller/frontend plus the `server`, `httpgate`, and `sshgate` subcharts:
 
 ```bash
-cd /Users/mlhiter/labring/devbox/v2/frontend/deploy
-make lint
-helm template devbox-v2-frontend charts/devbox-v2-frontend --namespace devbox-frontend
+cd /Users/mlhiter/labring/devbox/v2/deploy
+helm lint charts/devbox-v2
+helm template devbox-v2 charts/devbox-v2 --namespace devbox-system
 ```
 
 The cluster image entrypoint runs `install.sh`, which creates or reuses:
 
-- chart defaults from `devbox-v2-frontend-values.yaml`
-- user overrides from `/root/.sealos/cloud/values/apps/devbox/devbox-v2-frontend-values.yaml`
+- chart defaults from `charts/devbox-v2/devbox-v2-values.yaml`
+- user overrides from `/root/.sealos/cloud/values/apps/devbox/devbox-v2-values.yaml`
 - global overrides from `/root/.sealos/cloud/values/global.yaml`
 
 Runtime credentials are rendered into the `devbox-frontend-runtime` Secret and

@@ -55,9 +55,10 @@ Versioned API routes also exist under `app/api/v1` and `app/api/v2alpha`.
 
 ## Deployment Shape
 
-The frontend deploy package under `deploy/` installs the
-`deploy/charts/devbox-v2-frontend` Helm chart through `install.sh`. The chart
-renders:
+The v2 Sealos deploy package lives under `../deploy` from the v2 root
+(`v2/deploy` in the repository). The unified `charts/devbox-v2` Helm chart
+renders the frontend plus the v2 controller, and vendors `server`, `httpgate`,
+and `sshgate` as subcharts. The frontend portion renders:
 
 - runtime Secret `devbox-frontend-runtime` for `REGISTRY_USER`,
   `REGISTRY_PASSWORD`, and `DEVBOX_DOMAIN_CHALLENGE_SECRET`.
