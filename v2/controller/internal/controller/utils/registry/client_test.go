@@ -253,6 +253,34 @@ func TestRegistryPullManifestNotFound(t *testing.T) {
 	}
 }
 
+func TestRegistryTargetImageNormalizesHost(t *testing.T) {
+	registry := &Registry{
+		Host: "https://registry.example.com:443",
+	}
+
+	got := registry.TargetImage("default", "devbox-sample", "v1")
+	want := "registry.example.com/default/devbox-sample:v1"
+	if got != want {
+		t.Fatalf("TargetImage() = %q, want %q", got, want)
+	}
+}
+
+func TestRegistryTargetImageMergesNewConfigAndLegacyFields(t *testing.T) {
+	registry := &Registry{
+		Host:     "legacy.example.com:5000",
+		Insecure: true,
+	}
+
+	got := registry.TargetImage("default", "devbox-sample", "v1")
+	want := "legacy.example.com:5000/default/devbox-sample:v1"
+	if got != want {
+		t.Fatalf("TargetImage() = %q, want %q", got, want)
+	}
+	if got := registry.nameOptions(); len(got) == 0 {
+		t.Fatal("nameOptions() should include insecure option from legacy field")
+	}
+}
+
 func replaceDefaultTransport(transport http.RoundTripper) func() {
 	original := remote.DefaultTransport
 	remote.DefaultTransport = transport

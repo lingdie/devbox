@@ -309,6 +309,10 @@ func (c *CommitterImpl) newResolver(ctx context.Context, imageRef string, plainH
 		return nil, fmt.Errorf("failed to parse image ref %q: %w", imageRef, err)
 	}
 
+	return dockerconfigresolver.New(ctx, ref.Hostname(), c.resolverOptions(plainHTTP)...)
+}
+
+func (c *CommitterImpl) resolverOptions(plainHTTP bool) []dockerconfigresolver.Opt {
 	opts := []dockerconfigresolver.Opt{
 		dockerconfigresolver.WithHostsDirs([]string{DefaultNerdctlHostsDir}),
 	}
@@ -323,7 +327,31 @@ func (c *CommitterImpl) newResolver(ctx context.Context, imageRef string, plainH
 	if plainHTTP {
 		opts = append(opts, dockerconfigresolver.WithPlainHTTP(true))
 	}
-	return dockerconfigresolver.New(ctx, ref.Hostname(), opts...)
+	return opts
+}
+
+func (c *CommitterImpl) newPushResolver(
+	ctx context.Context,
+	imageRef string,
+	plainHTTP bool,
+	tracker docker.StatusTracker,
+) (remotes.Resolver, error) {
+	ref, err := dockerconfigresolver.Parse(imageRef)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse image ref %q: %w", imageRef, err)
+	}
+	hostOptions, err := dockerconfigresolver.NewHostOptions(
+		ctx,
+		ref.Hostname(),
+		c.resolverOptions(plainHTTP)...,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return docker.NewResolver(docker.ResolverOptions{
+		Tracker: tracker,
+		Hosts:   config.ConfigureHosts(ctx, *hostOptions),
+	}), nil
 }
 
 // DeleteContainer delete container
@@ -633,7 +661,10 @@ func (c *CommitterImpl) Push(ctx context.Context, imageName string) error {
 		}
 	}
 
-	resolver, err := c.newResolver(ctx, imageName, false)
+	// A shared push tracker can mark blobs as already uploaded across repositories,
+	// leaving the target repo without blob links and causing MANIFEST_BLOB_UNKNOWN.
+	pushTracker := docker.NewInMemoryTracker()
+	resolver, err := c.newPushResolver(ctx, imageName, false, pushTracker)
 	if err != nil {
 		log.Printf("failed to set resolver, Image: %s, err: %v\n", imageName, err)
 		return err
@@ -648,7 +679,7 @@ func (c *CommitterImpl) Push(ctx context.Context, imageName string) error {
 	if err = c.containerdClient.Push(ctx, imageName, imageRef.Target(), containerd.WithResolver(resolver)); err != nil {
 		if InsecureRegistry && (errors.Is(err, http.ErrSchemeMismatch) || nerderrutil.IsErrConnectionRefused(err)) {
 			log.Printf("registry does not support HTTPS for image %s, retrying push with plain HTTP: %v", imageName, err)
-			resolver, resolveErr := c.newResolver(ctx, imageName, true)
+			resolver, resolveErr := c.newPushResolver(ctx, imageName, true, pushTracker)
 			if resolveErr != nil {
 				log.Printf("failed to set plain HTTP resolver, Image: %s, err: %v\n", imageName, resolveErr)
 				return resolveErr

@@ -24,6 +24,7 @@ import (
 	"github.com/google/go-containerregistry/pkg/name"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
 	"github.com/google/go-containerregistry/pkg/v1/remote/transport"
+	"github.com/sealos-apps/devbox/v2/controller/internal/registryconfig"
 )
 
 // todo: refactor this struct, add opts for tls or something else
@@ -35,6 +36,7 @@ type BasicAuth struct {
 }
 
 type Registry struct {
+	registryconfig.Config
 	Host      string
 	BasicAuth BasicAuth
 	Insecure  bool
@@ -66,26 +68,53 @@ func (c *Registry) ReTag(source, target string) error {
 	return nil
 }
 
+func (c *Registry) TargetImage(namespace, repository, tag string) string {
+	host := c.registryConfig().ImageHost()
+	return fmt.Sprintf("%s/%s/%s:%s", host, namespace, repository, tag)
+}
+
 func (c *Registry) remoteOptions() []remote.Option {
-	auth := authn.Anonymous
-	if c.BasicAuth.Username != "" || c.BasicAuth.Password != "" {
-		auth = &authn.Basic{
-			Username: c.BasicAuth.Username,
-			Password: c.BasicAuth.Password,
-		}
+	cfg := c.registryConfig()
+	opts := []remote.Option{}
+	if c.hasExplicitCredentials() {
+		opts = append(opts, remote.WithAuth(&authn.Basic{
+			Username: cfg.Credentials.Username,
+			Password: cfg.Credentials.Password,
+		}))
+	} else {
+		opts = append(opts, remote.WithAuthFromKeychain(authn.DefaultKeychain))
 	}
-	opts := []remote.Option{remote.WithAuth(auth)}
-	if c.Insecure {
+	if cfg.Insecure {
 		opts = append(opts, remote.WithTransport(insecureTransport()))
 	}
 	return opts
 }
 
 func (c *Registry) nameOptions() []name.Option {
-	if c.Insecure {
+	if c.registryConfig().Insecure {
 		return []name.Option{name.Insecure}
 	}
 	return nil
+}
+
+func (c *Registry) registryConfig() registryconfig.Config {
+	cfg := c.Config
+	if cfg.Host == "" {
+		cfg.Host = c.Host
+	}
+	if cfg.Credentials.Username == "" && cfg.Credentials.Password == "" {
+		cfg.Credentials = registryconfig.Credentials{
+			Username: c.BasicAuth.Username,
+			Password: c.BasicAuth.Password,
+		}
+	}
+	cfg.Insecure = cfg.Insecure || c.Insecure
+	return cfg
+}
+
+func (c *Registry) hasExplicitCredentials() bool {
+	cfg := c.registryConfig()
+	return cfg.Credentials.Username != "" || cfg.Credentials.Password != ""
 }
 
 func insecureTransport() http.RoundTripper {

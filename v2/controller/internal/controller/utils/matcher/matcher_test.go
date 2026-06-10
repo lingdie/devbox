@@ -15,6 +15,7 @@
 package matcher
 
 import (
+	"reflect"
 	"testing"
 	"time"
 
@@ -268,7 +269,7 @@ func TestExtraResourceMatcher(t *testing.T) {
 			expected: false,
 		},
 		{
-			name: "unexpected extra resource",
+			name: "actual injected extra resource is ignored",
 			pod: &corev1.Pod{
 				Spec: corev1.PodSpec{
 					Containers: []corev1.Container{
@@ -276,6 +277,27 @@ func TestExtraResourceMatcher(t *testing.T) {
 							Resources: corev1.ResourceRequirements{
 								Limits: corev1.ResourceList{
 									utilsresource.GpuResourceName:           resource.MustParse("1"),
+									corev1.ResourceName("example.com/fpga"): resource.MustParse("1"),
+								},
+								Requests: corev1.ResourceList{
+									utilsresource.GpuResourceName: resource.MustParse("1"),
+								},
+							},
+						},
+					},
+				},
+				ObjectMeta: metav1.ObjectMeta{},
+			},
+			expected: true,
+		},
+		{
+			name: "expected extra resource missing",
+			pod: &corev1.Pod{
+				Spec: corev1.PodSpec{
+					Containers: []corev1.Container{
+						{
+							Resources: corev1.ResourceRequirements{
+								Limits: corev1.ResourceList{
 									corev1.ResourceName("example.com/fpga"): resource.MustParse("1"),
 								},
 								Requests: corev1.ResourceList{
@@ -392,6 +414,7 @@ func TestSchedulingMatcher(t *testing.T) {
 
 	tests := []struct {
 		name     string
+		expect   corev1.PodSpec
 		pod      *corev1.Pod
 		expected bool
 	}{
@@ -413,6 +436,42 @@ func TestSchedulingMatcher(t *testing.T) {
 				},
 			},
 			expected: true,
+		},
+		{
+			name: "ignores injected scheduler when expected scheduler is default",
+			expect: corev1.PodSpec{
+				NodeSelector:     expectPod.Spec.NodeSelector,
+				RuntimeClassName: expectPod.Spec.RuntimeClassName,
+				Tolerations:      expectPod.Spec.Tolerations,
+				SchedulerName:    corev1.DefaultSchedulerName,
+			},
+			pod: &corev1.Pod{
+				Spec: corev1.PodSpec{
+					NodeSelector:     expectPod.Spec.NodeSelector,
+					RuntimeClassName: expectPod.Spec.RuntimeClassName,
+					Tolerations:      expectPod.Spec.Tolerations,
+					SchedulerName:    "hami-scheduler",
+				},
+			},
+			expected: true,
+		},
+		{
+			name: "keeps custom expected scheduler strict",
+			expect: corev1.PodSpec{
+				NodeSelector:     expectPod.Spec.NodeSelector,
+				RuntimeClassName: expectPod.Spec.RuntimeClassName,
+				Tolerations:      expectPod.Spec.Tolerations,
+				SchedulerName:    "gpu-scheduler",
+			},
+			pod: &corev1.Pod{
+				Spec: corev1.PodSpec{
+					NodeSelector:     expectPod.Spec.NodeSelector,
+					RuntimeClassName: expectPod.Spec.RuntimeClassName,
+					Tolerations:      expectPod.Spec.Tolerations,
+					SchedulerName:    "hami-scheduler",
+				},
+			},
+			expected: false,
 		},
 		{
 			name: "different scheduler name",
@@ -559,7 +618,11 @@ func TestSchedulingMatcher(t *testing.T) {
 	schedulingMatcher := SchedulingMatcher{}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := schedulingMatcher.Match(expectPod, tt.pod)
+			expect := expectPod.DeepCopy()
+			if !reflect.DeepEqual(tt.expect, corev1.PodSpec{}) {
+				expect.Spec = tt.expect
+			}
+			result := schedulingMatcher.Match(expect, tt.pod)
 			if result != tt.expected {
 				t.Errorf("SchedulingMatcher.Match() = %v, expected %v", result, tt.expected)
 			}

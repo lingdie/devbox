@@ -36,10 +36,10 @@ spec:
         - --run-mode=controller
         - --leader-elect=true
         - --health-probe-bind-address=:8081
-        - --registry-addr=hub.192.168.10.70.nip.io
+        - --registry-addr=sealos.hub:5000
         - --registry-user=admin
-        - --registry-password=f4ed069e60461916839a5d6f9ea2b286
-        image: ghcr.io/sealos-apps/devbox-v2-controller:latest
+        - --registry-password=passw0rd
+        image: controller:latest
         imagePullPolicy: IfNotPresent
         name: manager
         livenessProbe:
@@ -107,20 +107,24 @@ spec:
         args:
         - --run-mode=commit
         - --health-probe-bind-address=:8081
-        - --metrics-bind-address=0
+        - --metrics-bind-address=:8443
         - --default-base-image=docker.io/library/alpine:3.23
-        - --registry-addr=hub.192.168.10.70.nip.io
+        - --registry-addr=sealos.hub:5000
         - --registry-user=admin
-        - --registry-password=f4ed069e60461916839a5d6f9ea2b286
+        - --registry-password=passw0rd
         env:
         - name: NODE_NAME
           valueFrom:
             fieldRef:
               apiVersion: v1
               fieldPath: spec.nodeName
-        image: ghcr.io/sealos-apps/devbox-v2-controller:latest
+        image: controller:latest
         imagePullPolicy: IfNotPresent
         name: commit-worker
+        ports:
+        - containerPort: 8443
+          name: https
+          protocol: TCP
         securityContext:
           privileged: true
           runAsUser: 0

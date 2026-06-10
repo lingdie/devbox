@@ -69,8 +69,7 @@ func compareExtraResourceList(expect corev1.ResourceList, actual corev1.Resource
 			continue
 		}
 		if _, ok := expect[name]; !ok {
-			slog.Info("Unexpected extra resource", "list", listName, "resource", name)
-			return false
+			slog.Info("Unexpected extra resource ignored", "list", listName, "resource", name)
 		}
 	}
 	return true
@@ -360,7 +359,18 @@ func schedulerNameEqual(expect, actual string) bool {
 	if expect == actual {
 		return true
 	}
-	return expect == "" && actual == corev1.DefaultSchedulerName
+	if isDefaultSchedulerName(expect) && isDefaultSchedulerName(actual) {
+		return true
+	}
+	if expect == corev1.DefaultSchedulerName && actual != "" {
+		slog.Info("Unexpected scheduler name ignored", "expected", expect, "actual", actual)
+		return true
+	}
+	return false
+}
+
+func isDefaultSchedulerName(name string) bool {
+	return name == "" || name == corev1.DefaultSchedulerName
 }
 
 type EphemeralStorageMatcher struct{}

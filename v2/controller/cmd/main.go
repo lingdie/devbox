@@ -29,6 +29,8 @@ import (
 	"github.com/sealos-apps/devbox/v2/controller/internal/controller/utils/nodes"
 	"github.com/sealos-apps/devbox/v2/controller/internal/controller/utils/registry"
 	utilresource "github.com/sealos-apps/devbox/v2/controller/internal/controller/utils/resource"
+	"github.com/sealos-apps/devbox/v2/controller/internal/monitoring"
+	"github.com/sealos-apps/devbox/v2/controller/internal/registryconfig"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	"k8s.io/apimachinery/pkg/labels"
@@ -109,6 +111,8 @@ func main() {
 	var enableBlockIOResouce bool
 	// commit options: network mode
 	var networkMode string
+	var rwStorageCollectInterval time.Duration
+	var rwStorageCollectTimeout time.Duration
 	var runMode string
 	var enableLeaderElection bool
 	flag.StringVar(
@@ -276,6 +280,18 @@ func main() {
 		commit.DefaultNetworkMode,
 		"The network mode for devbox containers during commit",
 	)
+	flag.DurationVar(
+		&rwStorageCollectInterval,
+		"rw-storage-collect-interval",
+		30*time.Second,
+		"The interval for collecting node-local devbox rw layer storage metrics in commit mode.",
+	)
+	flag.DurationVar(
+		&rwStorageCollectTimeout,
+		"rw-storage-collect-timeout",
+		20*time.Second,
+		"The timeout for one node-local devbox rw layer storage collection pass in commit mode.",
+	)
 	opts := zap.Options{
 		Development: true,
 	}
@@ -380,32 +396,29 @@ func main() {
 		os.Exit(1)
 	}
 
+	registryConfig := registryconfig.New(registryAddr, registryUser, registryPassword, registryInsecure)
+	registryImageHost := registryConfig.ImageHost()
+
 	switch runMode {
 	case runModeController:
 		podMatchers := []matcher.PodMatcher{}
-		if enablePodResourceMatcher {
-			podMatchers = append(podMatchers, matcher.ResourceMatcher{})
+		matcherFlags := []struct {
+			enabled bool
+			matcher matcher.PodMatcher
+		}{
+			{enablePodResourceMatcher, matcher.ResourceMatcher{}},
+			{enablePodExtraResourceMatcher, matcher.ExtraResourceMatcher{}},
+			{enablePodAnnotationsMatcher, matcher.AnnotationsMatcher{}},
+			{enablePodSchedulingMatcher, matcher.SchedulingMatcher{}},
+			{enablePodEnvMatcher, matcher.EnvVarMatcher{}},
+			{enablePodPortMatcher, matcher.PortMatcher{}},
+			{enablePodEphemeralStorageMatcher, matcher.EphemeralStorageMatcher{}},
+			{enablePodStorageLimitMatcher, matcher.StorageLimitMatcher{}},
 		}
-		if enablePodExtraResourceMatcher {
-			podMatchers = append(podMatchers, matcher.ExtraResourceMatcher{})
-		}
-		if enablePodAnnotationsMatcher {
-			podMatchers = append(podMatchers, matcher.AnnotationsMatcher{})
-		}
-		if enablePodSchedulingMatcher {
-			podMatchers = append(podMatchers, matcher.SchedulingMatcher{})
-		}
-		if enablePodEnvMatcher {
-			podMatchers = append(podMatchers, matcher.EnvVarMatcher{})
-		}
-		if enablePodPortMatcher {
-			podMatchers = append(podMatchers, matcher.PortMatcher{})
-		}
-		if enablePodEphemeralStorageMatcher {
-			podMatchers = append(podMatchers, matcher.EphemeralStorageMatcher{})
-		}
-		if enablePodStorageLimitMatcher {
-			podMatchers = append(podMatchers, matcher.StorageLimitMatcher{})
+		for _, m := range matcherFlags {
+			if m.enabled {
+				podMatchers = append(podMatchers, m.matcher)
+			}
 		}
 		podMatchers = append(podMatchers, matcher.InitAnnotationMatcher{})
 
@@ -413,7 +426,7 @@ func main() {
 			Client:              mgr.GetClient(),
 			Scheme:              mgr.GetScheme(),
 			Recorder:            mgr.GetEventRecorderFor("devbox-controller"),
-			CommitImageRegistry: registryAddr,
+			CommitImageRegistry: registryImageHost,
 			RequestRate: utilresource.RequestRate{
 				CPU:    requestCPURate,
 				Memory: requestMemoryRate,
@@ -439,12 +452,7 @@ func main() {
 			Client: mgr.GetClient(),
 			Scheme: mgr.GetScheme(),
 			Registry: registry.Registry{
-				Host:     registryAddr,
-				Insecure: registryInsecure,
-				BasicAuth: registry.BasicAuth{
-					Username: registryUser,
-					Password: registryPassword,
-				},
+				Config: registryConfig,
 			},
 		}).SetupWithManager(mgr); err != nil {
 			setupLog.Error(err, "unable to create controller", "controller", "Devboxrelease")
@@ -482,7 +490,7 @@ func main() {
 				commit.DefaultDevboxSnapshotter: devboxCommitter,
 				commit.DevboxStargzSnapshotter:  stargzCommitter,
 			},
-			CommitImageRegistry: registryAddr,
+			CommitImageRegistry: registryImageHost,
 			Logger:              ctrl.Log.WithName("devbox-commit-worker"),
 			DefaultBaseImage:    defaultBaseImage,
 		}
@@ -492,6 +500,31 @@ func main() {
 			NodeName: nodeName,
 		}).SetupWithManager(mgr); err != nil {
 			setupLog.Error(err, "unable to create controller", "controller", "DevboxNode")
+			os.Exit(1)
+		}
+
+		snapshotServiceFactory, closeSnapshotClient, err := monitoring.NewContainerdSnapshotServiceFactoryFromAddress(
+			commit.DefaultContainerdAddress,
+		)
+		if err != nil {
+			setupLog.Error(err, "unable to create rw storage snapshot service")
+			os.Exit(1)
+		}
+		defer func() {
+			if err := closeSnapshotClient(); err != nil {
+				setupLog.Error(err, "failed to close rw storage snapshot service")
+			}
+		}()
+		if err = mgr.Add(&monitoring.RWStorageCollector{
+			Client:                 mgr.GetClient(),
+			NodeName:               nodeName,
+			SnapshotServiceFactory: snapshotServiceFactory,
+			Recorder:               monitoring.NewPrometheusRWStorageMetricsRecorder(),
+			Logger:                 ctrl.Log.WithName("devbox-rw-storage-collector"),
+			Interval:               rwStorageCollectInterval,
+			CollectTimeout:         rwStorageCollectTimeout,
+		}); err != nil {
+			setupLog.Error(err, "unable to add rw storage collector")
 			os.Exit(1)
 		}
 	}
