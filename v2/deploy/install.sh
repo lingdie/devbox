@@ -141,33 +141,6 @@ resolve_value() {
   value_or_default "${explicit_value}" "$(value_or_default "${app_value}" "${fallback}")"
 }
 
-is_generated_default_app_value() {
-  local app_path=$1
-  local app_value=$2
-
-  case "${app_path}=${app_value}" in
-    cloudDomain=127.0.0.1.nip.io | \
-    disableHttps=false | \
-    certSecretName=wildcard-cert | \
-    platform.tlsRejectUnauthorized=1 | \
-    frontend.env.storageLimit=20Gi | \
-    frontend.env.storageDefault=20 | \
-    frontend.env.enableAdvancedConfig=true | \
-    frontend.env.gpuSchedulerMode=native | \
-    frontend.env.gpuEnable=false | \
-    server.config.ssh.port=2233 | \
-    server.config.gateway.pathPrefix=/codex | \
-    server.config.devbox.createDefaults.storageLimit=20Gi | \
-    server.config.devbox.createDefaults.runtimeClassName=devbox-runtime | \
-    app.name=devbox)
-      return 0
-      ;;
-    *)
-      return 1
-      ;;
-  esac
-}
-
 adopt_helm_resource() {
   local kind=$1
   local name=$2
@@ -284,180 +257,15 @@ collect_user_values_files() {
   find "${USER_VALUES_DIR}" -maxdepth 1 -type f \( -name 'devbox-v2-values.yaml' -o -name 'devbox-v2-*-values.yaml' \) | sort
 }
 
-read_app_value_path() {
-  local path=$1
+append_helm_runtime_set_string() {
+  local key=$1
+  local value=$2
 
-  if [ "${#app_values_files[@]}" -eq 0 ] || ! command -v python3 >/dev/null 2>&1; then
-    return 0
+  if [ -n "${value}" ]; then
+    value="${value//\\/\\\\}"
+    value="${value//,/\\,}"
+    helm_runtime_set_args+=(--set-string "${key}=${value}")
   fi
-
-  APP_VALUE_PATH="${path}" APP_VALUES_FILES="$(printf '%s\n' "${app_values_files[@]}")" python3 - <<'PY'
-import os
-import re
-
-target = os.environ.get("APP_VALUE_PATH", "").split(".")
-files = [line for line in os.environ.get("APP_VALUES_FILES", "").splitlines() if line]
-result = None
-
-def strip_comment(value):
-    quote = None
-    escaped = False
-    for i, char in enumerate(value):
-        if escaped:
-            escaped = False
-            continue
-        if char == "\\":
-            escaped = True
-            continue
-        if quote:
-            if char == quote:
-                quote = None
-            continue
-        if char in ("'", '"'):
-            quote = char
-            continue
-        if char == "#":
-            return value[:i].rstrip()
-    return value.rstrip()
-
-def clean_scalar(value):
-    value = strip_comment(value).strip()
-    if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
-        value = value[1:-1]
-    return value
-
-for file_name in files:
-    try:
-        lines = open(file_name, encoding="utf-8").read().splitlines()
-    except OSError:
-        continue
-    stack = []
-    for raw in lines:
-        if not raw.strip() or raw.lstrip().startswith("#") or raw.lstrip().startswith("- "):
-            continue
-        match = re.match(r"^(\s*)([A-Za-z0-9_.-]+):(?:\s*(.*))?$", raw)
-        if not match:
-            continue
-        indent = len(match.group(1).replace("\t", "  "))
-        key = match.group(2)
-        value = match.group(3) if match.group(3) is not None else ""
-        while stack and stack[-1][0] >= indent:
-            stack.pop()
-        current_path = [item[1] for item in stack] + [key]
-        if value == "":
-            stack.append((indent, key))
-            continue
-        if current_path == target:
-            result = clean_scalar(value)
-
-if result is not None:
-    print(result)
-PY
-}
-
-yaml_quote() {
-  local value=$1
-
-  value="${value//\\/\\\\}"
-  value="${value//\"/\\\"}"
-  printf '"%s"' "${value}"
-}
-
-write_runtime_values_file() {
-  local values_file=$1
-
-  cat >"${values_file}" <<EOF
-cloudDomain: $(yaml_quote "${cloud_domain}")
-cloudPort: $(yaml_quote "${cloud_port}")
-httpPort: $(yaml_quote "${http_port}")
-disableHttps: $(yaml_quote "${disable_https}")
-certSecretName: $(yaml_quote "${cert_secret_name}")
-
-registry:
-  addr: $(yaml_quote "${registry_addr}")
-  user: $(yaml_quote "${registry_user}")
-  password: $(yaml_quote "${registry_password}")
-
-platform:
-  databaseUrl: $(yaml_quote "${database_url}")
-  jwtSecret: $(yaml_quote "${jwt_secret}")
-  regionUid: $(yaml_quote "${region_uid}")
-  tlsRejectUnauthorized: $(yaml_quote "${tls_reject_unauthorized}")
-
-frontend:
-  env:
-    currencySymbol: $(yaml_quote "${billing_currency}")
-    metricsUrl: $(yaml_quote "${metrics_url}")
-    appLaunchpadUrl: $(yaml_quote "${app_launchpad_url}")
-    storageLimit: $(yaml_quote "${storage_limit}")
-    storageDefault: $(yaml_quote "${storage_default}")
-    enableAdvancedConfig: $(yaml_quote "${enable_advanced_config}")
-    gpuSchedulerMode: $(yaml_quote "${gpu_scheduler_mode}")
-    gpuEnable: $(yaml_quote "${gpu_enable}")
-    domainChallengeSecret: $(yaml_quote "${domain_challenge_secret}")
-
-server:
-  auth:
-    jwtSigningKey: $(yaml_quote "${server_jwt_secret}")
-  config:
-    ssh:
-      host: $(yaml_quote "${server_ssh_host}")
-      port: $(yaml_quote "${server_ssh_port}")
-    gateway:
-      domain: $(yaml_quote "${server_gateway_domain}")
-      pathPrefix: $(yaml_quote "${server_gateway_path_prefix}")
-    devbox:
-      createDefaults:
-        image: $(yaml_quote "${server_default_image}")
-        storageLimit: $(yaml_quote "${server_storage_limit}")
-        runtimeClassName: $(yaml_quote "${server_runtime_class}")
-
-app:
-  name: $(yaml_quote "${app_name}")
-
-httpgate:
-  ingress:
-    disableHttps: $(yaml_quote "${disable_https}")
-    hosts:
-      - host: $(yaml_quote "*.${cloud_domain}")
-        paths:
-          - path: /
-            pathType: Prefix
-    tls:
-      - hosts:
-          - $(yaml_quote "*.${cloud_domain}")
-        secretName: $(yaml_quote "${cert_secret_name}")
-
-sshgate:
-  sshHostKeySeed: $(yaml_quote "${ssh_host_key_seed}")
-EOF
-}
-
-read_legacy_config_yaml_value() {
-  local yaml=$1
-  local path=$2
-
-  if [ -z "${yaml}" ] || ! command -v python3 >/dev/null 2>&1; then
-    return 0
-  fi
-
-  YAML_CONTENT="${yaml}" YAML_PATH="${path}" python3 - <<'PY'
-import os
-try:
-    import yaml
-except Exception:
-    raise SystemExit(0)
-
-data = yaml.safe_load(os.environ.get("YAML_CONTENT", "")) or {}
-current = data
-for part in os.environ.get("YAML_PATH", "").split("."):
-    if isinstance(current, dict) and part in current:
-        current = current[part]
-    else:
-        raise SystemExit(0)
-if current is not None:
-    print(current)
-PY
 }
 
 ensure_user_values_file
@@ -471,25 +279,21 @@ legacy_ssh_host_key_seed="$(get_configmap_data devbox-system sshgate SSH_HOST_KE
 legacy_server_jwt_secret="$(get_secret_data devbox-server devbox-server-jwt-key jwt-signing.key)"
 
 cloud_domain="$(resolve_value "${cloudDomain:-${CLOUD_DOMAIN:-}}" "cloudDomain" "$(get_configmap_data sealos-system sealos-config cloudDomain)")"
-cloud_domain="$(value_or_default "${cloud_domain}" "127.0.0.1.nip.io")"
+external_domain="$(value_or_default "${cloud_domain}" "127.0.0.1.nip.io")"
 cloud_port="$(resolve_value "${cloudPort:-${CLOUD_PORT:-}}" "cloudPort" "$(read_yaml_file_path '.global.http.httpsPort')")"
 http_port="$(resolve_value "${httpPort:-${HTTP_PORT:-}}" "httpPort" "$(read_yaml_file_path '.global.http.httpPort')")"
 cert_secret_name="$(resolve_value "${certSecretName:-${CERT_SECRET_NAME:-}}" "certSecretName" "$(read_yaml_file_path '.global.http.certSecretName')")"
-cert_secret_name="$(value_or_default "${cert_secret_name}" "wildcard-cert")"
-external_url="$(global_http_external_url "${cloud_domain}")"
+external_url="$(global_http_external_url "${external_domain}")"
 disable_https="$(resolve_value "${disableHttps:-${DISABLE_HTTPS:-}}" "disableHttps" "")"
 if [ -z "${disable_https}" ]; then
   if global_http_disable_https; then
     disable_https="true"
-  else
-    disable_https="false"
   fi
 fi
 tls_reject_unauthorized="$(read_node_tls_reject_unauthorized)"
 
 registry_addr="$(resolve_value "${registryAddr:-${REGISTRY_ADDR:-}}" "registry.addr" "$(get_configmap_data sealos-system registry-config REGISTRY_ADDR)")"
 registry_addr="$(value_or_default "${registry_addr}" "$(get_configmap_data sealos-system devbox-config registryAddress)")"
-registry_addr="$(value_or_default "${registry_addr}" "sealos.hub:5000")"
 registry_user="$(resolve_value "${registryUser:-${REGISTRY_USER:-}}" "registry.user" "$(get_configmap_data sealos-system registry-config ADMIN_USER)")"
 registry_user="$(value_or_default "${registry_user}" "$(get_configmap_data sealos-system devbox-config registryUsername)")"
 registry_password="$(resolve_value "${registryPassword:-${REGISTRY_PASSWORD:-}}" "registry.password" "$(get_configmap_data sealos-system registry-config ADMIN_PASSWORD)")"
@@ -501,9 +305,9 @@ fi
 
 database_url="$(resolve_value "${databaseUrl:-${DATABASE_URL:-}}" "platform.databaseUrl" "")"
 if [ -z "${database_url}" ]; then
-  global_database_url="$(get_configmap_data sealos-system sealos-config databaseGlobalCockroachdbURI)"
+  global_database_url="$(get_configmap_data sealos-system sealos-config databaseLocalCockroachdbURI)"
   if [ -n "${global_database_url}" ]; then
-    database_url="$(printf '%s' "${global_database_url}" | sed 's/global/devboxdb/')"
+    database_url="$(printf '%s' "${global_database_url}" | sed 's/local/devboxdb/')"
   fi
 fi
 if [ -z "${database_url}" ]; then
@@ -533,44 +337,15 @@ domain_challenge_secret="$(value_or_default "${domain_challenge_secret}" "$(rand
 ssh_host_key_seed="$(resolve_value "${sshHostKeySeed:-${SSH_HOST_KEY_SEED:-}}" "sshgate.sshHostKeySeed" "${legacy_ssh_host_key_seed}")"
 ssh_host_key_seed="$(value_or_default "${ssh_host_key_seed}" "$(get_configmap_data "${NAMESPACE}" sshgate SSH_HOST_KEY_SEED)")"
 
-metrics_url="$(resolve_value "${metricsUrl:-${METRICS_URL:-}}" "frontend.env.metricsUrl" "$(get_configmap_data vm vmselect-vm-stack-victoria-metrics-k8s-stack prometheusURL)")"
-metrics_url="$(value_or_default "${metrics_url}" "http://vmselect-vm-stack-victoria-metrics-k8s-stack.vm.svc.cluster.local:8481/select/0/prometheus")"
-app_launchpad_url="$(resolve_value "${appLaunchpadUrl:-${APP_LAUNCHPAD_URL:-}}" "frontend.env.appLaunchpadUrl" "http://applaunchpad-frontend.applaunchpad-frontend.svc.cluster.local:3000/api/v1alpha")"
-storage_limit="$(resolve_value "${storageLimit:-${STORAGE_LIMIT:-}}" "frontend.env.storageLimit" "20Gi")"
-storage_default="$(resolve_value "${storageDefault:-${STORAGE_DEFAULT:-}}" "frontend.env.storageDefault" "20")"
-enable_advanced_config="$(resolve_value "${enableAdvancedConfig:-${ENABLE_ADVANCED_CONFIG:-}}" "frontend.env.enableAdvancedConfig" "true")"
-gpu_scheduler_mode="$(resolve_value "${gpuSchedulerMode:-${GPU_SCHEDULER_MODE:-}}" "frontend.env.gpuSchedulerMode" "native")"
-gpu_enable="$(resolve_value "${gpuEnable:-${GPU_ENABLE:-}}" "frontend.env.gpuEnable" "false")"
 billing_currency="$(read_yaml_file_path '.global.billing.currency')"
-billing_currency="$(value_or_default "${billing_currency}" "cny")"
 
-legacy_server_ssh_host="$(read_legacy_config_yaml_value "${legacy_server_config}" "ssh.host")"
-legacy_server_ssh_port="$(read_legacy_config_yaml_value "${legacy_server_config}" "ssh.port")"
-legacy_server_gateway_domain="$(read_legacy_config_yaml_value "${legacy_server_config}" "gateway.domain")"
-legacy_server_gateway_path_prefix="$(read_legacy_config_yaml_value "${legacy_server_config}" "gateway.pathPrefix")"
-legacy_server_default_image="$(read_legacy_config_yaml_value "${legacy_server_config}" "devbox.createDefaults.image")"
-legacy_server_storage_limit="$(read_legacy_config_yaml_value "${legacy_server_config}" "devbox.createDefaults.storageLimit")"
-legacy_server_runtime_class="$(read_legacy_config_yaml_value "${legacy_server_config}" "devbox.createDefaults.runtimeClassName")"
 
-server_ssh_host="$(resolve_value "${serverSshHost:-${SERVER_SSH_HOST:-}}" "server.config.ssh.host" "${legacy_server_ssh_host}")"
-server_ssh_host="$(value_or_default "${server_ssh_host}" "${cloud_domain}")"
-server_ssh_port="$(resolve_value "${serverSshPort:-${SERVER_SSH_PORT:-}}" "server.config.ssh.port" "${legacy_server_ssh_port}")"
-server_ssh_port="$(value_or_default "${server_ssh_port}" "2233")"
 server_gateway_domain="$(resolve_value "${serverGatewayDomain:-${SERVER_GATEWAY_DOMAIN:-}}" "server.config.gateway.domain" "${legacy_server_gateway_domain}")"
-server_gateway_domain="$(value_or_default "${server_gateway_domain}" "devbox-gateway.${cloud_domain}")"
-server_gateway_path_prefix="$(resolve_value "${serverGatewayPathPrefix:-${SERVER_GATEWAY_PATH_PREFIX:-}}" "server.config.gateway.pathPrefix" "${legacy_server_gateway_path_prefix}")"
-server_gateway_path_prefix="$(value_or_default "${server_gateway_path_prefix}" "/codex")"
-server_default_image="$(resolve_value "${serverDefaultImage:-${SERVER_DEFAULT_IMAGE:-}}" "server.config.devbox.createDefaults.image" "${legacy_server_default_image}")"
-server_default_image="$(value_or_default "${server_default_image}" "ghcr.io/labring-actions/devbox-runtime-expt/python-3.12:v2.5.0-zh-cn")"
-server_storage_limit="$(resolve_value "${serverStorageLimit:-${SERVER_STORAGE_LIMIT:-}}" "server.config.devbox.createDefaults.storageLimit" "${legacy_server_storage_limit}")"
-server_storage_limit="$(value_or_default "${server_storage_limit}" "${storage_limit}")"
-server_runtime_class="$(resolve_value "${serverRuntimeClassName:-${SERVER_RUNTIME_CLASS_NAME:-}}" "server.config.devbox.createDefaults.runtimeClassName" "${legacy_server_runtime_class}")"
+if [ -z "${server_gateway_domain}" ] && [ -n "${cloud_domain}" ]; then
+  server_gateway_domain="devbox-gateway.${cloud_domain}"
+fi
 app_namespace="${FIXED_APP_NAMESPACE}"
 app_name="$(resolve_value "${appName:-${APP_NAME:-}}" "app.name" "devbox")"
-server_runtime_class="$(value_or_default "${server_runtime_class}" "devbox-runtime")"
-runtime_values_file="$(mktemp)"
-trap 'rm -f "${runtime_values_file}"' EXIT
-write_runtime_values_file "${runtime_values_file}"
 
 if [ -d "${CHART_DIR}/crds" ] && compgen -G "${CHART_DIR}/crds/*.yaml" >/dev/null; then
   info "Applying DevBox v2 CRDs"
@@ -623,12 +398,37 @@ if [ -d "${USER_VALUES_DIR}" ]; then
     helm_values_args+=(-f "${values_file}")
   done
 fi
-helm_values_args+=(-f "${runtime_values_file}")
 
-helm_set_args=(
+helm_runtime_set_args=()
+append_helm_runtime_set_string "cloudDomain" "${cloud_domain}"
+append_helm_runtime_set_string "cloudPort" "${cloud_port}"
+append_helm_runtime_set_string "httpPort" "${http_port}"
+append_helm_runtime_set_string "disableHttps" "${disable_https}"
+append_helm_runtime_set_string "certSecretName" "${cert_secret_name}"
+append_helm_runtime_set_string "registry.addr" "${registry_addr}"
+append_helm_runtime_set_string "registry.user" "${registry_user}"
+append_helm_runtime_set_string "registry.password" "${registry_password}"
+append_helm_runtime_set_string "platform.databaseUrl" "${database_url}"
+append_helm_runtime_set_string "platform.jwtSecret" "${jwt_secret}"
+append_helm_runtime_set_string "platform.regionUid" "${region_uid}"
+append_helm_runtime_set_string "frontend.env.currencySymbol" "${billing_currency}"
+append_helm_runtime_set_string "frontend.env.domainChallengeSecret" "${domain_challenge_secret}"
+append_helm_runtime_set_string "server.auth.jwtSigningKey" "${server_jwt_secret}"
+append_helm_runtime_set_string "server.config.ssh.host" "devbox-ssh.${cloud_domain}"
+append_helm_runtime_set_string "server.config.gateway.domain" "devbox-gateway.${cloud_domain}"
+append_helm_runtime_set_string "sshgate.sshHostKeySeed" "${ssh_host_key_seed}"
+append_helm_runtime_set_string "httpgate.ingress.disableHttps" "${disable_https}"
+if [ -n "${cloud_domain}" ]; then
+  append_helm_runtime_set_string "httpgate.ingress.hosts[0].host" "${cloud_domain}"
+  append_helm_runtime_set_string "httpgate.ingress.hosts[0].paths[0].path" "/"
+  append_helm_runtime_set_string "httpgate.ingress.hosts[0].paths[0].pathType" "Prefix"
+fi
+
+helm_fixed_set_args=(
   --set-string "app.namespace=${FIXED_APP_NAMESPACE}"
   --set-string "platform.tlsRejectUnauthorized=${tls_reject_unauthorized}"
   --set-string "frontend.env.rootRuntimeNamespace=${NAMESPACE}"
+  -f ${USER_VALUES_FILE}
 )
 
 helm_opts_arr=()
@@ -640,6 +440,7 @@ fi
 info "Installing chart ${CHART_DIR} into namespace ${NAMESPACE}; external root is ${external_url}"
 helm upgrade -i "${RELEASE_NAME}" -n "${NAMESPACE}" --create-namespace "${CHART_DIR}" \
   "${helm_values_args[@]}" \
+  "${helm_runtime_set_args[@]}" \
   "${helm_opts_arr[@]}" \
-  "${helm_set_args[@]}" \
+  "${helm_fixed_set_args[@]}" \
   --wait

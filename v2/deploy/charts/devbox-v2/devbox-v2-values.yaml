@@ -1,76 +1,191 @@
-# DevBox v2 app values.
-#
-# install.sh injects platform-derived defaults before this file is loaded.
-# Uncomment only the fields that need to override cluster defaults.
+platform:
+  databaseProvider: "cockroachdb"
 
-# cloudDomain: "devbox.example.com"
-# cloudPort: ""
-# httpPort: ""
-# disableHttps: false
-# certSecretName: "wildcard-cert"
+controller:
+  enabled: true
+  replicas: 2
+#  image:
+#    repository: ghcr.io/sealos-apps/devbox-v2-controller
+#    tag: latest
+  manager:
+    resources:
+      limits:
+        cpu: 1000m
+        memory: 1000Mi
+      requests:
+        cpu: 100m
+        memory: 256Mi
+  commitWorker:
+    enabled: true
+    defaultBaseImage: docker.io/library/alpine:3.23
+    nodeSelector:
+      devbox.sealos.io/node: ""
+    tolerations:
+      - effect: NoSchedule
+        key: devbox.sealos.io/node
+        operator: Exists
+      - effect: NoExecute
+        key: node.kubernetes.io/not-ready
+        operator: Exists
+      - effect: NoExecute
+        key: node.kubernetes.io/unreachable
+        operator: Exists
+    resources:
+      limits:
+        cpu: 1500m
+        memory: 2000Mi
+      requests:
+        cpu: 100m
+        memory: 640Mi
+  runtimeClasses:
+    devbox:
+      enabled: true
+      name: devbox-runtime
+      handler: devbox-runc
+    stargz:
+      enabled: true
+      name: devbox-stargz-runtime
+      handler: devbox-stargz-runc
 
-# registry:
-#   addr: "sealos.hub:5000"
-#   user: ""
-#   password: ""
+frontend:
+  enabled: true
+  replicas: 1
+#  image:
+#    repository: ghcr.io/sealos-apps/devbox-v2-frontend
+#    tag: latest
+#    pullPolicy: Always
+#  initImage:
+#    repository: ghcr.io/sealos-apps/devbox-v2-frontend
+#    tag: latest
+#    pullPolicy: Always
+  resources:
+    limits:
+      cpu: 2000m
+      memory: 2048Mi
+    requests:
+      cpu: 100m
+      memory: 128Mi
+  env:
+    documentUrlZh: https://sealos.run/docs/overview/intro
+    documentUrlEn: https://sealos.io/docs/overview/intro
+    privacyUrlZh: https://sealos.run/docs/msa/privacy-policy
+    privacyUrlEn: https://sealos.io/docs/msa/privacy-policy
+    sshDomain: ""
+    ingressSecret: ""
+    devboxAffinityEnable: "true"
+    runtimeClassName: devbox-runtime
+#    metricsUrl: http://vmselect-vm-stack-victoria-metrics-k8s-stack.vm.svc.cluster.local:8481/select/0/prometheus
+#    monitorUrl: http://launchpad-monitor.sealos.svc.cluster.local:8428
+#    accountUrl: http://account-service.account-system.svc.cluster.local:2333
+#    appLaunchpadUrl: http://applaunchpad-frontend.applaunchpad-frontend.svc.cluster.local:3000/api/v1alpha
+    rootRuntimeNamespace: ""
+    gpuEnable: "false"
+    gpuSchedulerMode: native
+    squashEnable: "false"
+    retagSvcUrl: ""
+    enableImportFeature: "true"
+    enableWebideFeature: "false"
+    enabledIDEs: ""
+    enableAdvancedConfig: "true"
+    enableAdvancedEnvAndConfigmap: "true"
+    enableAdvancedNfs: "false"
+    enableAdvancedSharedMemory: "false"
+    cpuSlideMarkList: "2,4,8,16,32"
+    memorySlideMarkList: "4,8,16,32,64"
+    storageLimit: 20Gi
+    storageDefault: "20"
+    domainChallengeSecret: ""
+    nfsStorageClassName: nfs-csi
+    nfsMaxSize: "1000"
+    webidePort: "9999"
+    customScripts: ""
 
-# platform:
-#   databaseUrl: ""
-#   jwtSecret: ""
-#   regionUid: ""
-#   tlsRejectUnauthorized: "1"
+server:
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 1
+      memory: 512Mi
+  enabled: true
+  fullnameOverride: devbox-server
+  config:
+    server:
+      logLevel: info
+      lifecycleResyncInterval: 30m
+    ssh:
+      user: devbox
+#      host: ""
+      port: 2233
+      privateKeySecretKey: SEALOS_DEVBOX_PRIVATE_KEY
+#    gateway:
+#      domain: ""
+#      pathPrefix: /codex
+#      port: 1317
+#      codeServer:
+#        pathPrefix: /code-server
+#        port: 1318
+    devbox:
+      createDefaults:
+        image: ghcr.io/labring-actions/devbox-runtime-images/python-3.12:2026-5-stable-zh-cn
+        storageLimit: 20Gi
+        runtimeClassName: devbox-runtime
+        resource:
+          cpu: 200m
+          memory: 512Mi
+#  image:
+#    repository: ghcr.io/sealos-apps/devbox-v2-server
+#    tag: latest
+#    pullPolicy: IfNotPresent
+  auth:
+    jwtSigningKey: ""
 
-# controller:
-#   image:
-#     repository: ghcr.io/sealos-apps/devbox-v2-controller
-#     tag: latest
-#     pullPolicy: IfNotPresent
-#   commitWorker:
-#     defaultBaseImage: docker.io/library/alpine:3.23
+httpgate:
+  enabled: true
+  fullnameOverride: httpgate
+  # Priority class name for pod scheduling priority
+  # system-node-critical ensures the pod has high priority and is less likely to be evicted
+  priorityClassName: system-node-critical
 
-# frontend:
-#   image:
-#     repository: ghcr.io/sealos-apps/devbox-v2-frontend
-#     tag: latest
-#     pullPolicy: Always
-#   initImage:
-#     repository: ghcr.io/sealos-apps/devbox-v2-frontend
-#     tag: latest
-#     pullPolicy: Always
-#   env:
-#     storageLimit: 20Gi
-#     storageDefault: "20"
-#     gpuSchedulerMode: native
-#     gpuEnable: "false"
+  # Update strategy for DaemonSet
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+  resources:
+    limits:
+      cpu: 1
+      memory: 1Gi
+    requests:
+      cpu: 100m
+      memory: 100Mi
 
-# server:
-#   image:
-#     repository: ghcr.io/sealos-apps/devbox-v2-server
-#     tag: latest
-#   auth:
-#     jwtSigningKey: ""
-#   config:
-#     ssh:
-#       host: ""
-#       port: 2233
-#     gateway:
-#       domain: ""
-#       pathPrefix: /codex
-#     devbox:
-#       createDefaults:
-#         image: ghcr.io/labring-actions/devbox-runtime-expt/python-3.12:v2.5.0-zh-cn
-#         storageLimit: 20Gi
-#         runtimeClassName: devbox-runtime
+#  image:
+#    repository: ghcr.io/sealos-apps/devbox-v2-httpgate
+#    tag: latest
+#    pullPolicy: IfNotPresent
+  tolerations:
+    - operator: Exists
 
-# httpgate:
-#   image:
-#     repository: ghcr.io/sealos-apps/devbox-v2-httpgate
-#     tag: latest
+sshgate:
+  enabled: true
+  fullnameOverride: sshgate
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+  priorityClassName: system-node-critical
+  resources:
+    limits:
+      cpu: 1
+      memory: 1Gi
+    requests:
+      cpu: 100m
+      memory: 100Mi
+#  image: ghcr.io/sealos-apps/devbox-v2-sshgate:latest
+  tolerations:
+    - operator: Exists
 
-# sshgate:
-#   image: ghcr.io/sealos-apps/devbox-v2-sshgate:latest
-#   sshHostKeySeed: ""
-
-# app:
-#   enabled: true
-#   name: devbox
+extraManifests: []

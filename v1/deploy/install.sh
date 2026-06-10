@@ -226,9 +226,9 @@ registry_password="$(value_or_default "${registry_password}" "passw0rd")"
 
 database_url="$(value_or_default "${databaseUrl:-${DATABASE_URL:-}}" "")"
 if [ -z "${database_url}" ]; then
-  global_database_url="$(get_configmap_data sealos-system sealos-config databaseGlobalCockroachdbURI)"
+  global_database_url="$(get_configmap_data sealos-system sealos-config databaseLocalCockroachdbURI)"
   if [ -n "${global_database_url}" ]; then
-    database_url="$(printf '%s' "${global_database_url}" | sed 's/global/devboxdb/')"
+    database_url="$(printf '%s' "${global_database_url}" | sed 's/local/devboxdb/')"
   fi
 fi
 if [ -z "${database_url}" ]; then
