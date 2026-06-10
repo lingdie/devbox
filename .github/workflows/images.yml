@@ -75,9 +75,11 @@ jobs:
         run: |
           set -euo pipefail
           SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          IMAGE_VERSION="${GITHUB_REF_NAME}-${SHORT_SHA}"
           IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/${{ matrix.image_name }}"
           TAGS=(
             "${IMAGE}:${GITHUB_REF_NAME}-${{ matrix.arch }}"
+            "${IMAGE}:${IMAGE_VERSION}-${{ matrix.arch }}"
             "${IMAGE}:sha-${SHORT_SHA}-${{ matrix.arch }}"
           )
           if [ "${GITHUB_REF_NAME}" = "main" ]; then
@@ -89,7 +91,7 @@ jobs:
             --file "${{ matrix.dockerfile }}"
             --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}"
             --label "org.opencontainers.image.revision=${GITHUB_SHA}"
-            --label "org.opencontainers.image.version=${GITHUB_REF_NAME}"
+            --label "org.opencontainers.image.version=${IMAGE_VERSION}"
             --label "org.opencontainers.image.architecture=${{ matrix.arch }}"
             --label "runnumber=${GITHUB_RUN_ID}"
           )
@@ -126,12 +128,18 @@ jobs:
         run: |
           set -euo pipefail
           SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          IMAGE_VERSION="${GITHUB_REF_NAME}-${SHORT_SHA}"
           IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/${{ matrix.image_name }}"
 
           docker manifest create "${IMAGE}:${GITHUB_REF_NAME}" \
             "${IMAGE}:${GITHUB_REF_NAME}-amd64" \
             "${IMAGE}:${GITHUB_REF_NAME}-arm64"
           docker manifest push "${IMAGE}:${GITHUB_REF_NAME}"
+
+          docker manifest create "${IMAGE}:${IMAGE_VERSION}" \
+            "${IMAGE}:${IMAGE_VERSION}-amd64" \
+            "${IMAGE}:${IMAGE_VERSION}-arm64"
+          docker manifest push "${IMAGE}:${IMAGE_VERSION}"
 
           docker manifest create "${IMAGE}:sha-${SHORT_SHA}" \
             "${IMAGE}:sha-${SHORT_SHA}-amd64" \
@@ -233,9 +241,11 @@ jobs:
         run: |
           set -euo pipefail
           SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          IMAGE_VERSION="${GITHUB_REF_NAME}-${SHORT_SHA}"
           IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/${{ matrix.image_name }}"
           TAGS=(
             "${IMAGE}:${GITHUB_REF_NAME}-${{ matrix.arch }}"
+            "${IMAGE}:${IMAGE_VERSION}-${{ matrix.arch }}"
             "${IMAGE}:sha-${SHORT_SHA}-${{ matrix.arch }}"
           )
           if [ "${GITHUB_REF_NAME}" = "main" ]; then
@@ -247,7 +257,7 @@ jobs:
             --file "${{ matrix.dockerfile }}"
             --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}"
             --label "org.opencontainers.image.revision=${GITHUB_SHA}"
-            --label "org.opencontainers.image.version=${GITHUB_REF_NAME}"
+            --label "org.opencontainers.image.version=${IMAGE_VERSION}"
             --label "org.opencontainers.image.architecture=${{ matrix.arch }}"
             --label "runnumber=${GITHUB_RUN_ID}"
           )
@@ -291,12 +301,18 @@ jobs:
         run: |
           set -euo pipefail
           SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          IMAGE_VERSION="${GITHUB_REF_NAME}-${SHORT_SHA}"
           IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/${{ matrix.image_name }}"
 
           docker manifest create "${IMAGE}:${GITHUB_REF_NAME}" \
             "${IMAGE}:${GITHUB_REF_NAME}-amd64" \
             "${IMAGE}:${GITHUB_REF_NAME}-arm64"
           docker manifest push "${IMAGE}:${GITHUB_REF_NAME}"
+
+          docker manifest create "${IMAGE}:${IMAGE_VERSION}" \
+            "${IMAGE}:${IMAGE_VERSION}-amd64" \
+            "${IMAGE}:${IMAGE_VERSION}-arm64"
+          docker manifest push "${IMAGE}:${IMAGE_VERSION}"
 
           docker manifest create "${IMAGE}:sha-${SHORT_SHA}" \
             "${IMAGE}:sha-${SHORT_SHA}-amd64" \
@@ -341,13 +357,15 @@ jobs:
         working-directory: v1/deploy
         run: |
           set -euo pipefail
+          SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          IMAGE_VERSION="${GITHUB_REF_NAME}-${SHORT_SHA}"
           sudo sealos login -u "${{ github.actor }}" -p "${{ secrets.GITHUB_TOKEN }}" ghcr.io
           ./scripts/sync-crds.sh
           for values_file in charts/devbox-v1/values.yaml charts/devbox-v1/devbox-v1-values.yaml; do
             sed -i "/^controller:/,/^frontend:/ s#^\([[:space:]]*repository:[[:space:]]*\).*#\1${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v1-controller#" "${values_file}"
-            sed -i "/^controller:/,/^frontend:/ s#^\([[:space:]]*tag:[[:space:]]*\).*#\1${GITHUB_REF_NAME}#" "${values_file}"
+            sed -i "/^controller:/,/^frontend:/ s#^\([[:space:]]*tag:[[:space:]]*\).*#\1${IMAGE_VERSION}#" "${values_file}"
             sed -i "/^frontend:/,/^ingress:/ s#^\([[:space:]]*repository:[[:space:]]*\).*#\1${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v1-frontend#" "${values_file}"
-            sed -i "/^frontend:/,/^ingress:/ s#^\([[:space:]]*tag:[[:space:]]*\).*#\1${GITHUB_REF_NAME}#" "${values_file}"
+            sed -i "/^frontend:/,/^ingress:/ s#^\([[:space:]]*tag:[[:space:]]*\).*#\1${IMAGE_VERSION}#" "${values_file}"
           done
           sudo sealos registry save --registry-dir=registry_${{ matrix.arch }} --arch ${{ matrix.arch }} .
 
@@ -355,9 +373,11 @@ jobs:
         run: |
           set -euo pipefail
           SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          IMAGE_VERSION="${GITHUB_REF_NAME}-${SHORT_SHA}"
           IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v1-cluster"
           TAGS=(
             "${IMAGE}:${GITHUB_REF_NAME}-${{ matrix.arch }}"
+            "${IMAGE}:${IMAGE_VERSION}-${{ matrix.arch }}"
             "${IMAGE}:sha-${SHORT_SHA}-${{ matrix.arch }}"
           )
           if [ "${GITHUB_REF_NAME}" = "main" ]; then
@@ -369,7 +389,7 @@ jobs:
             --file v1/deploy/Kubefile
             --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}"
             --label "org.opencontainers.image.revision=${GITHUB_SHA}"
-            --label "org.opencontainers.image.version=${GITHUB_REF_NAME}"
+            --label "org.opencontainers.image.version=${IMAGE_VERSION}"
             --label "org.opencontainers.image.architecture=${{ matrix.arch }}"
             --label "runnumber=${GITHUB_RUN_ID}"
           )
@@ -387,12 +407,14 @@ jobs:
         run: |
           set -euo pipefail
           SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
-          SOURCE_IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v1-cluster:sha-${SHORT_SHA}-${{ matrix.arch }}"
-          PACKAGE_IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v1-cluster:main-${SHORT_SHA}-${{ matrix.arch }}"
+          IMAGE_VERSION="${GITHUB_REF_NAME}-${SHORT_SHA}"
+          SOURCE_IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v1-cluster:${IMAGE_VERSION}-${{ matrix.arch }}"
+          PACKAGE_IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v1-cluster:${IMAGE_VERSION}-${{ matrix.arch }}"
+          TAR_BASENAME="devbox-v1-cluster-${IMAGE_VERSION}-${{ matrix.arch }}"
           docker pull "${SOURCE_IMAGE}"
           docker tag "${SOURCE_IMAGE}" "${PACKAGE_IMAGE}"
           mkdir -p release-assets
-          docker save "${PACKAGE_IMAGE}" | gzip > "release-assets/devbox-v1-cluster-main-${SHORT_SHA}-${{ matrix.arch }}.tar.gz"
+          docker save "${PACKAGE_IMAGE}" | gzip > "release-assets/${TAR_BASENAME}.tar.gz"
 
       - name: Install OSS tools
         if: github.ref_name == 'main'
@@ -415,10 +437,12 @@ jobs:
           : "${OSS_ACCESS_KEY_SECRET:?OSS_ACCESS_KEY_SECRET is required}"
           : "${OSS_BUCKET:?OSS_BUCKET is required}"
           SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
-          TAR_NAME="release-assets/devbox-v1-cluster-main-${SHORT_SHA}-${{ matrix.arch }}.tar.gz"
+          IMAGE_VERSION="${GITHUB_REF_NAME}-${SHORT_SHA}"
+          TAR_BASENAME="devbox-v1-cluster-${IMAGE_VERSION}-${{ matrix.arch }}"
+          TAR_NAME="release-assets/${TAR_BASENAME}.tar.gz"
           md5sum "${TAR_NAME}" > "${TAR_NAME}.md5"
-          OSS_PREFIX="ci/main/${SHORT_SHA}"
-          OSS_TAR_NAME="devbox-v1-cluster-main-${SHORT_SHA}-${{ matrix.arch }}.tar"
+          OSS_PREFIX="ci/${GITHUB_REF_NAME}/${SHORT_SHA}"
+          OSS_TAR_NAME="${TAR_BASENAME}.tar"
           ossutil64 cp -f -e "${OSS_ENDPOINT}" -i "${OSS_ACCESS_KEY_ID}" -k "${OSS_ACCESS_KEY_SECRET}" \
             "${TAR_NAME}" \
             "oss://${OSS_BUCKET}/${OSS_PREFIX}/${OSS_TAR_NAME}"
@@ -442,12 +466,18 @@ jobs:
       - name: Create multi-arch manifests
         run: |
           set -euo pipefail
+          SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          IMAGE_VERSION="${GITHUB_REF_NAME}-${SHORT_SHA}"
           docker manifest create "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v1-cluster:${GITHUB_REF_NAME}" \
             "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v1-cluster:${GITHUB_REF_NAME}-amd64" \
             "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v1-cluster:${GITHUB_REF_NAME}-arm64"
           docker manifest push "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v1-cluster:${GITHUB_REF_NAME}"
 
-          SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          docker manifest create "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v1-cluster:${IMAGE_VERSION}" \
+            "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v1-cluster:${IMAGE_VERSION}-amd64" \
+            "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v1-cluster:${IMAGE_VERSION}-arm64"
+          docker manifest push "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v1-cluster:${IMAGE_VERSION}"
+
           docker manifest create "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v1-cluster:sha-${SHORT_SHA}" \
             "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v1-cluster:sha-${SHORT_SHA}-amd64" \
             "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v1-cluster:sha-${SHORT_SHA}-arm64"
@@ -491,24 +521,26 @@ jobs:
         working-directory: v2/deploy
         run: |
           set -euo pipefail
+          SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          IMAGE_VERSION="${GITHUB_REF_NAME}-${SHORT_SHA}"
           sudo sealos login -u "${{ github.actor }}" -p "${{ secrets.GITHUB_TOKEN }}" ghcr.io
           ./scripts/sync-crds.sh
           for values_file in charts/devbox-v2/values.yaml charts/devbox-v2/devbox-v2-values.yaml; do
             sed -i "/^controller:/,/^frontend:/ s#^\([[:space:]]*repository:[[:space:]]*\).*#\1${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-controller#" "${values_file}"
-            sed -i "/^controller:/,/^frontend:/ s#^\([[:space:]]*tag:[[:space:]]*\).*#\1${GITHUB_REF_NAME}#" "${values_file}"
+            sed -i "/^controller:/,/^frontend:/ s#^\([[:space:]]*tag:[[:space:]]*\).*#\1${IMAGE_VERSION}#" "${values_file}"
             sed -i "/^frontend:/,/^ingress:/ s#^\([[:space:]]*repository:[[:space:]]*\).*#\1${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-frontend#" "${values_file}"
-            sed -i "/^frontend:/,/^ingress:/ s#^\([[:space:]]*tag:[[:space:]]*\).*#\1${GITHUB_REF_NAME}#" "${values_file}"
+            sed -i "/^frontend:/,/^ingress:/ s#^\([[:space:]]*tag:[[:space:]]*\).*#\1${IMAGE_VERSION}#" "${values_file}"
             sed -i "/^server:/,/^httpgate:/ s#^\([[:space:]]*repository:[[:space:]]*\).*#\1${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-server#" "${values_file}"
-            sed -i "/^server:/,/^httpgate:/ s#^\([[:space:]]*tag:[[:space:]]*\).*#\1${GITHUB_REF_NAME}#" "${values_file}"
+            sed -i "/^server:/,/^httpgate:/ s#^\([[:space:]]*tag:[[:space:]]*\).*#\1${IMAGE_VERSION}#" "${values_file}"
             sed -i "/^httpgate:/,/^sshgate:/ s#^\([[:space:]]*repository:[[:space:]]*\).*#\1${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-httpgate#" "${values_file}"
-            sed -i "/^httpgate:/,/^sshgate:/ s#^\([[:space:]]*tag:[[:space:]]*\).*#\1${GITHUB_REF_NAME}#" "${values_file}"
-            sed -i "/^sshgate:/,/^extraManifests:/ s#^\([[:space:]]*image:[[:space:]]*\).*#\1${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-sshgate:${GITHUB_REF_NAME}#" "${values_file}"
+            sed -i "/^httpgate:/,/^sshgate:/ s#^\([[:space:]]*tag:[[:space:]]*\).*#\1${IMAGE_VERSION}#" "${values_file}"
+            sed -i "/^sshgate:/,/^extraManifests:/ s#^\([[:space:]]*image:[[:space:]]*\).*#\1${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-sshgate:${IMAGE_VERSION}#" "${values_file}"
           done
           sed -i "s#^  repository: .*#  repository: ${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-server#" charts/devbox-v2/charts/server/values.yaml
-          sed -i "s#^  tag: .*#  tag: ${GITHUB_REF_NAME}#" charts/devbox-v2/charts/server/values.yaml
+          sed -i "s#^  tag: .*#  tag: ${IMAGE_VERSION}#" charts/devbox-v2/charts/server/values.yaml
           sed -i "s#^  repository: .*#  repository: ${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-httpgate#" charts/devbox-v2/charts/httpgate/values.yaml
-          sed -i "s#^  tag: .*#  tag: ${GITHUB_REF_NAME}#" charts/devbox-v2/charts/httpgate/values.yaml
-          sed -i "s#^image: .*#image: ${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-sshgate:${GITHUB_REF_NAME}#" charts/devbox-v2/charts/sshgate/values.yaml
+          sed -i "s#^  tag: .*#  tag: ${IMAGE_VERSION}#" charts/devbox-v2/charts/httpgate/values.yaml
+          sed -i "s#^image: .*#image: ${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-sshgate:${IMAGE_VERSION}#" charts/devbox-v2/charts/sshgate/values.yaml
           helm lint charts/devbox-v2
           helm template devbox-v2 charts/devbox-v2 --include-crds >/tmp/devbox-v2-rendered.yaml
           sudo sealos registry save --registry-dir=registry --arch ${{ matrix.arch }} .
@@ -517,9 +549,11 @@ jobs:
         run: |
           set -euo pipefail
           SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          IMAGE_VERSION="${GITHUB_REF_NAME}-${SHORT_SHA}"
           IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster"
           TAGS=(
             "${IMAGE}:${GITHUB_REF_NAME}-${{ matrix.arch }}"
+            "${IMAGE}:${IMAGE_VERSION}-${{ matrix.arch }}"
             "${IMAGE}:sha-${SHORT_SHA}-${{ matrix.arch }}"
           )
           if [ "${GITHUB_REF_NAME}" = "main" ]; then
@@ -531,7 +565,7 @@ jobs:
             --file v2/deploy/Kubefile
             --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}"
             --label "org.opencontainers.image.revision=${GITHUB_SHA}"
-            --label "org.opencontainers.image.version=${GITHUB_REF_NAME}"
+            --label "org.opencontainers.image.version=${IMAGE_VERSION}"
             --label "org.opencontainers.image.architecture=${{ matrix.arch }}"
             --label "runnumber=${GITHUB_RUN_ID}"
           )
@@ -549,12 +583,14 @@ jobs:
         run: |
           set -euo pipefail
           SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
-          SOURCE_IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:sha-${SHORT_SHA}-${{ matrix.arch }}"
-          PACKAGE_IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:main-${SHORT_SHA}-${{ matrix.arch }}"
+          IMAGE_VERSION="${GITHUB_REF_NAME}-${SHORT_SHA}"
+          SOURCE_IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:${IMAGE_VERSION}-${{ matrix.arch }}"
+          PACKAGE_IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:${IMAGE_VERSION}-${{ matrix.arch }}"
+          TAR_BASENAME="devbox-v2-cluster-${IMAGE_VERSION}-${{ matrix.arch }}"
           docker pull "${SOURCE_IMAGE}"
           docker tag "${SOURCE_IMAGE}" "${PACKAGE_IMAGE}"
           mkdir -p release-assets
-          docker save "${PACKAGE_IMAGE}" | gzip > "release-assets/devbox-v2-cluster-main-${SHORT_SHA}-${{ matrix.arch }}.tar.gz"
+          docker save "${PACKAGE_IMAGE}" | gzip > "release-assets/${TAR_BASENAME}.tar.gz"
           ls -lh release-assets
 
       - name: Install OSS tools
@@ -578,10 +614,12 @@ jobs:
           : "${OSS_ACCESS_KEY_SECRET:?OSS_ACCESS_KEY_SECRET is required}"
           : "${OSS_BUCKET:?OSS_BUCKET is required}"
           SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
-          TAR_NAME="release-assets/devbox-v2-cluster-main-${SHORT_SHA}-${{ matrix.arch }}.tar.gz"
+          IMAGE_VERSION="${GITHUB_REF_NAME}-${SHORT_SHA}"
+          TAR_BASENAME="devbox-v2-cluster-${IMAGE_VERSION}-${{ matrix.arch }}"
+          TAR_NAME="release-assets/${TAR_BASENAME}.tar.gz"
           md5sum "${TAR_NAME}" > "${TAR_NAME}.md5"
-          OSS_PREFIX="ci/main/${SHORT_SHA}"
-          OSS_TAR_NAME="devbox-v2-cluster-main-${SHORT_SHA}-${{ matrix.arch }}.tar"
+          OSS_PREFIX="ci/${GITHUB_REF_NAME}/${SHORT_SHA}"
+          OSS_TAR_NAME="${TAR_BASENAME}.tar"
           ossutil64 cp -f -e "${OSS_ENDPOINT}" -i "${OSS_ACCESS_KEY_ID}" -k "${OSS_ACCESS_KEY_SECRET}" \
             "${TAR_NAME}" \
             "oss://${OSS_BUCKET}/${OSS_PREFIX}/${OSS_TAR_NAME}"
@@ -605,12 +643,18 @@ jobs:
       - name: Create multi-arch manifests
         run: |
           set -euo pipefail
+          SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          IMAGE_VERSION="${GITHUB_REF_NAME}-${SHORT_SHA}"
           docker manifest create "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:${GITHUB_REF_NAME}" \
             "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:${GITHUB_REF_NAME}-amd64" \
             "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:${GITHUB_REF_NAME}-arm64"
           docker manifest push "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:${GITHUB_REF_NAME}"
 
-          SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          docker manifest create "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:${IMAGE_VERSION}" \
+            "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:${IMAGE_VERSION}-amd64" \
+            "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:${IMAGE_VERSION}-arm64"
+          docker manifest push "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:${IMAGE_VERSION}"
+
           docker manifest create "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:sha-${SHORT_SHA}" \
             "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:sha-${SHORT_SHA}-amd64" \
             "${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-cluster:sha-${SHORT_SHA}-arm64"
@@ -649,12 +693,14 @@ jobs:
         run: |
           set -euo pipefail
           SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
-          SOURCE_IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v1-cri-shim-patch:sha-${SHORT_SHA}"
-          PACKAGE_IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v1-cri-shim-patch:main-${SHORT_SHA}-${{ matrix.arch }}"
+          IMAGE_VERSION="${GITHUB_REF_NAME}-${SHORT_SHA}"
+          SOURCE_IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v1-cri-shim-patch:${IMAGE_VERSION}"
+          PACKAGE_IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v1-cri-shim-patch:${IMAGE_VERSION}-${{ matrix.arch }}"
+          TAR_BASENAME="devbox-v1-cri-shim-patch-${IMAGE_VERSION}-${{ matrix.arch }}"
           docker pull --platform "linux/${{ matrix.arch }}" "${SOURCE_IMAGE}"
           docker tag "${SOURCE_IMAGE}" "${PACKAGE_IMAGE}"
           mkdir -p release-assets
-          docker save "${PACKAGE_IMAGE}" | gzip > "release-assets/devbox-v1-cri-shim-patch-main-${SHORT_SHA}-${{ matrix.arch }}.tar.gz"
+          docker save "${PACKAGE_IMAGE}" | gzip > "release-assets/${TAR_BASENAME}.tar.gz"
 
       - name: Install OSS tools
         run: |
@@ -675,10 +721,12 @@ jobs:
           : "${OSS_ACCESS_KEY_SECRET:?OSS_ACCESS_KEY_SECRET is required}"
           : "${OSS_BUCKET:?OSS_BUCKET is required}"
           SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
-          TAR_NAME="release-assets/devbox-v1-cri-shim-patch-main-${SHORT_SHA}-${{ matrix.arch }}.tar.gz"
+          IMAGE_VERSION="${GITHUB_REF_NAME}-${SHORT_SHA}"
+          TAR_BASENAME="devbox-v1-cri-shim-patch-${IMAGE_VERSION}-${{ matrix.arch }}"
+          TAR_NAME="release-assets/${TAR_BASENAME}.tar.gz"
           md5sum "${TAR_NAME}" > "${TAR_NAME}.md5"
-          OSS_PREFIX="ci/main/${SHORT_SHA}"
-          OSS_TAR_NAME="devbox-v1-cri-shim-patch-main-${SHORT_SHA}-${{ matrix.arch }}.tar"
+          OSS_PREFIX="ci/${GITHUB_REF_NAME}/${SHORT_SHA}"
+          OSS_TAR_NAME="${TAR_BASENAME}.tar"
           ossutil64 cp -f -e "${OSS_ENDPOINT}" -i "${OSS_ACCESS_KEY_ID}" -k "${OSS_ACCESS_KEY_SECRET}" \
             "${TAR_NAME}" \
             "oss://${OSS_BUCKET}/${OSS_PREFIX}/${OSS_TAR_NAME}"

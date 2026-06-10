@@ -124,8 +124,13 @@ You can override these at build or deploy time with `IMG=...` for controllers an
 GitHub Actions workflows live under [`.github/workflows`](./.github/workflows) and are split into three stages:
 
 - `CI`: validates `v1/v2` controllers, frontends, gateways/services, and the VS Code extension on pull requests and pushes to `main`
-- `Images`: builds and pushes GHCR images on `main` or manual dispatch, and uploads `main` branch v1/v2 offline image packages to OSS
-- `Release`: builds release images on `v*` tags, publishes a GitHub Release with manifests/binaries/charts, and uploads v1/v2 offline image packages to OSS
+- `Images`: builds and pushes GHCR images on `main` or manual dispatch, and uploads `main` branch v1/v2 cluster plus v1 patch offline image packages to OSS
+- `Release`: builds release images on pushed tags, publishes a GitHub Release with manifests/binaries/charts, and uploads v1/v2 offline image packages to OSS
+
+Main branch image builds publish immutable branch+commit tags such as
+`main-<short_sha>`. Cluster image packaging writes those tags into chart values
+before `sealos registry save`, so cached images are tied to the exact commit
+instead of the mutable `main` tag.
 
 Tagging a release such as `v1.2.3` will publish:
 
@@ -147,6 +152,9 @@ The release workflow also uploads controller manifest bundles generated from:
 
 Large offline image packages are not attached to GitHub Releases. They are uploaded to OSS instead:
 
+- `ci/main/<short_sha>/devbox-v1-cluster-main-<short_sha>-<arch>.tar`
+- `ci/main/<short_sha>/devbox-v2-cluster-main-<short_sha>-<arch>.tar`
+- `ci/main/<short_sha>/devbox-v1-cri-shim-patch-main-<short_sha>-<arch>.tar`
 - `release/<tag>/devbox-v1-cluster-<tag>-<arch>.tar`
 - `release/<tag>/devbox-v2-cluster-<tag>-<arch>.tar`
 - `release/<tag>/devbox-v1-cri-shim-patch-<tag>-<arch>.tar`

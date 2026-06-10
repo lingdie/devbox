@@ -20,17 +20,33 @@ This repository publishes CI artifacts and container images from `github.com/sea
   The workflow keeps v1 and v2 image build jobs separate. `devbox-v1-cluster`
   and v1 patch OSS packaging depend only on the v1 image job, so unrelated v2
   image failures do not block v1 cluster image publication.
-  On `main`, it also uploads offline image packages for `devbox-v1-cluster` and `devbox-v1-cri-shim-patch` to OSS.
+  On `main`, it also uploads offline image packages for `devbox-v1-cluster`,
+  `devbox-v2-cluster`, and `devbox-v1-cri-shim-patch` to OSS. Main branch
+  cluster builds cache images with branch+commit tags such as
+  `main-<short_sha>` instead of the mutable `main` tag.
 - `Release`
-  Triggers on `v*` tags, creates a GitHub Release, and uploads generated controller manifests plus `v1-cri-shim`, `v2-server`, `v2-httpgate`, and `v2-sshgate` release artifacts.
+  Triggers on pushed tags, creates a GitHub Release, publishes release images,
+  and uploads generated controller manifests, `v1-cri-shim` and `v2-server`
+  binaries, plus the v2 deploy chart.
   The release flow keeps large offline image packages out of GitHub Release assets and uploads them to OSS instead.
 
 ## Trigger Rules
 
 - Pull requests: run `CI`
 - Push to `main`: run `CI` and `Images`
-- Push tag `v*`: run `Release`, including release image builds
+- Push tag: run `Release`, including release image builds
 - Manual dispatch: run `Images`
+
+## Image Tags
+
+The `Images` workflow publishes branch-compatible tags, short-sha compatible
+tags, and immutable branch+commit tags. For main branch cluster images, the
+chart values used by `sealos registry save` point at `main-<short_sha>` so the
+cached images are tied to the exact commit. The plain `main` and `latest` tags
+remain compatibility aliases.
+
+The `Release` workflow uses the pushed version tag, such as `v2.5.0`, for image
+tags, chart values, OSS paths, and release package names.
 
 ## OSS Offline Image Packages
 
@@ -38,9 +54,11 @@ The workflows upload compressed `docker save` packages to OSS for offline distri
 
 - Main branch:
   - `ci/main/<short_sha>/devbox-v1-cluster-main-<short_sha>-<arch>.tar`
+  - `ci/main/<short_sha>/devbox-v2-cluster-main-<short_sha>-<arch>.tar`
   - `ci/main/<short_sha>/devbox-v1-cri-shim-patch-main-<short_sha>-<arch>.tar`
 - Release tags:
   - `release/<tag>/devbox-v1-cluster-<tag>-<arch>.tar`
+  - `release/<tag>/devbox-v2-cluster-<tag>-<arch>.tar`
   - `release/<tag>/devbox-v1-cri-shim-patch-<tag>-<arch>.tar`
 
 Each package is uploaded with a matching `.md5` file.
