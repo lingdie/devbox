@@ -78,5 +78,5 @@ sshgate:
 
 app:
   enabled: true
-  namespace: app-system
+  namespace: ""
   name: devbox

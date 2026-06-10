@@ -167,8 +167,11 @@ adopt_existing_controller_resources() {
     "rolebinding/devbox-leader-election-rolebinding"
     "rolebinding/devbox-default-user-rolebinding"
     "service/devbox-controller-manager-metrics-service"
+    "service/devbox-commit-worker-metrics-service"
     "deployment/devbox-controller-manager"
     "daemonset/devbox-commit-worker"
+    "vmservicescrape/devbox-controller-manager-metrics-monitor"
+    "vmservicescrape/devbox-commit-worker-metrics-monitor"
   )
   local resource
 
@@ -179,7 +182,7 @@ adopt_existing_controller_resources() {
   for resource in "${namespaced_resources[@]}"; do
     adopt_helm_resource "${resource%/*}" "${resource#*/}" "${NAMESPACE}"
   done
-  adopt_helm_resource app devbox "${app_namespace}"
+  adopt_helm_resource app "${app_name}" "${app_namespace}"
 }
 
 delete_redeployable_release_resources() {
@@ -207,6 +210,14 @@ delete_legacy_namespace_if_safe() {
   fi
 
   kubectl delete namespace "${namespace}" --ignore-not-found=true
+}
+
+delete_legacy_app_if_moved() {
+  if [ "${app_namespace}" = "app-system" ] && [ "${app_name}" = "devbox" ]; then
+    return 0
+  fi
+
+  kubectl delete apps.app.sealos.io devbox -n app-system --ignore-not-found=true
 }
 
 ensure_user_values_file() {
@@ -345,8 +356,9 @@ server_default_image="$(value_or_default "${server_default_image}" "ghcr.io/labr
 server_storage_limit="$(value_or_default "${serverStorageLimit:-${SERVER_STORAGE_LIMIT:-}}" "${legacy_server_storage_limit}")"
 server_storage_limit="$(value_or_default "${server_storage_limit}" "${storage_limit}")"
 server_runtime_class="$(value_or_default "${serverRuntimeClassName:-${SERVER_RUNTIME_CLASS_NAME:-}}" "${legacy_server_runtime_class}")"
+app_namespace="$(value_or_default "${appNamespace:-${APP_NAMESPACE:-}}" "${NAMESPACE}")"
+app_name="$(value_or_default "${appName:-${APP_NAME:-}}" "devbox")"
 server_runtime_class="$(value_or_default "${server_runtime_class}" "devbox-runtime")"
-app_namespace="$(value_or_default "${appNamespace:-${APP_NAMESPACE:-}}" "app-system")"
 
 ensure_user_values_file
 
@@ -383,6 +395,7 @@ kubectl delete clusterrolebinding devbox-server --ignore-not-found=true
 kubectl delete clusterrole devbox-server --ignore-not-found=true
 delete_legacy_namespace_if_safe devbox-server
 delete_legacy_namespace_if_safe devbox-frontend
+delete_legacy_app_if_moved
 
 if ! kubectl get namespace "${app_namespace}" >/dev/null 2>&1; then
   info "Creating shared app namespace ${app_namespace}"
@@ -428,6 +441,7 @@ helm_set_args=(
   --set-string "server.config.devbox.createDefaults.storageLimit=${server_storage_limit}"
   --set-string "server.config.devbox.createDefaults.runtimeClassName=${server_runtime_class}"
   --set-string "app.namespace=${app_namespace}"
+  --set-string "app.name=${app_name}"
   --set-string "httpgate.ingress.disableHttps=${disable_https}"
   --set-string "httpgate.ingress.hosts[0].host=*.${cloud_domain}"
   --set-string "sshgate.sshHostKeySeed=${ssh_host_key_seed}"

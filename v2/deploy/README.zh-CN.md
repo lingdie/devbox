@@ -30,7 +30,7 @@
 
 所有 workload 都部署到 Helm release namespace。默认 namespace 是 `devbox-system`。
 
-Sealos App CR 的 namespace 单独可配，默认是 `app-system/devbox`。
+Sealos App CR 的 namespace 单独可配，默认跟随 Helm release namespace，即 `devbox-system/devbox`。
 
 ## Values
 

@@ -1,0 +1,47 @@
+{{- if and .Values.controller.enabled .Values.controller.monitoring.enabled }}
+{{- if .Values.controller.commitWorker.enabled }}
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  labels:
+    {{- include "devbox-v2.labels" . | nindent 4 }}
+    control-plane: commit-worker
+    release: {{ .Values.controller.monitoring.releaseLabel | quote }}
+  name: devbox-commit-worker-metrics-monitor
+  namespace: {{ .Release.Namespace | quote }}
+spec:
+  endpoints:
+  - bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+    honorLabels: true
+    path: /metrics
+    port: https
+    scheme: https
+    tlsConfig:
+      insecureSkipVerify: true
+  selector:
+    matchLabels:
+      control-plane: commit-worker
+---
+{{- end }}
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  labels:
+    {{- include "devbox-v2.labels" . | nindent 4 }}
+    control-plane: controller-manager
+    release: {{ .Values.controller.monitoring.releaseLabel | quote }}
+  name: devbox-controller-manager-metrics-monitor
+  namespace: {{ .Release.Namespace | quote }}
+spec:
+  endpoints:
+  - bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+    honorLabels: true
+    path: /metrics
+    port: https
+    scheme: https
+    tlsConfig:
+      insecureSkipVerify: true
+  selector:
+    matchLabels:
+      control-plane: controller-manager
+{{- end }}

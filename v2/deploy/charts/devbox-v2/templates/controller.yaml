@@ -83,6 +83,24 @@ spec:
       terminationGracePeriodSeconds: 10
 {{- if .Values.controller.commitWorker.enabled }}
 ---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    {{- include "devbox-v2.labels" . | nindent 4 }}
+    control-plane: commit-worker
+  name: devbox-commit-worker-metrics-service
+  namespace: {{ .Release.Namespace | quote }}
+spec:
+  ports:
+  - name: https
+    port: 8443
+    protocol: TCP
+    targetPort: 8443
+  selector:
+    app.kubernetes.io/name: devbox
+    control-plane: commit-worker
+---
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
@@ -109,7 +127,7 @@ spec:
       - args:
         - --run-mode=commit
         - --health-probe-bind-address=:8081
-        - --metrics-bind-address=0
+        - --metrics-bind-address=:8443
         - {{ printf "--default-base-image=%s" .Values.controller.commitWorker.defaultBaseImage | quote }}
         - {{ printf "--registry-addr=%s" (include "devbox-v2.registryAddr" .) | quote }}
         - {{ printf "--registry-user=%s" (include "devbox-v2.registryUser" .) | quote }}
@@ -124,6 +142,10 @@ spec:
               fieldPath: spec.nodeName
         image: {{ include "devbox-v2.controllerImage" . | quote }}
         imagePullPolicy: {{ .Values.controller.image.pullPolicy }}
+        ports:
+        - containerPort: 8443
+          name: https
+          protocol: TCP
         livenessProbe:
           failureThreshold: 3
           httpGet:

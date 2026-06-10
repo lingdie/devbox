@@ -30,7 +30,7 @@ Subcharts own:
 
 All workloads are deployed into the Helm release namespace. The default install namespace is `devbox-system`.
 
-The Sealos App CR remains configurable and defaults to `app-system/devbox`.
+The Sealos App CR remains configurable and defaults to the Helm release namespace, `devbox-system/devbox`.
 
 ## Values
 

@@ -68,7 +68,8 @@ and `sshgate` as subcharts. The frontend portion renders:
 - service `devbox-frontend`.
 - ingress `devbox.<cloudDomain>`.
 - challenge ingress for `/.well-known/devbox-domain-challenge`.
-- App CR `app-system/devbox`.
+- App CR `devbox-system/devbox` by default, or the configured `app.namespace`
+  and `app.name` values.
 
 The Deployment loads the runtime Secret through `envFrom`; non-secret
 deployment contract values such as `METRICS_URL`, `STORAGE_LIMIT`,

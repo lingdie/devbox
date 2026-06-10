@@ -3,7 +3,7 @@ apiVersion: app.sealos.io/v1
 kind: App
 metadata:
   name: {{ .Values.app.name | quote }}
-  namespace: {{ .Values.app.namespace | quote }}
+  namespace: {{ default .Release.Namespace .Values.app.namespace | quote }}
 spec:
   data:
     desc: DevBox

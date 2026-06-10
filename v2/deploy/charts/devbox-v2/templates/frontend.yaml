@@ -118,7 +118,7 @@ spec:
         - name: APP_LAUNCHPAD_URL
           value: {{ .Values.frontend.env.appLaunchpadUrl | quote }}
         - name: ROOT_RUNTIME_NAMESPACE
-          value: {{ .Values.frontend.env.rootRuntimeNamespace | quote }}
+          value: {{ default .Release.Namespace .Values.frontend.env.rootRuntimeNamespace | quote }}
         - name: INGRESS_DOMAIN
           value: {{ .Values.cloudDomain | quote }}
         - name: CURRENCY_SYMBOL
