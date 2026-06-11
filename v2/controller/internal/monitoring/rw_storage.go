@@ -293,15 +293,11 @@ func devboxIsRWStorageObservable(devbox *devboxv1alpha2.Devbox) bool {
 	if devbox == nil || !devbox.DeletionTimestamp.IsZero() {
 		return false
 	}
-	if devbox.Spec.State == devboxv1alpha2.DevboxStateRunning {
-		return true
-	}
-	switch devbox.Status.State {
-	case devboxv1alpha2.DevboxStateRunning, devboxv1alpha2.DevboxStatePending:
-		return true
-	default:
-		return false
-	}
+	// Desired state drives live collection. Status can lag while a Devbox is
+	// pausing, stopping, or shutting down; continuing to query node-local
+	// snapshots during that window turns expected snapshot cleanup into noisy
+	// snapshot_not_found errors.
+	return devbox.Spec.State == devboxv1alpha2.DevboxStateRunning
 }
 
 func devboxIsRWStorageRetainable(devbox *devboxv1alpha2.Devbox) bool {

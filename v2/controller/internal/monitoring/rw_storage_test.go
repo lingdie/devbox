@@ -96,6 +96,44 @@ func TestBuildRWStorageTargetsIncludesRunningSpecBeforeStatusSync(t *testing.T) 
 	}
 }
 
+func TestBuildRWStorageTargetsSkipsNonRunningSpecBeforeStatusSync(t *testing.T) {
+	scheme := runtime.NewScheme()
+	if err := v1alpha2.AddToScheme(scheme); err != nil {
+		t.Fatalf("AddToScheme() error = %v", err)
+	}
+
+	tests := []struct {
+		name      string
+		specState v1alpha2.DevboxState
+	}{
+		{name: "paused", specState: v1alpha2.DevboxStatePaused},
+		{name: "stopped", specState: v1alpha2.DevboxStateStopped},
+		{name: "shutdown", specState: v1alpha2.DevboxStateShutdown},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			devbox := newDevboxTarget(tt.name, "node-a", v1alpha2.DevboxStateRunning)
+			devbox.Spec.State = tt.specState
+
+			reader := fake.NewClientBuilder().WithScheme(scheme).WithObjects(devbox).Build()
+			targetSets, err := BuildRWStorageTargetSets(context.Background(), reader, "node-a")
+			if err != nil {
+				t.Fatalf("BuildRWStorageTargetSets() error = %v", err)
+			}
+			if len(targetSets.Collect) != 0 {
+				t.Fatalf("Collect got %d targets, want 0: %#v", len(targetSets.Collect), targetSets.Collect)
+			}
+			if len(targetSets.Retain) != 1 {
+				t.Fatalf("Retain got %d targets, want 1: %#v", len(targetSets.Retain), targetSets.Retain)
+			}
+			if targetSets.Retain[0].Devbox != tt.name {
+				t.Fatalf("Retain[0].Devbox = %q, want %q", targetSets.Retain[0].Devbox, tt.name)
+			}
+		})
+	}
+}
+
 func TestBuildRWStorageTargetSetsRetainsStoppedWithoutCollecting(t *testing.T) {
 	scheme := runtime.NewScheme()
 	if err := v1alpha2.AddToScheme(scheme); err != nil {
@@ -178,6 +216,65 @@ func TestCollectOnceRetainsStoppedSampleWithoutSnapshotUsage(t *testing.T) {
 	}
 }
 
+func TestCollectOnceSkipsNonRunningSpecWithoutSnapshotUsageOrError(t *testing.T) {
+	scheme := runtime.NewScheme()
+	if err := v1alpha2.AddToScheme(scheme); err != nil {
+		t.Fatalf("AddToScheme() error = %v", err)
+	}
+
+	tests := []struct {
+		name      string
+		specState v1alpha2.DevboxState
+	}{
+		{name: "paused", specState: v1alpha2.DevboxStatePaused},
+		{name: "stopped", specState: v1alpha2.DevboxStateStopped},
+		{name: "shutdown", specState: v1alpha2.DevboxStateShutdown},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			devbox := newDevboxTarget(tt.name, "node-a", v1alpha2.DevboxStateRunning)
+			devbox.Spec.State = tt.specState
+			reader := fake.NewClientBuilder().WithScheme(scheme).WithObjects(devbox).Build()
+			recorder := newFakeRWStorageMetricsRecorder()
+			factoryCalls := 0
+			collector := RWStorageCollector{
+				Client:   reader,
+				NodeName: "node-a",
+				SnapshotServiceFactory: func(string) SnapshotService {
+					factoryCalls++
+					return fakeSnapshotService{}
+				},
+				Recorder:       recorder,
+				CollectTimeout: time.Second,
+			}
+
+			collector.collectOnce(context.Background())
+
+			if factoryCalls != 0 {
+				t.Fatalf("SnapshotServiceFactory called %d times, want 0", factoryCalls)
+			}
+			if len(recorder.samples) != 0 {
+				t.Fatalf("RecordSample called for non-running target: %#v", recorder.samples)
+			}
+			if len(recorder.errors) != 0 {
+				t.Fatalf("RecordCollectError called for non-running target: %#v", recorder.errors)
+			}
+			key := stoppedTargetKey(tt.name)
+			active, ok := recorder.active[key]
+			if !ok {
+				t.Fatalf("RecordTargetActive not called for non-running target")
+			}
+			if active {
+				t.Fatalf("RecordTargetActive = true, want false for non-running target")
+			}
+			if _, ok := recorder.retained[key]; !ok {
+				t.Fatalf("DeleteUnretained retain keys did not include non-running target")
+			}
+		})
+	}
+}
+
 func TestFindSnapshotByContentID(t *testing.T) {
 	service := fakeSnapshotService{
 		infos: []snapshots.Info{
@@ -251,6 +348,7 @@ type fakeRWStorageMetricsRecorder struct {
 	samples  []RWStorageTarget
 	active   map[RWStorageMetricKey]bool
 	retained map[RWStorageMetricKey]struct{}
+	errors   []string
 }
 
 func newFakeRWStorageMetricsRecorder() *fakeRWStorageMetricsRecorder {
@@ -276,7 +374,9 @@ func (f *fakeRWStorageMetricsRecorder) RecordTargetActive(
 	f.active[target.MetricKey()] = active
 }
 
-func (f *fakeRWStorageMetricsRecorder) RecordCollectError(string, string) {}
+func (f *fakeRWStorageMetricsRecorder) RecordCollectError(_, reason string) {
+	f.errors = append(f.errors, reason)
+}
 
 func (f *fakeRWStorageMetricsRecorder) DeleteUnretained(
 	retainKeys map[RWStorageMetricKey]struct{},
