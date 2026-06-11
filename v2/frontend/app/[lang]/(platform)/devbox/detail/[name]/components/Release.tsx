@@ -132,7 +132,7 @@ const Release = () => {
       const config = parseTemplateConfig(result.template.config);
       const releaseArgs = config.releaseArgs.join(' ');
       const releaseCommand = config.releaseCommand.join(' ');
-      const { cpu, memory, networks, name, gpu, configMaps, volumes, envs } = devbox;
+      const { cpu, memory, networks, name, gpu, configMaps, volumes, envs, sharedMemory } = devbox;
       const newNetworks = networks
         .filter((network) => network.port !== env.webIdePort)
         .map((network) => {
@@ -150,6 +150,7 @@ const Release = () => {
         appName: `${name}-release-${nanoid()}`,
         cpu: cpu,
         memory: memory,
+        sharedMemory: sharedMemory,
         imageName: imageName,
         gpu: gpu,
         networks:

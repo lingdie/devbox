@@ -93,6 +93,7 @@ export const defaultDevboxEditValueV2: DevboxEditTypeV2 = {
   envs: [],
   configMaps: [],
   volumes: [],
+  sharedMemory: { enabled: false, sizeLimit: 64 },
   mergeBaseImageTopLayer: true
 };
 

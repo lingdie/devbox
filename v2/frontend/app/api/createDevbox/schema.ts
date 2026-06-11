@@ -185,6 +185,15 @@ export const RequestSchema = z
       .default([])
       .openapi({
         description: 'Volume configurations (NFS PVC)'
+      }),
+    sharedMemory: z
+      .object({
+        enabled: z.boolean().default(false),
+        sizeLimit: z.number().min(1).default(64)
+      })
+      .optional()
+      .openapi({
+        description: 'Shared memory configuration (emptyDir with Memory medium)'
       })
   })
   .refine(
@@ -207,6 +216,16 @@ export const RequestSchema = z
     {
       message: 'Duplicate volume paths are not allowed',
       path: ['volumes']
+    }
+  )
+  .refine(
+    (data) => {
+      if (!data.sharedMemory?.enabled) return true;
+      return data.sharedMemory.sizeLimit * 1024 <= data.memory;
+    },
+    {
+      message: 'Shared memory cannot exceed memory limit',
+      path: ['sharedMemory', 'sizeLimit']
     }
   )
   .transform((data) => {

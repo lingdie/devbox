@@ -3,10 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useFormContext } from 'react-hook-form';
-import { PencilLine, Plus, Trash2, FileText, HardDrive } from 'lucide-react';
+import { PencilLine, Plus, Trash2, FileText, HardDrive, Minus } from 'lucide-react';
 import { customAlphabet } from 'nanoid';
 
 import { Button } from '@labring/sealos-ui/button';
+import { Switch } from '@labring/sealos-ui/switch';
 import { Separator } from '@labring/sealos-ui/separator';
 import EnvVariablesDrawer from '@/components/drawers/EnvVariablesDrawer';
 import ConfigMapDrawer from '@/components/drawers/ConfigMapDrawer';
@@ -48,6 +49,9 @@ export default function AdvancedConfig({ isEdit, originalVolumes }: AdvancedConf
 
   const envs = watch('envs') || [];
   const configMaps = watch('configMaps') || [];
+  const sharedMemory = watch('sharedMemory') || { enabled: false, sizeLimit: 64 };
+  const memory = watch('memory') || 2048;
+  const maxSharedMemory = Math.max(1, Math.floor(memory / 1024));
   const watchedVolumes = watch('volumes');
   const volumes = useMemo(() => watchedVolumes ?? [], [watchedVolumes]);
   const hasGpu = !!watch('gpu.type');
@@ -90,6 +94,71 @@ export default function AdvancedConfig({ isEdit, originalVolumes }: AdvancedConf
           <span className="text-xs/4 font-medium text-zinc-600">{t('optional')}</span>
         </div>
       </div>
+
+      {/* Shared Memory */}
+      <div id="shared-memory" className="flex flex-col gap-3">
+        <span className="text-base font-medium">{t('shared_memory')}</span>
+        <div className="flex items-end gap-3">
+          <div className="flex flex-col gap-3">
+            <div className="flex h-9 items-center gap-5">
+              <div className="flex items-center gap-2">
+                <Switch
+                  id="shared-memory-switch"
+                  checked={sharedMemory.enabled}
+                  onCheckedChange={(checked) => {
+                    setValue('sharedMemory', {
+                      ...sharedMemory,
+                      enabled: checked,
+                      sizeLimit: checked
+                        ? Math.min(sharedMemory.sizeLimit || 64, maxSharedMemory)
+                        : sharedMemory.sizeLimit
+                    });
+                  }}
+                />
+                <span className="text-sm text-zinc-500">
+                  {sharedMemory.enabled ? t('enabled') : t('disabled')}
+                </span>
+              </div>
+            </div>
+          </div>
+          {sharedMemory.enabled && (
+            <div className="flex items-center gap-2">
+              <div className="flex items-center">
+                <button
+                  type="button"
+                  aria-label="Decrease shared memory"
+                  className="flex h-10 w-10 items-center justify-center rounded-l-md border border-zinc-200 bg-white hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  disabled={(sharedMemory.sizeLimit || 64) <= 1}
+                  onClick={() => {
+                    const newSize = Math.max(1, (sharedMemory.sizeLimit || 64) - 1);
+                    setValue('sharedMemory', { ...sharedMemory, sizeLimit: newSize });
+                  }}
+                >
+                  <Minus className="h-4 w-4 text-zinc-500" />
+                </button>
+                <div className="flex h-10 w-20 items-center justify-center border-y border-zinc-200 bg-white">
+                  <span className="text-sm font-medium">{sharedMemory.sizeLimit || 64}</span>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Increase shared memory"
+                  className="flex h-10 w-10 items-center justify-center rounded-r-md border border-zinc-200 bg-white hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  disabled={(sharedMemory.sizeLimit || 64) >= maxSharedMemory}
+                  onClick={() => {
+                    const newSize = Math.min(maxSharedMemory, (sharedMemory.sizeLimit || 64) + 1);
+                    setValue('sharedMemory', { ...sharedMemory, sizeLimit: newSize });
+                  }}
+                >
+                  <Plus className="h-4 w-4 text-zinc-500" />
+                </button>
+              </div>
+              <span className="text-sm text-zinc-500">Gi (max: {maxSharedMemory} Gi)</span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <Separator className="my-1" />
 
       {/* Environment Variables */}
       <div id="env" className="flex flex-col gap-3">

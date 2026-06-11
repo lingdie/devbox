@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { FileText, HardDrive } from 'lucide-react';
+import { FileText, HardDrive, MemoryStick } from 'lucide-react';
 
 import { useRouter } from '@/i18n';
 import { Button } from '@labring/sealos-ui/button';
@@ -15,8 +15,9 @@ const AdvancedConfig = () => {
   const envs = devboxDetail?.envs || [];
   const configMaps = devboxDetail?.configMaps || [];
   const volumes = devboxDetail?.volumes || [];
+  const sharedMemory = devboxDetail?.sharedMemory;
 
-  const handleManageClick = (section: 'env' | 'configmap' | 'storage') => {
+  const handleManageClick = (section: 'env' | 'configmap' | 'storage' | 'shared-memory') => {
     const devboxName = devboxDetail?.name;
     if (!devboxName) return;
 
@@ -112,6 +113,34 @@ const AdvancedConfig = () => {
         ) : (
           <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-center text-sm text-zinc-500">
             {t('no_configmaps')}
+          </div>
+        )}
+      </div>
+
+      {/* Shared Memory */}
+      <div className="flex min-h-0 w-full flex-1 flex-col gap-4 overflow-hidden rounded-xl border-[0.5px] border-zinc-200 bg-white p-6 shadow-xs">
+        <div className="flex flex-shrink-0 items-center justify-between">
+          <h3 className="text-lg/7 font-medium text-black">{t('shared_memory')}</h3>
+          <Button
+            variant="outline"
+            className="h-9 border border-zinc-200 bg-white px-4 py-2"
+            onClick={() => handleManageClick('shared-memory')}
+          >
+            <span className="text-sm/5 font-medium">{t('manage')}</span>
+          </Button>
+        </div>
+
+        {sharedMemory?.enabled ? (
+          <div className="flex h-14 flex-shrink-0 items-center gap-3 rounded-lg border border-zinc-100 bg-zinc-50 px-3 py-3">
+            <MemoryStick className="h-6 w-6 flex-shrink-0 text-zinc-400" />
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="truncate text-sm font-medium text-gray-900">{t('enabled')}</span>
+              <span className="text-xs text-neutral-500">{sharedMemory.sizeLimit} Gi</span>
+            </div>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-center text-sm text-zinc-500">
+            {t('no_shared_memory')}
           </div>
         )}
       </div>

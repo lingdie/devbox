@@ -146,8 +146,9 @@ Cluster 70 currently keeps runtime secrets in `devbox-frontend-runtime`. The
 Deployment should load it through `envFrom`, with at least
 `REGISTRY_USER`, `REGISTRY_PASSWORD`, and `DEVBOX_DOMAIN_CHALLENGE_SECRET`.
 
-The advanced env and ConfigMap editor is gated by `ENABLE_ADVANCED_CONFIG`.
-When the UI does not show those sections, first confirm the live Deployment has
-`ENABLE_ADVANCED_CONFIG=true`; the public `/api/getEnv` route requires a valid
-session, so unauthenticated curl returning `403` does not prove the env is
-missing.
+The create/edit advanced configuration panel is gated by
+`ENABLE_ADVANCED_CONFIG`. It includes environment variables, ConfigMaps, network
+storage, and shared memory. When the UI does not show those sections, first
+confirm the live Deployment has `ENABLE_ADVANCED_CONFIG=true`; the public
+`/api/getEnv` route requires a valid session, so unauthenticated curl returning
+`403` does not prove the env is missing.

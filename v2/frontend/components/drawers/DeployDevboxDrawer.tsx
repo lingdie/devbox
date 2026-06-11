@@ -41,6 +41,10 @@ interface DeployData {
   appName: string;
   cpu: number;
   memory: number;
+  sharedMemory?: {
+    enabled: boolean;
+    sizeLimit: number;
+  };
   imageName: string;
   networks: NetworkConfig[];
   runCMD: string;

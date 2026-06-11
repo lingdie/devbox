@@ -99,6 +99,20 @@ const Basic = () => {
           { title: 'Memory Limit', value: `${(devboxDetail?.memory || 0) / 1024} GiB` }
         ]
       },
+      ...(devboxDetail?.sharedMemory?.enabled
+        ? [
+            {
+              type: 'double' as const,
+              items: [
+                {
+                  title: t('shared_memory'),
+                  value: `${devboxDetail.sharedMemory.sizeLimit} Gi`
+                },
+                { title: '/dev/shm', value: t('enabled') }
+              ]
+            }
+          ]
+        : []),
       ...(sourcePrice?.gpu
         ? [
             {
@@ -113,6 +127,7 @@ const Basic = () => {
     devboxDetail?.upTime,
     devboxDetail?.cpu,
     devboxDetail?.memory,
+    devboxDetail?.sharedMemory,
     devboxDetail?.gpu,
     devboxDetail?.name,
     env.registryAddr,
