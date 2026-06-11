@@ -341,7 +341,6 @@ func (t RWStorageTarget) MetricKey() RWStorageMetricKey {
 	return RWStorageMetricKey{
 		Namespace:   t.Namespace,
 		Devbox:      t.Devbox,
-		ContentID:   t.ContentID,
 		Node:        t.Node,
 		Snapshotter: t.Snapshotter,
 	}

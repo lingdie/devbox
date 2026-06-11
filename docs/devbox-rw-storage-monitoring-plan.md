@@ -12,7 +12,7 @@
 - 复用现有 commit-worker DaemonSet，不新增独立采集组件。
 - 暴露 Prometheus 格式 metrics，供 VictoriaMetrics 采集。
 - 通过 `VMServiceScrape` 接入线上 vmagent。
-- 支持按 namespace、devbox、contentID、node、snapshotter 查询。
+- 支持按 namespace、devbox、node、snapshotter 查询。
 - 输出已用字节数、存储限制、使用率、最近采集时间、实时采集状态和采集错误。
 - Devbox stopped 后不继续查询本地 LV/snapshot，但保留最后一次成功采集值供展示。
 - 本阶段只做后端/controller 与部署清单改造，不修改前端代码。
@@ -101,8 +101,6 @@ Devbox.status.commitRecords[Devbox.status.contentID].node == NODE_NAME
 - Devbox 未被删除。
 - Devbox 当前处于可观测状态：
   - `spec.state == Running`
-  - 或 `status.state == Running`
-  - 或 `status.state == Pending`
 - Devbox 有当前 `status.contentID`。
 - 当前 contentID 对应的 commit record 存在。
 - commit record 中记录的 node 等于当前 commit-worker 所在节点。
@@ -117,6 +115,8 @@ node
 snapshotter
 storageLimit
 ```
+
+`contentID` 用于内部定位 containerd snapshot，不作为对外 metrics label，避免 Devbox 状态切换或 release 产生新 content record 时造成高基数时间序列。
 
 ### snapshot 定位
 
@@ -183,34 +183,34 @@ devbox_rw_storage_collect_errors_total
 
 - 类型：Gauge
 - 含义：Devbox RW 层已使用字节数；当 `collect_active=0` 时表示最后一次成功采集值
-- labels：`namespace`、`devbox`、`content_id`、`node`、`snapshotter`
+- labels：`namespace`、`devbox`、`node`、`snapshotter`
 
 `devbox_rw_storage_limit_bytes`
 
 - 类型：Gauge
 - 含义：Devbox 配置的 RW 层存储限制，单位字节
-- labels：`namespace`、`devbox`、`content_id`、`node`、`snapshotter`
+- labels：`namespace`、`devbox`、`node`、`snapshotter`
 
 `devbox_rw_storage_usage_ratio`
 
 - 类型：Gauge
 - 含义：RW 层存储使用率；当 `collect_active=0` 时表示最后一次成功采集值
 - 计算：`used_bytes / limit_bytes`
-- labels：`namespace`、`devbox`、`content_id`、`node`、`snapshotter`
+- labels：`namespace`、`devbox`、`node`、`snapshotter`
 
 `devbox_rw_storage_last_collect_timestamp_seconds`
 
 - 类型：Gauge
 - 含义：最近一次成功采集时间
 - 单位：Unix timestamp seconds
-- labels：`namespace`、`devbox`、`content_id`、`node`、`snapshotter`
+- labels：`namespace`、`devbox`、`node`、`snapshotter`
 
 `devbox_rw_storage_collect_active`
 
 - 类型：Gauge
 - 含义：当前是否为实时采集对象
 - 取值：`1` 表示当前会实时查询本机 snapshot/LV 用量；`0` 表示当前停止实时查询，仅保留最后一次成功采集值
-- labels：`namespace`、`devbox`、`content_id`、`node`、`snapshotter`
+- labels：`namespace`、`devbox`、`node`、`snapshotter`
 
 `devbox_rw_storage_collect_errors_total`
 

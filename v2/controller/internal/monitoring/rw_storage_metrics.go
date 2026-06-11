@@ -55,19 +55,18 @@ var (
 	)
 )
 
-var rwStorageMetricLabels = []string{"namespace", "devbox", "content_id", "node", "snapshotter"}
+var rwStorageMetricLabels = []string{"namespace", "devbox", "node", "snapshotter"}
 
 // RWStorageMetricKey identifies one exported metric series.
 type RWStorageMetricKey struct {
 	Namespace   string
 	Devbox      string
-	ContentID   string
 	Node        string
 	Snapshotter string
 }
 
 func (k RWStorageMetricKey) labelValues() []string {
-	return []string{k.Namespace, k.Devbox, k.ContentID, k.Node, k.Snapshotter}
+	return []string{k.Namespace, k.Devbox, k.Node, k.Snapshotter}
 }
 
 type RWStorageMetricsRecorder interface {
