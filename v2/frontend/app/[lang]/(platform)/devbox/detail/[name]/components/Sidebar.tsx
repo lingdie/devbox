@@ -45,7 +45,7 @@ const Sidebar = ({ currentTab, onTabChange }: SidebarProps) => {
     : allTabs.filter((tab) => tab.value !== 'advancedConfig');
 
   return (
-    <div className="flex flex-col rounded-xl border-[0.5px] border-zinc-200 bg-white p-2 shadow-xs">
+    <div className="flex h-full shrink-0 flex-col rounded-xl border-[0.5px] border-zinc-200 bg-white p-2 shadow-xs">
       <div className="flex flex-col items-start gap-2">
         {tabs.map((tab) => (
           <div

@@ -1,5 +1,5 @@
 import { MetricsClient } from '@labring/sealos-metrics-sdk';
-import type { LaunchpadQueryParams } from '@labring/sealos-metrics-sdk';
+import type { LaunchpadQueryParams, RawQueryParams } from '@labring/sealos-metrics-sdk';
 import { KubeConfig } from '@kubernetes/client-node';
 
 type KubeConfigWithLegacyHttpsOptions = KubeConfig & {
@@ -24,4 +24,16 @@ export const monitorFetch = async (params: LaunchpadQueryParams, kubeconfig: str
   });
 
   return client.launchpad.query(params);
+};
+
+export const rawMonitorFetch = async (params: RawQueryParams, kubeconfig: string) => {
+  ensureMetricsSdkKubeConfigCompatibility();
+
+  const metricsURL = process.env.METRICS_URL;
+  const client = new MetricsClient({
+    kubeconfig,
+    metricsURL
+  });
+
+  return client.raw.query(params);
 };

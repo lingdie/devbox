@@ -55,6 +55,14 @@ const Header = ({ refetchDevboxDetail }: HeaderProps) => {
     devboxDetail.status.value === DevboxStatusEnum.Stopped ||
     devboxDetail.status.value === DevboxStatusEnum.Shutdown;
   const isDisabled = isStopping || isPending;
+  const storageDiagnosticTooltip = devboxDetail.storageDiagnostic
+    ? [
+        t(devboxDetail.storageDiagnostic.messageKey),
+        devboxDetail.storageDiagnostic.message
+      ]
+        .filter(Boolean)
+        .join('\n')
+    : undefined;
 
   return (
     <div className="flex min-h-20 w-full items-center justify-between gap-5">
@@ -71,6 +79,7 @@ const Header = ({ refetchDevboxDetail }: HeaderProps) => {
           status={devboxDetail.status}
           isSSHGate={devboxDetail.networkType === 'SSHGate'}
           isShutdown={devboxDetail.status.value === DevboxStatusEnum.Shutdown}
+          tooltip={storageDiagnosticTooltip}
         />
       </div>
       {/* right */}

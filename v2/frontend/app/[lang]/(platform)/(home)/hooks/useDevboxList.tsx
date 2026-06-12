@@ -12,6 +12,7 @@ export const useDevboxList = () => {
   const [list, setList] = useState<DevboxListItemTypeV2[]>([]);
   const setDevboxList = useDevboxStore((state) => state.setDevboxList);
   const loadAvgMonitorData = useDevboxStore((state) => state.loadAvgMonitorData);
+  const loadRWStorageData = useDevboxStore((state) => state.loadRWStorageData);
   const isInitialized = useGlobalStore((state) => state.isInitialized);
   const isImporting = useGlobalStore((state) => state.isImporting);
   const prevListRef = useRef<DevboxListItemTypeV2[]>([]);
@@ -43,8 +44,12 @@ export const useDevboxList = () => {
         newItem.status.value !== oldItem.status.value ||
         newItem.name !== oldItem.name ||
         newItem.remark !== oldItem.remark ||
+        newItem.storageDiagnostic?.reason !== oldItem.storageDiagnostic?.reason ||
+        newItem.storageDiagnostic?.message !== oldItem.storageDiagnostic?.message ||
         JSON.stringify(newItem.usedCpu) !== JSON.stringify(oldItem.usedCpu) ||
-        JSON.stringify(newItem.usedMemory) !== JSON.stringify(oldItem.usedMemory)
+        JSON.stringify(newItem.usedMemory) !== JSON.stringify(oldItem.usedMemory) ||
+        JSON.stringify(newItem.rwStorage) !== JSON.stringify(oldItem.rwStorage) ||
+        JSON.stringify(newItem.usedStorage) !== JSON.stringify(oldItem.usedStorage)
       );
     });
   }, []);
@@ -77,7 +82,11 @@ export const useDevboxList = () => {
       const runningDevboxes = viewportDevboxList.filter(
         (devbox) => devbox.status.value === 'Running'
       );
-      await Promise.all(runningDevboxes.map((devbox) => loadAvgMonitorData(devbox.name)));
+      await Promise.all(
+        runningDevboxes.map((devbox) =>
+          Promise.all([loadAvgMonitorData(devbox.name), loadRWStorageData(devbox.name)])
+        )
+      );
       return runningDevboxes.length;
     },
     {

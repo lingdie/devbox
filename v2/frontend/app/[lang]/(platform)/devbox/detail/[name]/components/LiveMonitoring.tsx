@@ -1,52 +1,61 @@
-import dayjs from 'dayjs';
 import { useTranslations } from 'next-intl';
 
 import { useDevboxStore } from '@/stores/devbox';
 import MonitorChart from '@/components/MonitorChart';
 import { EMPTY_MONITOR_DATA } from '@/constants/monitor';
+import StorageUsagePie from './StorageUsagePie';
+import type { MonitorDataResult } from '@/types/monitor';
+
+type MonitorMetricCardProps = {
+  title: string;
+  value: string;
+  type: 'blue' | 'green';
+  data?: MonitorDataResult;
+};
+
+const MonitorMetricCard = ({ title, value, type, data }: MonitorMetricCardProps) => (
+  <div className="flex h-[156px] min-w-0 flex-col gap-3 rounded-xl border-[0.5px] border-zinc-200 bg-white p-5 shadow-xs">
+    <span className="text-sm/5 font-medium text-zinc-900">
+      {title}: {value}%
+    </span>
+    <div className="min-h-0 flex-1">
+      <MonitorChart
+        type={type}
+        data={data || EMPTY_MONITOR_DATA}
+        isShowText={false}
+        className="w-full"
+      />
+    </div>
+  </div>
+);
 
 const LiveMonitoring = () => {
   const t = useTranslations();
 
   const { devboxDetail } = useDevboxStore();
+  const cpuValue = devboxDetail?.usedCpu?.yData[devboxDetail?.usedCpu?.yData?.length - 1] || '0';
+  const memoryValue =
+    devboxDetail?.usedMemory?.yData[devboxDetail?.usedMemory?.yData?.length - 1] || '0';
 
   return (
-    <div className="flex h-50 flex-col items-start gap-5 rounded-xl border-[0.5px] bg-white p-6 shadow-xs">
-      {/* title */}
-      <div className="flex w-full items-center justify-between">
-        <span className="text-lg/7 font-medium">{t('live_monitoring')}</span>
-        <span className="text-sm/5 text-neutral-400">
-          {t('update Time')}&ensp;
-          {dayjs().format('HH:mm')}
-        </span>
-      </div>
-      {/* chart */}
-      <div className="flex min-h-[100px] w-full gap-5">
-        <div className="flex w-[18vw] flex-shrink-0 flex-grow-1 flex-col gap-2">
-          <span className="text-sm/5 text-zinc-700">
-            {t('cpu')}:&nbsp;
-            {devboxDetail?.usedCpu?.yData[devboxDetail?.usedCpu?.yData?.length - 1] || '0'}%
-          </span>
-          <MonitorChart
-            type="blue"
-            data={devboxDetail?.usedCpu || EMPTY_MONITOR_DATA}
-            isShowText={false}
-            className="w-full"
-          />
-        </div>
-        <div className="flex w-[18vw] flex-shrink-0 flex-grow-1 flex-col gap-2">
-          <span className="text-sm/5 text-zinc-700">
-            {t('memory')}:&nbsp;
-            {devboxDetail?.usedMemory?.yData[devboxDetail?.usedMemory?.yData?.length - 1] || '0'}%
-          </span>
-          <MonitorChart
-            type="green"
-            data={devboxDetail?.usedMemory || EMPTY_MONITOR_DATA}
-            isShowText={false}
-            className="w-full"
-          />
-        </div>
-      </div>
+    <div className="grid h-[156px] w-full grid-cols-3 gap-2">
+      <MonitorMetricCard
+        title={t('cpu')}
+        value={cpuValue}
+        type="blue"
+        data={devboxDetail?.usedCpu}
+      />
+      <MonitorMetricCard
+        title={t('memory')}
+        value={memoryValue}
+        type="green"
+        data={devboxDetail?.usedMemory}
+      />
+      <StorageUsagePie
+        data={devboxDetail?.rwStorage}
+        storageLimit={devboxDetail?.storageLimit}
+        variant="card"
+      />
     </div>
   );
 };

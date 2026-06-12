@@ -5,6 +5,7 @@ import { immer } from 'zustand/middleware/immer';
 import {
   getDevboxByName,
   getDevboxMonitorData,
+  getDevboxRWStorageData,
   getDevboxPodsByDevboxName,
   getDevboxVersionList,
   getMyDevboxList,
@@ -16,6 +17,7 @@ import type {
   DevboxListItemTypeV2,
   DevboxVersionListItemType
 } from '@/types/devbox';
+import type { RWStorageData } from '@/types/monitor';
 
 type State = {
   devboxList: DevboxListItemTypeV2[];
@@ -53,6 +55,7 @@ type State = {
   ) => Promise<DevboxDetailTypeV2>;
   intervalLoadPods: (devboxName: string, updateDetail: boolean) => Promise<any>;
   loadDetailMonitorData: (devboxName: string, start?: number, end?: number) => Promise<any>;
+  loadRWStorageData: (devboxName: string, start?: number, end?: number) => Promise<RWStorageData>;
 };
 
 export const useDevboxStore = create<State>()(
@@ -70,7 +73,9 @@ export const useDevboxStore = create<State>()(
             return {
               ...newDevbox,
               usedCpu: oldDevbox?.usedCpu,
-              usedMemory: oldDevbox?.usedMemory
+              usedMemory: oldDevbox?.usedMemory,
+              usedStorage: oldDevbox?.usedStorage,
+              rwStorage: oldDevbox?.rwStorage
             };
           });
         });
@@ -243,6 +248,33 @@ export const useDevboxStore = create<State>()(
           }
         });
         return 'success';
+      },
+      loadRWStorageData: async (devboxName, start, end) => {
+        const rwStorage = await getDevboxRWStorageData({
+          devboxName,
+          step: '2m',
+          start,
+          end
+        });
+
+        set((state) => {
+          if (state?.devboxDetail?.name === devboxName) {
+            state.devboxDetail.rwStorage = rwStorage;
+            if (rwStorage.history) {
+              state.devboxDetail.usedStorage = rwStorage.history;
+            }
+          }
+
+          const targetIndex = state.devboxList.findIndex((item) => item.name === devboxName);
+          if (targetIndex !== -1) {
+            const item = state.devboxList[targetIndex];
+            item.rwStorage = rwStorage;
+            if (rwStorage.history) {
+              item.usedStorage = rwStorage.history;
+            }
+          }
+        });
+        return rwStorage;
       }
     }))
   )

@@ -30,6 +30,7 @@ import {
   gpuTypeAnnotationKey
 } from '../constants/devbox';
 import { cpuFormatToM, memoryFormatToMi } from '@labring/sealos-shared-sdk';
+import { getDevboxStorageDiagnostic } from '@/utils/devboxDiagnostics';
 
 const storageLimitOptions = ['10Gi', '20Gi', '30Gi', '40Gi', '50Gi'];
 
@@ -79,22 +80,14 @@ const resolveGpuAlias = (gpuType?: string, gpuAliasMap?: GpuAliasMap) => {
   )?.[1];
 };
 
-const resolveGpuType = (
-  gpuAnnotation?: string,
-  gpuProduct?: string,
-  gpuAliasMap?: GpuAliasMap
-) => {
+const resolveGpuType = (gpuAnnotation?: string, gpuProduct?: string, gpuAliasMap?: GpuAliasMap) => {
   if (gpuAnnotation) return gpuAnnotation;
   if (!gpuProduct) return undefined;
 
   return resolveGpuAlias(gpuProduct, gpuAliasMap)?.default || gpuProduct;
 };
 
-const resolveGpuProduct = (
-  gpuType?: string,
-  gpuProduct?: string,
-  gpuAliasMap?: GpuAliasMap
-) => {
+const resolveGpuProduct = (gpuType?: string, gpuProduct?: string, gpuAliasMap?: GpuAliasMap) => {
   if (gpuProduct) return gpuProduct;
   return resolveGpuAlias(gpuType, gpuAliasMap)?.product;
 };
@@ -122,6 +115,10 @@ export const adaptDevboxListItemV2 = (
     gpuAliasMap
   );
   const state = getDevboxState(devbox);
+  const storageDiagnostic = getDevboxStorageDiagnostic(
+    devbox.status?.conditions,
+    devbox.status?.lastContainerStatus
+  );
 
   return {
     id: devbox.metadata?.uid || ``,
@@ -144,6 +141,9 @@ export const adaptDevboxListItemV2 = (
           resource: gpuResource
         }
       : undefined,
+    conditions: devbox.status?.conditions,
+    lastContainerStatus: devbox.status?.lastContainerStatus,
+    storageDiagnostic,
     networkType: devbox.spec.network.type
   };
 };
@@ -157,6 +157,10 @@ export const adaptDevboxDetailV2 = (
       ? devboxStatusMap[devbox.status.phase]
       : devboxStatusMap.Pending;
   const state = getDevboxState(devbox);
+  const storageDiagnostic = getDevboxStorageDiagnostic(
+    devbox.status?.conditions,
+    devbox.status?.lastContainerStatus
+  );
 
   const config = devbox.spec.config as any;
   const devboxName = devbox.metadata.name || 'devbox';
@@ -275,6 +279,9 @@ export const adaptDevboxDetailV2 = (
     envs,
     configMaps,
     volumes,
+    conditions: devbox.status?.conditions,
+    lastContainerStatus: devbox.status?.lastContainerStatus,
+    storageDiagnostic,
     sharedMemory,
     networkType: devbox.spec.network.type
   };

@@ -53,6 +53,35 @@ Legacy provider routes under `app/api` handle UI operations such as:
 
 Versioned API routes also exist under `app/api/v1` and `app/api/v2alpha`.
 
+## RW Storage Monitoring
+
+The detail page has a frontend-local RW storage monitor path:
+
+- `app/api/monitor/getRWStorageData` resolves the current namespace and uses
+  `MetricsClient.raw.query` against `METRICS_URL`.
+- The route reads `devbox_rw_storage_usage_ratio`,
+  `devbox_rw_storage_used_bytes`, `devbox_rw_storage_limit_bytes`,
+  `devbox_rw_storage_collect_active`, and
+  `devbox_rw_storage_last_collect_timestamp_seconds`.
+- `stores/devbox.ts` keeps the latest `rwStorage` snapshot and the range
+  `usedStorage` history.
+- `LiveMonitoring.tsx` renders the latest RW storage usage as a donut; the
+  detail `Monitor.tsx` tab renders storage history as a third chart.
+- The home list refreshes RW storage snapshots for visible running DevBoxes so
+  the Running status tag can show a near-limit tooltip and the detail button can
+  warn before navigation when usage is effectively full.
+
+The frontend treats `collect_active=1` as live data. A missing or false
+`collect_active` with usage data is displayed as retained last-sample data, and
+missing usage metrics render an unavailable state. Station-message and red-dot
+platform integration is intentionally outside this frontend surface.
+
+Storage-full startup diagnostics are adapted from the DevBox CR status instead
+of inventing a frontend status. `utils/devboxDiagnostics.ts` derives
+`storageDiagnostic` from `status.conditions` reason `StorageFull` or container
+messages such as `no space left on device`, and list/detail status tags render
+that message through their tooltip.
+
 ## Deployment Shape
 
 The v2 Sealos deploy package lives under `../deploy` from the v2 root

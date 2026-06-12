@@ -4,6 +4,7 @@ import {
   V1HorizontalPodAutoscaler,
   V1Ingress,
   V1Pod,
+  V1ContainerStatus,
   V1Secret,
   V1Service,
   V1StatefulSet
@@ -19,7 +20,7 @@ import {
   YamlKindEnum
 } from '@/constants/devbox';
 import { PortInfos } from './ingress';
-import { MonitorDataResult } from './monitor';
+import { MonitorDataResult, RWStorageData } from './monitor';
 
 export type DevboxStatusValueType = `${DevboxStatusEnum}`;
 export type DevboxReleaseStatusValueType = `${DevboxReleaseStatusEnum}`;
@@ -121,11 +122,18 @@ export interface DevboxReleaseStatusMapType {
 export interface DevboxConditionItemType {
   lastTransitionTime: string;
   message: string;
-  observedGeneration: 3;
+  observedGeneration: number;
   reason: string;
-  status: 'True' | 'False';
+  status: 'True' | 'False' | 'Unknown';
   type: string;
 }
+
+export type DevboxStorageDiagnostic = {
+  type: 'storageFull';
+  reason: 'StorageFull';
+  message?: string;
+  messageKey: string;
+};
 
 export interface DevboxDetailType extends DevboxEditType {
   id: string;
@@ -157,6 +165,11 @@ export interface DevboxDetailTypeV2 extends json2DevboxData {
   state: DevboxStatusEnum;
   usedCpu?: MonitorDataResult;
   usedMemory?: MonitorDataResult;
+  usedStorage?: MonitorDataResult;
+  rwStorage?: RWStorageData;
+  conditions?: DevboxConditionItemType[];
+  lastContainerStatus?: V1ContainerStatus;
+  storageDiagnostic?: DevboxStorageDiagnostic;
   sshConfig?: {
     sshUser: string;
     sshDomain: string;
@@ -195,6 +208,11 @@ export interface DevboxListItemTypeV2 {
   gpu?: GpuType;
   usedCpu?: MonitorDataResult;
   usedMemory?: MonitorDataResult;
+  usedStorage?: MonitorDataResult;
+  rwStorage?: RWStorageData;
+  conditions?: DevboxConditionItemType[];
+  lastContainerStatus?: V1ContainerStatus;
+  storageDiagnostic?: DevboxStorageDiagnostic;
   sshPort: number;
   networkType?: 'NodePort' | 'Tailnet' | 'SSHGate';
 }

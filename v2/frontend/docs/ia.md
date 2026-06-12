@@ -13,6 +13,9 @@
 
 - List DevBoxes -> create DevBox -> open IDE.
 - Detail page -> manage network and access configuration.
+- Detail page -> overview live monitoring for CPU, memory, and RW storage usage.
+- Detail page -> Monitor tab history for CPU, memory, and RW storage over the
+  selected time range.
 - Detail page -> release -> deploy app.
 - Detail page or template page -> create/update template repository from a
   DevBox release.
@@ -30,6 +33,8 @@
 - Templates: `templateRepository/*`.
 - Platform support: guide routes, monitor routes, OpenAPI routes, platform
   pricing and debt routes.
+- Monitor routes: `monitor/getMonitorData` for CPU and memory, and
+  `monitor/getRWStorageData` for RW storage snapshots and history.
 
 ## Navigation Notes
 

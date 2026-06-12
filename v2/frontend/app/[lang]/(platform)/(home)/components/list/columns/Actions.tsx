@@ -23,9 +23,9 @@ import {
 } from '@labring/sealos-ui/dropdown-menu';
 import IDEButton from '@/components/IDEButton';
 import { Button } from '@labring/sealos-ui/button';
-import { track } from '@labring/sealos-gtm-sdk';
 
 interface ActionsProps extends CellContext<DevboxListItemTypeV2, unknown> {
+  onViewDetail: (item: DevboxListItemTypeV2) => void;
   onOpenRelease: (item: DevboxListItemTypeV2) => void;
   onGoToTerminal: (item: DevboxListItemTypeV2) => void;
   onStartDevbox: (item: DevboxListItemTypeV2) => void;
@@ -37,6 +37,7 @@ interface ActionsProps extends CellContext<DevboxListItemTypeV2, unknown> {
 export const Actions = memo<ActionsProps>(
   ({
     row,
+    onViewDetail,
     onOpenRelease,
     onGoToTerminal,
     onStartDevbox,
@@ -62,12 +63,7 @@ export const Actions = memo<ActionsProps>(
         <Button
           variant="secondary"
           onClick={() => {
-            router.push(`/devbox/detail/${item.name}`);
-            track({
-              event: 'deployment_details',
-              module: 'devbox',
-              context: 'app'
-            });
+            onViewDetail(item);
           }}
         >
           {t('detail')}
@@ -147,6 +143,7 @@ export const Actions = memo<ActionsProps>(
   (prev, next) =>
     prev.row.original.id === next.row.original.id &&
     prev.row.original.status.value === next.row.original.status.value &&
+    prev.row.original.rwStorage?.percent === next.row.original.rwStorage?.percent &&
     prev.row.original.sshPort === next.row.original.sshPort
 );
 

@@ -39,11 +39,16 @@ import { Name as NameHeader } from './list/headers/Name';
 import { StatusFilter } from './list/headers/StatusFilter';
 import { CreateTimeFilter } from './list/headers/CreateTimeFilter';
 import GPUItem from '@/components/GPUItem';
+import { useDevboxStore } from '@/stores/devbox';
+import { useConfirm } from '@/hooks/useConfirm';
+import { isDevboxStorageNearLimit } from '@/utils/devboxDiagnostics';
+import { track } from '@labring/sealos-gtm-sdk';
 
 const DeleteDevboxDialog = dynamic(() => import('@/components/dialogs/DeleteDevboxDialog'));
 const EditRemarkDialog = dynamic(() => import('@/components/dialogs/EditRemarkDialog'));
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 8;
+const TABLE_MIN_WIDTH = 1350;
 
 const statusFilterFn: FilterFn<DevboxListItemTypeV2> = (row, columnId, filterValue) => {
   if (!filterValue || filterValue.length === 0) return true;
@@ -97,6 +102,12 @@ const DevboxList = ({
 
   const { startDateTime: dateRangeStart } = useDateTimeStore();
   const { sourcePrice } = usePriceStore();
+  const loadRWStorageData = useDevboxStore((state) => state.loadRWStorageData);
+  const { openConfirm: openStorageNearLimitConfirm, ConfirmChild: StorageNearLimitConfirmChild } =
+    useConfirm({
+      content: 'devbox_storage_near_limit_detail_warning',
+      confirmText: 'detail'
+    });
 
   // Check if a specific time range is selected (not "all time")
   const isSpecificTimeRangeSelected = useMemo(() => {
@@ -137,6 +148,39 @@ const DevboxList = ({
   const handleDeleteDevbox = useCallback((item: DevboxListItemTypeV2) => {
     setDelDevbox(item);
   }, []);
+
+  const goToDevboxDetail = useCallback(
+    (item: DevboxListItemTypeV2) => {
+      router.push(`/devbox/detail/${item.name}`);
+      track({
+        event: 'deployment_details',
+        module: 'devbox',
+        context: 'app'
+      });
+    },
+    [router]
+  );
+
+  const handleViewDetail = useCallback(
+    async (item: DevboxListItemTypeV2) => {
+      let percent = item.rwStorage?.percent;
+
+      try {
+        const latestStorage = await loadRWStorageData(item.name);
+        percent = latestStorage?.percent ?? percent;
+      } catch (error) {
+        console.warn(`Failed to load RW storage for devbox ${item.name}:`, error);
+      }
+
+      if (isDevboxStorageNearLimit(percent)) {
+        openStorageNearLimitConfirm(() => goToDevboxDetail(item))();
+        return;
+      }
+
+      goToDevboxDetail(item);
+    },
+    [goToDevboxDetail, loadRWStorageData, openStorageNearLimitConfirm]
+  );
 
   const columns = useMemo<ColumnDef<DevboxListItemTypeV2>[]>(
     () =>
@@ -214,6 +258,7 @@ const DevboxList = ({
           cell: (props: CellContext<DevboxListItemTypeV2, unknown>) => (
             <ActionsColumn
               {...props}
+              onViewDetail={handleViewDetail}
               onOpenRelease={handleOpenRelease}
               onGoToTerminal={handleGoToTerminal}
               onStartDevbox={handleStartDevbox}
@@ -235,6 +280,7 @@ const DevboxList = ({
       setStatusFilter,
       isSpecificTimeRangeSelected,
       handleEditRemark,
+      handleViewDetail,
       handleOpenRelease,
       handleGoToTerminal,
       handleStartDevbox,
@@ -314,9 +360,12 @@ const DevboxList = ({
     <>
       {/* table */}
       <div className="flex min-h-0 w-full flex-1 flex-col justify-between gap-3">
-        <div className="flex flex-col gap-3 overflow-x-auto">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-x-auto">
           {/* table header */}
-          <div className="flex h-10 min-w-[1350px] items-center rounded-lg border-[0.5px] bg-white px-6 py-1 text-sm/5 text-zinc-500 shadow-[0px_2px_8px_-2px_rgba(0,0,0,0.08)]">
+          <div
+            className="flex h-10 shrink-0 items-center rounded-lg border-[0.5px] bg-white px-6 py-1 text-sm/5 text-zinc-500 shadow-[0px_2px_8px_-2px_rgba(0,0,0,0.08)]"
+            style={{ minWidth: TABLE_MIN_WIDTH }}
+          >
             {table.getFlatHeaders().map((header) => (
               <div
                 key={header.id}
@@ -331,28 +380,33 @@ const DevboxList = ({
           {table.getRowModel().rows.length === 0 ? (
             <SearchEmpty />
           ) : (
-            table.getRowModel().rows.map((row) => (
-              <div
-                key={row.id}
-                className="devboxListItem flex h-16 min-w-[1350px] items-center rounded-xl border-[0.5px] bg-white px-6 shadow-[0px_2px_8px_-2px_rgba(0,0,0,0.08)] transition-colors"
-                data-id={row.original.id}
-              >
-                {row.getVisibleCells().map((cell) => (
-                  <div
-                    key={cell.id}
-                    style={{ width: cell.column.getSize() }}
-                    className="flex-shrink-0 flex-grow-1"
-                  >
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </div>
-                ))}
-              </div>
-            ))
+            <div
+              className="flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto pb-1"
+              style={{ minWidth: TABLE_MIN_WIDTH }}
+            >
+              {table.getRowModel().rows.map((row) => (
+                <div
+                  key={row.id}
+                  className="devboxListItem flex h-16 min-h-16 w-full shrink-0 items-center rounded-xl border-[0.5px] bg-white px-6 shadow-[0px_2px_8px_-2px_rgba(0,0,0,0.08)] transition-colors"
+                  data-id={row.original.id}
+                >
+                  {row.getVisibleCells().map((cell) => (
+                    <div
+                      key={cell.id}
+                      style={{ width: cell.column.getSize() }}
+                      className="flex-shrink-0 flex-grow-1"
+                    >
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
           )}
         </div>
         {/* pagination */}
         {table.getRowModel().rows.length > 0 && (
-          <div className="flex items-center justify-between gap-2.5 pt-2 text-sm/5 text-zinc-500">
+          <div className="flex shrink-0 items-center justify-between gap-2.5 pt-2 text-sm/5 text-zinc-500">
             <span>{t('Total') + ': ' + table.getFilteredRowModel().rows.length}</span>
             <div className="flex items-center gap-3">
               <Pagination
@@ -441,6 +495,7 @@ const DevboxList = ({
         errorMessage={errorModalState.errorMessage}
       />
       <RestartConfirmChild />
+      <StorageNearLimitConfirmChild />
     </>
   );
 };

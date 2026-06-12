@@ -74,7 +74,7 @@ make run
 ```bash
 pnpm dev        # start dev server
 pnpm build      # production build
-pnpm start      # run production server
+node .next/standalone/v2/frontend/server.js # run standalone production server after build
 pnpm lint       # lint
 pnpm ts-lint    # type check
 ```

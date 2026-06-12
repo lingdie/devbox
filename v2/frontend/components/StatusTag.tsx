@@ -13,6 +13,8 @@ interface StatusTagProps {
   isShutdown?: boolean;
   isSSHGate?: boolean;
   tooltip?: string;
+  tooltipIconClassName?: string;
+  tooltipSize?: 'default' | 'sm';
 }
 
 const StatusTag = ({
@@ -20,10 +22,20 @@ const StatusTag = ({
   isShutdown = false,
   className,
   isSSHGate = false,
-  tooltip
+  tooltip,
+  tooltipIconClassName,
+  tooltipSize = 'default'
 }: StatusTagProps) => {
   const label = status?.label;
   const t = useTranslations();
+  const tooltipContentClassName =
+    tooltipSize === 'sm'
+      ? 'max-w-[280px] p-2.5 break-words whitespace-pre-wrap'
+      : 'w-[380px] p-4 break-words whitespace-pre-wrap';
+  const shutdownTooltip = isShutdown && !isSSHGate ? t('devbox_sshgate_stopped_notice') : undefined;
+  const tooltipMessages = [tooltip, shutdownTooltip].filter(
+    (message): message is string => Boolean(message)
+  );
 
   return (
     <div className="flex flex-shrink-0 items-center">
@@ -35,29 +47,21 @@ const StatusTag = ({
         <div className="flex flex-col">
           <span className={cn('text-sm/5 font-medium text-zinc-900', className)}>{t(label)}</span>
         </div>
-        {tooltip && (
+        {tooltipMessages.length > 0 && (
           <Tooltip>
             <TooltipTrigger asChild>
               <div className="flex cursor-pointer items-center">
-                <CircleHelp className="h-3 w-3 text-emerald-600" />
+                <CircleHelp className={cn('h-3 w-3 text-emerald-600', tooltipIconClassName)} />
               </div>
             </TooltipTrigger>
-            <TooltipContent className="w-[380px] p-4 break-words" side="bottom">
-              <span className="text-xs/[16px] tracking-[0.048px] text-zinc-500">{tooltip}</span>
-            </TooltipContent>
-          </Tooltip>
-        )}
-        {isShutdown && !isSSHGate && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <div className="flex cursor-pointer items-center">
-                <CircleHelp className="h-3 w-3 text-emerald-600" />
+            <TooltipContent className={tooltipContentClassName} side="bottom">
+              <div className="flex flex-col gap-2">
+                {tooltipMessages.map((message, index) => (
+                  <span key={index} className="text-xs/[16px] tracking-[0.048px] text-zinc-500">
+                    {message}
+                  </span>
+                ))}
               </div>
-            </TooltipTrigger>
-            <TooltipContent className="w-[380px] p-4 break-words" side="bottom">
-              <span className="text-xs/[16px] tracking-[0.048px] text-zinc-500">
-                {t('devbox_sshgate_stopped_notice')}
-              </span>
             </TooltipContent>
           </Tooltip>
         )}

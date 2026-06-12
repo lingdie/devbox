@@ -14,6 +14,7 @@ import type { YamlItemType } from '@/types';
 import { patchYamlList } from '@/utils/tools';
 import { useConfirm } from '@/hooks/useConfirm';
 import { generateYamlList } from '@/utils/json2Yaml';
+import { buildDevboxQuotaRequirements } from '@/utils/devboxQuota';
 import { createDevbox, restartDevbox, updateDevbox } from '@/api/devbox';
 import type { DevboxEditTypeV2, DevboxKindsType, DevboxPatchPropsType } from '@/types/devbox';
 import {
@@ -460,13 +461,13 @@ const DevboxCreatePage = () => {
 
   const formData = formHook.watch();
   const quotaRequirements = useMemo(
-    () => ({
-      cpu: isEdit ? formData.cpu - (oldDevboxEditData.current?.cpu ?? 0) : formData.cpu,
-      memory: isEdit ? formData.memory - (oldDevboxEditData.current?.memory ?? 0) : formData.memory,
-      gpu: 0,
-      nodeport: 0,
-      traffic: true
-    }),
+    () =>
+      buildDevboxQuotaRequirements({
+        formData,
+        oldDevboxData: oldDevboxEditData.current,
+        isEdit,
+        includeTraffic: !isEdit
+      }),
     [formData, isEdit]
   );
 

@@ -29,9 +29,12 @@ const DevboxDetailPage = ({ params }: { params: { name: string } }) => {
 
   const { env } = useEnvStore();
   const { guideIDE } = useGuideStore();
-  const { devboxDetail, setDevboxDetail, loadDetailMonitorData, intervalLoadPods } =
+  const { devboxDetail, setDevboxDetail, loadDetailMonitorData, loadRWStorageData, intervalLoadPods } =
     useDevboxStore();
   const isRunning = devboxDetail?.status.value === DevboxStatusEnum.Running;
+  const shouldRefreshStorage =
+    devboxDetail?.status.value === DevboxStatusEnum.Running ||
+    devboxDetail?.status.value === DevboxStatusEnum.Pending;
 
   const [initialized, setInitialized] = useState(false);
   const [initError, setInitError] = useState<string | null>(null);
@@ -75,6 +78,16 @@ const DevboxDetailPage = ({ params }: { params: { name: string } }) => {
       enabled: initialized && !!devboxDetail && isRunning,
       refetchOnMount: true,
       refetchInterval: isRunning ? 2 * 60 * 1000 : false
+    }
+  );
+
+  useQuery(
+    ['loadRWStorageData', devboxName, devboxDetail?.status.value],
+    () => loadRWStorageData(devboxName),
+    {
+      enabled: initialized && !!devboxDetail,
+      refetchOnMount: true,
+      refetchInterval: shouldRefreshStorage ? 60 * 1000 : false
     }
   );
 
@@ -125,7 +138,7 @@ const DevboxDetailPage = ({ params }: { params: { name: string } }) => {
     switch (currentTab) {
       case 'overview':
         return (
-          <div className="flex h-full w-full flex-col gap-2">
+          <div className="flex h-full min-h-0 w-full flex-col gap-2 overflow-y-auto pr-1">
             <div className="flex h-[60%] min-h-fit w-full gap-2">
               <Basic />
               <div className="flex w-full flex-col gap-2">
@@ -148,12 +161,12 @@ const DevboxDetailPage = ({ params }: { params: { name: string } }) => {
   };
 
   return (
-    <div className="flex h-[calc(100vh-28px)] min-w-[1200px] flex-col px-6">
+    <div className="flex h-[calc(100vh-28px)] min-w-[1200px] flex-col overflow-hidden px-6">
       <Header refetchDevboxDetail={refetch} />
-      <div className="flex min-h-0 flex-1 gap-2">
+      <div className="flex min-h-0 flex-1 gap-2 overflow-hidden pb-2">
         <Sidebar currentTab={currentTab} onTabChange={setCurrentTab} />
         {/* right side */}
-        {renderContent()}
+        <div className="min-h-0 flex-1 overflow-hidden">{renderContent()}</div>
       </div>
     </div>
   );

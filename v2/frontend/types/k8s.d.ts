@@ -7,6 +7,8 @@ import {
   devboxRemarkKey,
   gpuTypeAnnotationKey
 } from '@/constants/devbox';
+import type { DevboxConditionItemType } from '@/types/devbox';
+import type { V1ContainerStatus } from '@kubernetes/client-node';
 
 // TODO: delete v2 string
 export type KBDevboxTypeV2 = {
@@ -75,6 +77,8 @@ export type KBDevboxTypeV2 = {
       uniqueID?: string;
     };
     podPhase: 'Pending' | 'Running' | 'Stopped' | 'Stopping' | 'Error' | 'Delete';
+    conditions?: DevboxConditionItemType[];
+    lastContainerStatus?: V1ContainerStatus;
   };
 };
 export interface KBDevboxSpecV2 {

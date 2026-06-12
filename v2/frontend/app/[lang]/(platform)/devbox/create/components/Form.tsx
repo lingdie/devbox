@@ -7,6 +7,7 @@ import { useSearchParams } from 'next/navigation';
 
 import { useRouter } from '@/i18n';
 import { obj2Query } from '@/utils/tools';
+import { buildDevboxQuotaRequirements } from '@/utils/devboxQuota';
 import type { DevboxEditTypeV2 } from '@/types/devbox';
 
 import Gpu from './Gpu';
@@ -44,17 +45,15 @@ const Form = ({ isEdit, countGpuInventory, oldDevboxData }: FormProps) => {
     return total + (Number.isFinite(size) ? size : 0);
   }, 0);
   const showAdvancedConfig = env.enableAdvancedConfig === 'true';
-  const requirements = useMemo(() => {
-    const currentGpuAmount = formValues.gpu?.amount || 0;
-    const oldGpuAmount = oldDevboxData?.gpu?.amount || 0;
-
-    return {
-      cpu: isEdit ? formValues.cpu - (oldDevboxData?.cpu ?? 0) : formValues.cpu,
-      memory: isEdit ? formValues.memory - (oldDevboxData?.memory ?? 0) : formValues.memory,
-      gpu: isEdit ? currentGpuAmount - oldGpuAmount : currentGpuAmount,
-      nodeport: 0
-    };
-  }, [formValues, isEdit, oldDevboxData]);
+  const requirements = useMemo(
+    () =>
+      buildDevboxQuotaRequirements({
+        formData: formValues,
+        oldDevboxData,
+        isEdit
+      }),
+    [formValues, isEdit, oldDevboxData]
+  );
 
   const { exceededQuotas } = useUserQuota({ requirements });
 

@@ -24,6 +24,10 @@ const map = {
   purple: {
     backgroundColor: 'rgba(211, 190, 255, 0.3)',
     lineColor: '#8172D8'
+  },
+  amber: {
+    backgroundColor: 'rgba(254, 240, 199, 0.35)',
+    lineColor: '#F79009'
   }
 };
 

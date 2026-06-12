@@ -111,6 +111,41 @@ action can continue. Do not add an env switch for this case. If creation still
 fails after the click reaches the create page or `/api/createDevbox`, inspect the
 API response and Kubernetes quota state separately.
 
+## RW Storage Monitoring Checks
+
+The detail overview and Monitor tab use `/api/monitor/getRWStorageData`, which
+depends on `METRICS_URL` and the DevBox RW storage series exported by the backend
+monitoring worker.
+
+Useful PromQL checks:
+
+```promql
+avg(devbox_rw_storage_usage_ratio{namespace="<namespace>",devbox="<devbox-name>"})
+avg(devbox_rw_storage_used_bytes{namespace="<namespace>",devbox="<devbox-name>"})
+avg(devbox_rw_storage_limit_bytes{namespace="<namespace>",devbox="<devbox-name>"})
+avg(devbox_rw_storage_collect_active{namespace="<namespace>",devbox="<devbox-name>"})
+avg(devbox_rw_storage_last_collect_timestamp_seconds{namespace="<namespace>",devbox="<devbox-name>"})
+```
+
+Expected UI semantics:
+
+- `collect_active=1`: show the value as live.
+- `collect_active=0` with usage data: show the value as a retained last sample.
+- missing usage metrics: show an unavailable state rather than failing the page.
+- usage above 85%: show the local warning copy in the storage donut.
+- usage at or above 97%: show a question-mark tooltip next to the home-list
+  Running status; clicking the home-list Detail button refreshes the RW storage
+  snapshot and opens a confirmation dialog before navigating to detail.
+
+For startup failures caused by full RW storage, inspect the DevBox CR status:
+
+```bash
+kubectl -n <namespace> get devbox <devbox-name> -o json | jq '.status.conditions, .status.lastContainerStatus'
+```
+
+The frontend tooltip expects `PodReady=False` with reason `StorageFull`, or a
+container waiting/terminated message containing `no space left on device`.
+
 ## Cluster 70 Notes
 
 Use the named kubeconfig and namespace when checking the live frontend:

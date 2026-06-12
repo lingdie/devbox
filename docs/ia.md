@@ -12,6 +12,9 @@
 
 - `/api/createDevbox`, `/api/updateDevbox`, `/api/startDevbox`, `/api/shutdownDevbox`, `/api/restartDevbox`: legacy internal frontend API facade.
 - `/api/getDevboxList`, `/api/getDevboxByName`, `/api/getEnv`: internal data and environment routes.
+- `/api/monitor/getMonitorData`: internal CPU and memory monitor data.
+- `/api/monitor/getRWStorageData`: internal RW storage monitor snapshot and
+  history data for the detail overview and Monitor tab.
 - `/api/platform/*`: account, debt, domain, and resource price routes.
 - `/api/templateRepository/*`: template repository and template management routes.
 - `/api/v1/devbox/*`: v1-compatible public API routes.
@@ -24,6 +27,8 @@
 - Edit DevBox: load existing CR state, adjust form/YAML, generate patch, optionally restart after ConfigMap changes.
 - Connect IDE: choose enabled IDE option and launch local or web IDE connection flow.
 - Manage lifecycle: start, stop, restart, shutdown, and delete DevBoxes.
+- Monitor DevBox detail: overview shows CPU, memory, and RW storage usage;
+  Monitor tab shows CPU, memory, and RW storage history for the selected range.
 - Release: create and deploy DevBox release images.
 - Template management: list, create, edit, tag, and publish runtime templates.
 

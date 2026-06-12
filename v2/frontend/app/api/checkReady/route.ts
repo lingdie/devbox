@@ -28,7 +28,10 @@ export async function GET(request: NextRequest) {
     );
 
     if (!ingress.body.items || ingress.body.items.length === 0) {
-      throw new Error('No ingress found');
+      return jsonRes({
+        code: 200,
+        data: []
+      });
     }
 
     const checkResults = await Promise.all(

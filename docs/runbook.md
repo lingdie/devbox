@@ -25,6 +25,16 @@ pnpm -C v2/frontend build
 pnpm -C v2/frontend ts-lint
 ```
 
+Preview the production frontend build locally:
+
+```bash
+pnpm -C v2/frontend build
+cd v2/frontend
+PORT=3002 node .next/standalone/v2/frontend/server.js
+```
+
+`v2/frontend/next.config.js` uses `output: 'standalone'`, so `pnpm -C v2/frontend start` / `next start` is not the correct production preview command for this app.
+
 ## Local Codex Actions
 
 The repository includes Codex run actions:
@@ -136,3 +146,12 @@ make build
 - Advanced env or ConfigMap UI missing: check `/api/getEnv` and confirm `enableAdvancedConfig` is `true`, then verify the Deployment has `ENABLE_ADVANCED_CONFIG=true`.
 - ConfigMap edits do not appear in the workspace: restart the DevBox after update.
 - IDE options missing: check `ENABLED_IDES` and `components/IDEButton.tsx` grouping/filtering.
+- RW storage monitor data missing: check `METRICS_URL`, then query the metrics
+  backend for `devbox_rw_storage_usage_ratio{namespace="<namespace>",devbox="<name>"}`
+  and related `devbox_rw_storage_*` series. If `collect_active` is absent or
+  `0`, the frontend should show retained data when usage exists and an
+  unavailable state when no usage metric exists.
+- DevBox start failures caused by full storage should surface a status tooltip.
+  Inspect the DevBox CR `status.conditions` for `type=PodReady`,
+  `status=False`, and `reason=StorageFull`, plus `status.lastContainerStatus`
+  messages such as `no space left on device`.

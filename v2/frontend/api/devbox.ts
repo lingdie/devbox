@@ -9,6 +9,7 @@ import {
   ShutdownModeType
 } from '@/types/devbox';
 import { MonitorDataResult, MonitorQueryKey } from '@/types/monitor';
+import type { RWStorageData } from '@/types/monitor';
 import { AxiosProgressEvent } from 'axios';
 import { AppListItemType } from '@/types/app';
 
@@ -79,6 +80,13 @@ export const getDevboxMonitorData = (payload: {
   start?: number;
   end?: number;
 }) => GET<MonitorDataResult[]>(`/api/monitor/getMonitorData`, payload);
+
+export const getDevboxRWStorageData = (payload: {
+  devboxName: string;
+  step?: string;
+  start?: number;
+  end?: number;
+}) => GET<RWStorageData>(`/api/monitor/getRWStorageData`, payload);
 
 export const getAppsByDevboxId = (devboxId: string) =>
   GET<AppListItemType[]>('/api/getAppsByDevboxId', { devboxId });

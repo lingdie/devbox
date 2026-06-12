@@ -36,11 +36,17 @@ const Network = () => {
   const { devboxDetail } = useDevboxStore();
   const devboxStatus = devboxDetail?.status.value;
   const isDevboxRunning = devboxStatus === DevboxStatusEnum.Running;
+  const hasPublicNetwork = devboxDetail?.networks?.some(
+    (network) => network.openPublicDomain && (network.publicDomain || network.customDomain)
+  );
 
   const retryCount = useRef(0);
   const { data: networkStatus, refetch } = useQuery({
-    queryKey: ['networkStatus', devboxDetail?.name, devboxStatus],
-    queryFn: () => (devboxDetail?.name && isDevboxRunning ? checkReady(devboxDetail?.name) : []),
+    queryKey: ['networkStatus', devboxDetail?.name, devboxStatus, hasPublicNetwork],
+    queryFn: () =>
+      devboxDetail?.name && isDevboxRunning && hasPublicNetwork
+        ? checkReady(devboxDetail.name)
+        : [],
     retry: 5,
     retryDelay: (attemptIndex) => Math.min(1000 * Math.pow(2, attemptIndex), 30000),
     refetchOnWindowFocus: 'always',
