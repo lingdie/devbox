@@ -109,8 +109,6 @@ spec:
           value: {{ .Values.frontend.env.runtimeClassName | quote }}
         - name: METRICS_URL
           value: {{ .Values.frontend.env.metricsUrl | quote }}
-        - name: MONITOR_URL
-          value: {{ .Values.frontend.env.monitorUrl | quote }}
         - name: SQUASH_ENABLE
           value: {{ .Values.frontend.env.squashEnable | quote }}
         - name: ACCOUNT_URL

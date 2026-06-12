@@ -52,6 +52,7 @@ Common v2 frontend settings include:
 - `SSH_DOMAIN`
 - `ACCOUNT_URL`
 - `METRICS_URL`; the metrics SDK expects a Prometheus-compatible query endpoint, for example the VictoriaMetrics select service at `http://vmselect-vm-stack-victoria-metrics-k8s-stack.vm.svc.cluster.local:8481/select/0/prometheus`
+- `MONITOR_URL` is v1-only; v2 monitoring uses `METRICS_URL`.
 - `DATABASE_URL`
 - `DATABASE_PROVIDER`
 - `REGISTRY_ADDR`, `REGISTRY_USER`, `REGISTRY_PASSWORD`

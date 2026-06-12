@@ -77,8 +77,8 @@ loaded by the Deployment through `envFrom`. This Secret carries
 values, environment variables, or `sealos-system/registry-config`; the chart
 does not provide default registry credentials.
 
-The chart keeps both the v2 frontend env contract and the existing compatibility
-keys used by older deployments. Key values to check after rendering are:
+The chart keeps the v2 frontend env contract. Key values to check after
+rendering are:
 
 - `METRICS_URL`
 - `STORAGE_LIMIT`

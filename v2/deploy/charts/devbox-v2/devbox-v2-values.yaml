@@ -75,7 +75,6 @@ frontend:
     devboxAffinityEnable: "true"
     runtimeClassName: devbox-runtime
 #    metricsUrl: http://vmselect-vm-stack-victoria-metrics-k8s-stack.vm.svc.cluster.local:8481/select/0/prometheus
-#    monitorUrl: http://launchpad-monitor.sealos.svc.cluster.local:8428
 #    accountUrl: http://account-service.account-system.svc.cluster.local:2333
 #    appLaunchpadUrl: http://applaunchpad-frontend.applaunchpad-frontend.svc.cluster.local:3000/api/v1alpha
     rootRuntimeNamespace: ""
