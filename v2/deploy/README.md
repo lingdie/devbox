@@ -62,6 +62,8 @@ Platform-derived values are injected by `install.sh`, including:
 - server SSH/gateway/default DevBox settings
 - sshgate host key seed
 
+When `frontend.env.enableWebideFeature` is `"true"`, the chart creates a `devbox-startup` ConfigMap in the release namespace and configures the controller to sync that script into DevBox runtime namespaces. The startup script starts SSH, installs VS Code Web, and disables wget certificate verification for the online IDE flow. Enable this feature explicitly in the user values file when needed.
+
 ## Migration Behavior
 
 Before installing `devbox-v2`, `install.sh` preserves important legacy values and removes old v2 component deploys:

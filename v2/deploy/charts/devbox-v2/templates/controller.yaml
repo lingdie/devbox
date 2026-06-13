@@ -36,6 +36,9 @@ spec:
     metadata:
       annotations:
         kubectl.kubernetes.io/default-container: manager
+        {{- if eq (toString .Values.frontend.env.enableWebideFeature) "true" }}
+        checksum/devbox-startup: {{ include (print $.Template.BasePath "/startup-configmap.yaml") . | sha256sum }}
+        {{- end }}
       labels:
         app.kubernetes.io/name: devbox
         control-plane: controller-manager
@@ -51,6 +54,13 @@ spec:
         - {{ printf "--registry-password=%s" (include "devbox-v2.registryPassword" .) | quote }}
         command:
         - /manager
+        {{- if eq (toString .Values.frontend.env.enableWebideFeature) "true" }}
+        env:
+        - name: DEVBOX_STARTUP_CM_NAME
+          value: devbox-startup
+        - name: DEVBOX_STARTUP_CM_NAMESPACE
+          value: {{ .Release.Namespace | quote }}
+        {{- end }}
         image: {{ include "devbox-v2.controllerImage" . | quote }}
         imagePullPolicy: {{ .Values.controller.image.pullPolicy }}
         livenessProbe:

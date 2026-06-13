@@ -111,6 +111,17 @@ loads app values, then locks install-fixed values such as `app.namespace` and
 generated app values that still contain old default scalars are treated as unset
 for runtime resolution so they do not clear discovered cluster values.
 
+Deploy install scripts must source `/root/.sealos/cloud/scripts/tools.sh` and
+reuse platform helpers for cluster-derived settings. For Node TLS behavior, use
+`read_cert_tls_reject_unauthorized` rather than reimplementing `CERT_MODE`
+parsing in the app script.
+
+When `frontend.env.enableWebideFeature` is enabled, the chart renders the
+`devbox-startup` ConfigMap. The startup script uses `wget`, and the controller
+pod template includes a `checksum/devbox-startup` annotation so ConfigMap
+changes trigger a controller rollout. Existing DevBox workspaces still need the
+normal restart flow before startup-script changes affect their next boot.
+
 Server checks:
 
 ```bash

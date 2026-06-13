@@ -7,7 +7,7 @@ metadata:
     app.kubernetes.io/name: devbox
     control-plane: controller-manager
   name: devbox-controller-manager-metrics-service
-  namespace: {{ .Values.controller.namespace | quote }}
+  namespace: {{ .Release.Namespace | quote }}
 spec:
   ports:
   - name: https
@@ -26,7 +26,7 @@ metadata:
     app.kubernetes.io/name: devbox
     control-plane: controller-manager
   name: devbox-controller-manager
-  namespace: {{ .Values.controller.namespace | quote }}
+  namespace: {{ .Release.Namespace | quote }}
 spec:
   replicas: {{ .Values.controller.replicas }}
   selector:
@@ -37,6 +37,9 @@ spec:
     metadata:
       annotations:
         kubectl.kubernetes.io/default-container: manager
+        {{- if eq (toString .Values.frontend.env.enableWebideFeature) "true" }}
+        checksum/devbox-startup: {{ include (print $.Template.BasePath "/startup-configmap.yaml") . | sha256sum }}
+        {{- end }}
       labels:
         app.kubernetes.io/name: devbox
         control-plane: controller-manager
@@ -57,6 +60,13 @@ spec:
         - {{ printf "--registry-password=%s" (include "devbox-v1.registryPassword" .) | quote }}
         command:
         - /manager
+        {{- if eq (toString .Values.frontend.env.enableWebideFeature) "true" }}
+        env:
+        - name: DEVBOX_STARTUP_CM_NAME
+          value: devbox-startup
+        - name: DEVBOX_STARTUP_CM_NAMESPACE
+          value: {{ .Release.Namespace | quote }}
+        {{- end }}
         image: {{ include "devbox-v1.controllerImage" . | quote }}
         imagePullPolicy: {{ .Values.controller.image.pullPolicy }}
         livenessProbe:

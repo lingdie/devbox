@@ -6,7 +6,7 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: devbox
   name: devbox-controller-manager
-  namespace: {{ .Values.controller.namespace | quote }}
+  namespace: {{ .Release.Namespace | quote }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -15,7 +15,7 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: devbox
   name: devbox-leader-election-role
-  namespace: {{ .Values.controller.namespace | quote }}
+  namespace: {{ .Release.Namespace | quote }}
 rules:
 - apiGroups:
   - ""
@@ -279,7 +279,7 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: devbox
   name: devbox-leader-election-rolebinding
-  namespace: {{ .Values.controller.namespace | quote }}
+  namespace: {{ .Release.Namespace | quote }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
@@ -287,7 +287,7 @@ roleRef:
 subjects:
 - kind: ServiceAccount
   name: devbox-controller-manager
-  namespace: {{ .Values.controller.namespace | quote }}
+  namespace: {{ .Release.Namespace | quote }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -303,7 +303,7 @@ roleRef:
 subjects:
 - kind: ServiceAccount
   name: devbox-controller-manager
-  namespace: {{ .Values.controller.namespace | quote }}
+  namespace: {{ .Release.Namespace | quote }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -316,14 +316,14 @@ roleRef:
 subjects:
 - kind: ServiceAccount
   name: devbox-controller-manager
-  namespace: {{ .Values.controller.namespace | quote }}
+  namespace: {{ .Release.Namespace | quote }}
 {{- if .Values.controller.defaultUserRoleBinding.enabled }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: devbox-default-user-rolebinding
-  namespace: {{ .Values.controller.namespace | quote }}
+  namespace: {{ .Release.Namespace | quote }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role

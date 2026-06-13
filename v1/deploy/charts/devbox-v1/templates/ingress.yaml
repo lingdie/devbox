@@ -16,7 +16,7 @@ metadata:
       Content-Security-Policy "default-src * blob: data: *.{{ .Values.cloudDomain }}{{ $externalPortSuffix }} {{ .Values.cloudDomain }}{{ $externalPortSuffix }}; img-src * data: blob: resource: *.{{ .Values.cloudDomain }}{{ $externalPortSuffix }} {{ .Values.cloudDomain }}{{ $externalPortSuffix }}; connect-src * ws: wss: blob: resource:; style-src 'self' 'unsafe-inline' blob: *.{{ .Values.cloudDomain }}{{ $externalPortSuffix }} {{ .Values.cloudDomain }}{{ $externalPortSuffix }} resource:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: *.{{ .Values.cloudDomain }}{{ $externalPortSuffix }} {{ .Values.cloudDomain }}{{ $externalPortSuffix }} resource: *.baidu.com *.bdstatic.com; frame-src 'self' {{ .Values.cloudDomain }}{{ $externalPortSuffix }} mailto: tel: weixin: mtt: *.baidu.com; frame-ancestors 'self' {{ $rootExternalOrigin }} {{ $wildcardExternalOrigin }}"
       X-Xss-Protection "1; mode=block"
   name: devbox-frontend
-  namespace: {{ .Values.frontend.namespace | quote }}
+  namespace: {{ .Release.Namespace | quote }}
 spec:
   rules:
   - host: {{ include "devbox-v1.frontendHost" . | quote }}
@@ -42,7 +42,7 @@ metadata:
   annotations:
     kubernetes.io/ingress.class: {{ .Values.ingress.className | quote }}
   name: devbox-challenge
-  namespace: {{ .Values.frontend.namespace | quote }}
+  namespace: {{ .Release.Namespace | quote }}
 spec:
   rules:
   - host: ""

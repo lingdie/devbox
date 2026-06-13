@@ -43,6 +43,7 @@ the user values file or global values.
 
 ## Install Behavior
 
-- Devbox runtime resources are deployed into `devbox-system`.
+- Devbox runtime resources are deployed into the Helm release namespace. The default namespace is `devbox-system`.
 - The Sealos `App` resource stays in `app-system`.
 - Before the first Helm install, `install.sh` removes known legacy YAML deployed Devbox v1 resources. If the Helm release already exists, this cleanup is skipped so normal Helm upgrades keep ownership intact.
+- When `frontend.env.enableWebideFeature` is `"true"`, the chart creates a `devbox-startup` ConfigMap in the release namespace and configures the controller to sync that script into DevBox runtime namespaces. The startup script starts SSH, installs VS Code Web, and disables wget certificate verification for the online IDE flow. Enable this feature explicitly in the user values file when needed.

@@ -58,10 +58,12 @@ RELEASE_NAME="${RELEASE_NAME:-devbox-v1}"
 NAMESPACE="${NAMESPACE:-devbox-system}"
 HELM_OPTS="${HELM_OPTS:-}"
 DEFAULT_VALUES_FILE="./charts/devbox-v1/devbox-v1-values.yaml"
-USER_VALUES_DIR="/root/.sealos/cloud/values/apps/devbox"
+APP_VALUES_NAME="${APP_VALUES_NAME:-devbox-v1}"
+USER_VALUES_DIR="/root/.sealos/cloud/values/apps/${APP_VALUES_NAME}"
 USER_VALUES_FILE="${USER_VALUES_DIR}/devbox-v1-values.yaml"
 GLOBAL_VALUES_FILE="/root/.sealos/cloud/values/global.yaml"
 TOOLS_FILE="${TOOLS_FILE:-/root/.sealos/cloud/scripts/tools.sh}"
+app_values_files=()
 
 load_cloud_tools_or_exit
 if [ -f "${TOOLS_FILE}" ]; then
@@ -110,6 +112,14 @@ ensure_user_values_file() {
   fi
 
   info "Using user values from ${USER_VALUES_FILE}"
+}
+
+collect_user_values_files() {
+  if [ ! -d "${USER_VALUES_DIR}" ]; then
+    return 0
+  fi
+
+  find "${USER_VALUES_DIR}" -maxdepth 1 -type f -name '*-values.yaml' | sort
 }
 
 cleanup_legacy_yaml_deploy() {
@@ -212,6 +222,8 @@ if global_http_disable_https; then
 else
   disable_https="false"
 fi
+# read_cert_tls_reject_unauthorized reads sealos-system/cert-config CERT_MODE:
+# https|acme => printf "0"; other modes => printf "1".
 tls_reject_unauthorized="$(read_cert_tls_reject_unauthorized)"
 
 registry_addr="$(value_or_default "${registryAddr:-${REGISTRY_ADDR:-}}" "$(get_configmap_data sealos-system registry-config REGISTRY_ADDR)")"
@@ -248,6 +260,9 @@ if [ -z "${jwt_secret}" ]; then
 fi
 
 ensure_user_values_file
+while IFS= read -r values_file; do
+  app_values_files+=("${values_file}")
+done < <(collect_user_values_files)
 cleanup_legacy_yaml_deploy
 cleanup_legacy_frontend_namespace
 ensure_helm_namespace_ownership "${NAMESPACE}"
@@ -278,8 +293,14 @@ helm_set_args=(
   --set-string "platform.tlsRejectUnauthorized=${tls_reject_unauthorized}"
 )
 
+helm_values_args=(-f "${DEFAULT_VALUES_FILE}")
 if [ -f "${GLOBAL_VALUES_FILE}" ]; then
-  helm_set_args+=(-f "${GLOBAL_VALUES_FILE}")
+  helm_values_args+=(-f "${GLOBAL_VALUES_FILE}")
+fi
+if [ -d "${USER_VALUES_DIR}" ]; then
+  for values_file in "${app_values_files[@]}"; do
+    helm_values_args+=(-f "${values_file}")
+  done
 fi
 
 helm_opts_arr=()
@@ -290,7 +311,6 @@ fi
 
 info "Installing chart charts/devbox-v1 into namespace ${NAMESPACE}"
 helm upgrade -i "${RELEASE_NAME}" -n "${NAMESPACE}" --create-namespace charts/devbox-v1 \
-  -f "${DEFAULT_VALUES_FILE}" \
-  -f "${USER_VALUES_FILE}" \
+  "${helm_values_args[@]}" \
   "${helm_set_args[@]}" \
   "${helm_opts_arr[@]}"

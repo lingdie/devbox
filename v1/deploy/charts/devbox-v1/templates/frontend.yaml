@@ -3,7 +3,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: devbox-frontend-config
-  namespace: {{ .Values.frontend.namespace | quote }}
+  namespace: {{ .Release.Namespace | quote }}
 data:
   config.yaml: |-
     addr: {{ .Values.frontend.config.addr }}
@@ -12,7 +12,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: devbox-frontend
-  namespace: {{ .Values.frontend.namespace | quote }}
+  namespace: {{ .Release.Namespace | quote }}
 spec:
   replicas: {{ .Values.frontend.replicas }}
   selector:
@@ -98,7 +98,7 @@ spec:
         - name: APP_LAUNCHPAD_URL
           value: {{ .Values.frontend.env.appLaunchpadUrl | quote }}
         - name: ROOT_RUNTIME_NAMESPACE
-          value: {{ .Values.controller.namespace | quote }}
+          value: {{ .Release.Namespace | quote }}
         - name: INGRESS_DOMAIN
           value: {{ .Values.cloudDomain | quote }}
         - name: CURRENCY_SYMBOL
@@ -207,7 +207,7 @@ metadata:
   labels:
     app: devbox-frontend
   name: devbox-frontend
-  namespace: {{ .Values.frontend.namespace | quote }}
+  namespace: {{ .Release.Namespace | quote }}
 spec:
   ports:
   - name: http

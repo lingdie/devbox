@@ -10,6 +10,7 @@ load_cloud_tools_or_exit() {
     info
     warn
     fetch_configmap_data_key
+    read_cert_tls_reject_unauthorized
     read_jwt_internal
     read_yaml_file_path
   )
@@ -85,20 +86,6 @@ get_secret_data() {
   if [ -n "${raw}" ]; then
     printf '%s' "${raw}" | base64 -d 2>/dev/null || true
   fi
-}
-
-read_node_tls_reject_unauthorized() {
-  local cert_mode=""
-
-  cert_mode="$(fetch_configmap_data_key cert-config CERT_MODE sealos-system 1 0 2>/dev/null || true)"
-  case "${cert_mode}" in
-    https|acme)
-      printf '0'
-      ;;
-    *)
-      printf '1'
-      ;;
-  esac
 }
 
 random_secret() {
@@ -189,6 +176,7 @@ adopt_existing_controller_resources() {
     "daemonset/devbox-commit-worker"
     "vmservicescrape/devbox-controller-manager-metrics-monitor"
     "vmservicescrape/devbox-commit-worker-metrics-monitor"
+    "configmap/devbox-startup"
   )
   local resource
 
@@ -290,7 +278,9 @@ if [ -z "${disable_https}" ]; then
     disable_https="true"
   fi
 fi
-tls_reject_unauthorized="$(read_node_tls_reject_unauthorized)"
+# read_cert_tls_reject_unauthorized reads sealos-system/cert-config CERT_MODE:
+# https|acme => printf "0"; other modes => printf "1".
+tls_reject_unauthorized="$(read_cert_tls_reject_unauthorized)"
 
 registry_addr="$(resolve_value "${registryAddr:-${REGISTRY_ADDR:-}}" "registry.addr" "$(get_configmap_data sealos-system registry-config REGISTRY_ADDR)")"
 registry_addr="$(value_or_default "${registry_addr}" "$(get_configmap_data sealos-system devbox-config registryAddress)")"

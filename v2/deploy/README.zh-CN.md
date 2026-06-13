@@ -62,6 +62,8 @@ Helm values 优先级是：
 - server SSH/gateway/默认 DevBox 配置
 - sshgate host key seed
 
+当 `frontend.env.enableWebideFeature` 为 `"true"` 时，chart 会在 release namespace 创建 `devbox-startup` ConfigMap，并配置 controller 将该脚本同步到 DevBox runtime namespace。startup 脚本会启动 SSH、安装 VS Code Web，并为在线 IDE 流程关闭 wget 证书校验。需要在线 IDE 时，请在用户 values 文件中显式开启该功能。
+
 ## 迁移行为
 
 安装 `devbox-v2` 前，`install.sh` 会保留重要旧值并移除旧 v2 分散部署：
