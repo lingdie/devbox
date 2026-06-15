@@ -10,13 +10,14 @@ metadata:
 data:
   startup.sh: |
     #!/bin/bash
+    {{- if not .Values.controller.runtime.enableS6Image }}
     if [ ! -z "${SEALOS_DEVBOX_NAME}" ]; then
       echo "${SEALOS_DEVBOX_NAME}" >/etc/hostname
     fi
 
     echo "${SEALOS_DEVBOX_POD_UID}" >/usr/start/pod_id
+    {{- end }}
     /usr/sbin/sshd
-    echo "check-certificate=off" > /home/devbox/.wgetrc
     PORT={{ .Values.frontend.env.webidePort | quote }}
     arch=$(uname -m)
     if [[ "${arch}" == "x86_64" ]]; then
@@ -27,8 +28,12 @@ data:
       echo "Unsupported architecture: ${arch}. Only x86_64 and aarch64 are supported."
       exit 1
     fi
-    code_download_scheme="https"
-    wget --no-check-certificate -O /tmp/code.tar.gz "${code_download_scheme}://code.visualstudio.com/sha/download?build=stable&os=cli-${platform}" || { echo "Failed to download VSCode CLI archive"; exit 1; }
+    {{- if .Values.controller.runtime.enableCACert }}
+    mkdir -p /usr/local/share/ca-certificates/
+    wget -O /usr/local/share/ca-certificates/devbox-ca.crt {{.Values.controller.runtime.caAddress}}|| { echo "Failed to download devbox CA certificate"; exit 1; }
+    update-ca-certificates
+    {{- end }}
+    wget -O /tmp/code.tar.gz "https://code.visualstudio.com/sha/download?build=stable&os=cli-${platform}" || { echo "Failed to download VSCode CLI archive"; exit 1; }
     tar -zxf /tmp/code.tar.gz code || { echo "Failed to extract VSCode CLI archive"; exit 1; }
     mv code /usr/bin/ && rm -rf /tmp/code.tar.gz && chmod a+x /usr/bin/code
     code serve-web --host 0.0.0.0 --accept-server-license-terms --port "$PORT" \

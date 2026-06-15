@@ -25,6 +25,10 @@ controller:
     pullPolicy: Always
   requestCpuRate: "20"
   requestMemoryRate: "10"
+  runtime:
+    enableS6Image: false
+    enableCACert: false
+    caAddress: http://offline.<domain>/ssl/ca.crt
   matchers:
     enablePodEphemeralStorageMatcher: false
     enablePodAnnotationsMatcher: true
