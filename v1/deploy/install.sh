@@ -223,7 +223,7 @@ else
   disable_https="false"
 fi
 # read_cert_tls_reject_unauthorized reads sealos-system/cert-config CERT_MODE:
-# https|acme => printf "0"; other modes => printf "1".
+# https|acme => printf "1"; other modes => printf "0".
 tls_reject_unauthorized="$(read_cert_tls_reject_unauthorized)"
 
 registry_addr="$(value_or_default "${registryAddr:-${REGISTRY_ADDR:-}}" "$(get_configmap_data sealos-system registry-config REGISTRY_ADDR)")"
