@@ -74,25 +74,66 @@ func TestBuildRWStorageTargetsFallsBackToEphemeralStorageLimit(t *testing.T) {
 	}
 }
 
-func TestBuildRWStorageTargetsIncludesRunningSpecBeforeStatusSync(t *testing.T) {
+func TestBuildRWStorageTargetsSkipsPendingPhaseBeforePodStarts(t *testing.T) {
 	scheme := runtime.NewScheme()
 	if err := v1alpha2.AddToScheme(scheme); err != nil {
 		t.Fatalf("AddToScheme() error = %v", err)
 	}
 
-	devbox := newDevboxTarget("pending-status", "node-a", v1alpha2.DevboxStateStopped)
-	devbox.Spec.State = v1alpha2.DevboxStateRunning
+	devbox := newDevboxTarget("pending-pod", "node-a", v1alpha2.DevboxStateRunning)
+	devbox.Status.Phase = v1alpha2.DevboxPhasePending
 
 	reader := fake.NewClientBuilder().WithScheme(scheme).WithObjects(devbox).Build()
-	targets, err := BuildRWStorageTargets(context.Background(), reader, "node-a")
+	targetSets, err := BuildRWStorageTargetSets(context.Background(), reader, "node-a")
 	if err != nil {
-		t.Fatalf("BuildRWStorageTargets() error = %v", err)
+		t.Fatalf("BuildRWStorageTargetSets() error = %v", err)
 	}
-	if len(targets) != 1 {
-		t.Fatalf("BuildRWStorageTargets() got %d targets, want 1", len(targets))
+	if len(targetSets.Collect) != 0 {
+		t.Fatalf("Collect got %d targets, want 0: %#v", len(targetSets.Collect), targetSets.Collect)
 	}
-	if targets[0].Devbox != "pending-status" {
-		t.Fatalf("target devbox = %q, want pending-status", targets[0].Devbox)
+	if len(targetSets.Retain) != 1 {
+		t.Fatalf("Retain got %d targets, want 1: %#v", len(targetSets.Retain), targetSets.Retain)
+	}
+	if targetSets.Retain[0].Devbox != "pending-pod" {
+		t.Fatalf("Retain[0].Devbox = %q, want pending-pod", targetSets.Retain[0].Devbox)
+	}
+}
+
+func TestBuildRWStorageTargetsSkipsNonRunningSpecBeforeStatusSync(t *testing.T) {
+	scheme := runtime.NewScheme()
+	if err := v1alpha2.AddToScheme(scheme); err != nil {
+		t.Fatalf("AddToScheme() error = %v", err)
+	}
+
+	tests := []struct {
+		name      string
+		specState v1alpha2.DevboxState
+	}{
+		{name: "paused", specState: v1alpha2.DevboxStatePaused},
+		{name: "stopped", specState: v1alpha2.DevboxStateStopped},
+		{name: "shutdown", specState: v1alpha2.DevboxStateShutdown},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			devbox := newDevboxTarget(tt.name, "node-a", v1alpha2.DevboxStateRunning)
+			devbox.Spec.State = tt.specState
+
+			reader := fake.NewClientBuilder().WithScheme(scheme).WithObjects(devbox).Build()
+			targetSets, err := BuildRWStorageTargetSets(context.Background(), reader, "node-a")
+			if err != nil {
+				t.Fatalf("BuildRWStorageTargetSets() error = %v", err)
+			}
+			if len(targetSets.Collect) != 0 {
+				t.Fatalf("Collect got %d targets, want 0: %#v", len(targetSets.Collect), targetSets.Collect)
+			}
+			if len(targetSets.Retain) != 1 {
+				t.Fatalf("Retain got %d targets, want 1: %#v", len(targetSets.Retain), targetSets.Retain)
+			}
+			if targetSets.Retain[0].Devbox != tt.name {
+				t.Fatalf("Retain[0].Devbox = %q, want %q", targetSets.Retain[0].Devbox, tt.name)
+			}
+		})
 	}
 }
 
@@ -165,7 +206,7 @@ func TestCollectOnceRetainsStoppedSampleWithoutSnapshotUsage(t *testing.T) {
 	if len(recorder.samples) != 0 {
 		t.Fatalf("RecordSample called for stopped target: %#v", recorder.samples)
 	}
-	key := stoppedTargetKey("stopped")
+	key := targetKey("stopped")
 	active, ok := recorder.active[key]
 	if !ok {
 		t.Fatalf("RecordTargetActive not called for stopped target")
@@ -175,6 +216,151 @@ func TestCollectOnceRetainsStoppedSampleWithoutSnapshotUsage(t *testing.T) {
 	}
 	if _, ok := recorder.retained[key]; !ok {
 		t.Fatalf("DeleteUnretained retain keys did not include stopped target")
+	}
+}
+
+func TestCollectOnceSkipsNonRunningSpecWithoutSnapshotUsageOrError(t *testing.T) {
+	scheme := runtime.NewScheme()
+	if err := v1alpha2.AddToScheme(scheme); err != nil {
+		t.Fatalf("AddToScheme() error = %v", err)
+	}
+
+	tests := []struct {
+		name      string
+		specState v1alpha2.DevboxState
+	}{
+		{name: "paused", specState: v1alpha2.DevboxStatePaused},
+		{name: "stopped", specState: v1alpha2.DevboxStateStopped},
+		{name: "shutdown", specState: v1alpha2.DevboxStateShutdown},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			devbox := newDevboxTarget(tt.name, "node-a", v1alpha2.DevboxStateRunning)
+			devbox.Spec.State = tt.specState
+			reader := fake.NewClientBuilder().WithScheme(scheme).WithObjects(devbox).Build()
+			recorder := newFakeRWStorageMetricsRecorder()
+			factoryCalls := 0
+			collector := RWStorageCollector{
+				Client:   reader,
+				NodeName: "node-a",
+				SnapshotServiceFactory: func(string) SnapshotService {
+					factoryCalls++
+					return fakeSnapshotService{}
+				},
+				Recorder:       recorder,
+				CollectTimeout: time.Second,
+			}
+
+			collector.collectOnce(context.Background())
+
+			if factoryCalls != 0 {
+				t.Fatalf("SnapshotServiceFactory called %d times, want 0", factoryCalls)
+			}
+			if len(recorder.samples) != 0 {
+				t.Fatalf("RecordSample called for non-running target: %#v", recorder.samples)
+			}
+			if len(recorder.errors) != 0 {
+				t.Fatalf("RecordCollectError called for non-running target: %#v", recorder.errors)
+			}
+			key := targetKey(tt.name)
+			active, ok := recorder.active[key]
+			if !ok {
+				t.Fatalf("RecordTargetActive not called for non-running target")
+			}
+			if active {
+				t.Fatalf("RecordTargetActive = true, want false for non-running target")
+			}
+			if _, ok := recorder.retained[key]; !ok {
+				t.Fatalf("DeleteUnretained retain keys did not include non-running target")
+			}
+		})
+	}
+}
+
+func TestCollectOnceSkipsPendingPhaseWithoutSnapshotUsageOrError(t *testing.T) {
+	scheme := runtime.NewScheme()
+	if err := v1alpha2.AddToScheme(scheme); err != nil {
+		t.Fatalf("AddToScheme() error = %v", err)
+	}
+
+	devbox := newDevboxTarget("pending-pod", "node-a", v1alpha2.DevboxStateRunning)
+	devbox.Status.Phase = v1alpha2.DevboxPhasePending
+	reader := fake.NewClientBuilder().WithScheme(scheme).WithObjects(devbox).Build()
+	recorder := newFakeRWStorageMetricsRecorder()
+	factoryCalls := 0
+	collector := RWStorageCollector{
+		Client:   reader,
+		NodeName: "node-a",
+		SnapshotServiceFactory: func(string) SnapshotService {
+			factoryCalls++
+			return fakeSnapshotService{}
+		},
+		Recorder:       recorder,
+		CollectTimeout: time.Second,
+	}
+
+	collector.collectOnce(context.Background())
+
+	if factoryCalls != 0 {
+		t.Fatalf("SnapshotServiceFactory called %d times, want 0", factoryCalls)
+	}
+	if len(recorder.samples) != 0 {
+		t.Fatalf("RecordSample called for pending phase target: %#v", recorder.samples)
+	}
+	if len(recorder.errors) != 0 {
+		t.Fatalf("RecordCollectError called for pending phase target: %#v", recorder.errors)
+	}
+	key := targetKey("pending-pod")
+	active, ok := recorder.active[key]
+	if !ok {
+		t.Fatalf("RecordTargetActive not called for pending phase target")
+	}
+	if active {
+		t.Fatalf("RecordTargetActive = true, want false for pending phase target")
+	}
+	if _, ok := recorder.retained[key]; !ok {
+		t.Fatalf("DeleteUnretained retain keys did not include pending phase target")
+	}
+}
+
+func TestCollectOnceMarksMissingSnapshotInactive(t *testing.T) {
+	scheme := runtime.NewScheme()
+	if err := v1alpha2.AddToScheme(scheme); err != nil {
+		t.Fatalf("AddToScheme() error = %v", err)
+	}
+
+	devbox := newDevboxTarget("missing-snapshot", "node-a", v1alpha2.DevboxStateRunning)
+	reader := fake.NewClientBuilder().WithScheme(scheme).WithObjects(devbox).Build()
+	recorder := newFakeRWStorageMetricsRecorder()
+	collector := RWStorageCollector{
+		Client:   reader,
+		NodeName: "node-a",
+		SnapshotServiceFactory: func(string) SnapshotService {
+			return fakeSnapshotService{}
+		},
+		Recorder:       recorder,
+		CollectTimeout: time.Second,
+	}
+
+	collector.collectOnce(context.Background())
+
+	if len(recorder.samples) != 0 {
+		t.Fatalf("RecordSample called for missing snapshot: %#v", recorder.samples)
+	}
+	if len(recorder.errors) != 1 || recorder.errors[0] != "snapshot_not_found" {
+		t.Fatalf("RecordCollectError = %#v, want [snapshot_not_found]", recorder.errors)
+	}
+	key := targetKey("missing-snapshot")
+	active, ok := recorder.active[key]
+	if !ok {
+		t.Fatalf("RecordTargetActive not called for missing snapshot")
+	}
+	if active {
+		t.Fatalf("RecordTargetActive = true, want false for missing snapshot")
+	}
+	if _, ok := recorder.retained[key]; !ok {
+		t.Fatalf("DeleteUnretained retain keys did not include missing snapshot target")
 	}
 }
 
@@ -251,6 +437,7 @@ type fakeRWStorageMetricsRecorder struct {
 	samples  []RWStorageTarget
 	active   map[RWStorageMetricKey]bool
 	retained map[RWStorageMetricKey]struct{}
+	errors   []string
 }
 
 func newFakeRWStorageMetricsRecorder() *fakeRWStorageMetricsRecorder {
@@ -276,7 +463,9 @@ func (f *fakeRWStorageMetricsRecorder) RecordTargetActive(
 	f.active[target.MetricKey()] = active
 }
 
-func (f *fakeRWStorageMetricsRecorder) RecordCollectError(string, string) {}
+func (f *fakeRWStorageMetricsRecorder) RecordCollectError(_, reason string) {
+	f.errors = append(f.errors, reason)
+}
 
 func (f *fakeRWStorageMetricsRecorder) DeleteUnretained(
 	retainKeys map[RWStorageMetricKey]struct{},
@@ -301,6 +490,7 @@ func newDevboxTarget(
 		},
 		Status: v1alpha2.DevboxStatus{
 			State:     state,
+			Phase:     devboxPhaseForState(state),
 			ContentID: contentID,
 			CommitRecords: v1alpha2.CommitRecordMap{
 				contentID: {
@@ -309,6 +499,21 @@ func newDevboxTarget(
 				},
 			},
 		},
+	}
+}
+
+func devboxPhaseForState(state v1alpha2.DevboxState) v1alpha2.DevboxPhase {
+	switch state {
+	case v1alpha2.DevboxStateRunning:
+		return v1alpha2.DevboxPhaseRunning
+	case v1alpha2.DevboxStatePaused:
+		return v1alpha2.DevboxPhasePaused
+	case v1alpha2.DevboxStateStopped:
+		return v1alpha2.DevboxPhaseStopped
+	case v1alpha2.DevboxStateShutdown:
+		return v1alpha2.DevboxPhaseShutdown
+	default:
+		return ""
 	}
 }
 
@@ -329,7 +534,7 @@ func newDevboxWithoutRecord(name string) *v1alpha2.Devbox {
 	}
 }
 
-func stoppedTargetKey(name string) RWStorageMetricKey {
+func targetKey(name string) RWStorageMetricKey {
 	return RWStorageMetricKey{
 		Namespace:   "default",
 		Devbox:      name,
