@@ -159,24 +159,37 @@ func (c *RWStorageCollector) collectOnce(ctx context.Context) {
 
 		sample, err := c.collectTarget(collectCtx, target)
 		if err != nil {
-			var classified collectError
-			reason := "collect"
-			if errors.As(err, &classified) && strings.TrimSpace(classified.Reason) != "" {
-				reason = classified.Reason
-			}
+			reason := collectErrorReason(err)
 			c.Recorder.RecordCollectError(c.NodeName, reason)
-			c.Logger.Error(
-				err,
-				"failed to collect devbox rw storage usage",
-				"namespace",
-				target.Namespace,
-				"devbox",
-				target.Devbox,
-				"contentID",
-				target.ContentID,
-				"snapshotter",
-				target.Snapshotter,
-			)
+			if reason == "snapshot_not_found" {
+				c.Recorder.RecordTargetActive(target, false)
+				c.Logger.Info(
+					"devbox rw storage snapshot is not available",
+					"namespace",
+					target.Namespace,
+					"devbox",
+					target.Devbox,
+					"contentID",
+					target.ContentID,
+					"snapshotter",
+					target.Snapshotter,
+					"error",
+					err.Error(),
+				)
+			} else {
+				c.Logger.Error(
+					err,
+					"failed to collect devbox rw storage usage",
+					"namespace",
+					target.Namespace,
+					"devbox",
+					target.Devbox,
+					"contentID",
+					target.ContentID,
+					"snapshotter",
+					target.Snapshotter,
+				)
+			}
 			continue
 		}
 
@@ -192,6 +205,14 @@ func (c *RWStorageCollector) collectOnce(ctx context.Context) {
 		}
 	}
 	c.Recorder.DeleteUnretained(retainKeys)
+}
+
+func collectErrorReason(err error) string {
+	var classified collectError
+	if errors.As(err, &classified) && strings.TrimSpace(classified.Reason) != "" {
+		return classified.Reason
+	}
+	return "collect"
 }
 
 func (c *RWStorageCollector) collectTarget(
@@ -297,7 +318,14 @@ func devboxIsRWStorageObservable(devbox *devboxv1alpha2.Devbox) bool {
 	// pausing, stopping, or shutting down; continuing to query node-local
 	// snapshots during that window turns expected snapshot cleanup into noisy
 	// snapshot_not_found errors.
-	return devbox.Spec.State == devboxv1alpha2.DevboxStateRunning
+	if devbox.Spec.State != devboxv1alpha2.DevboxStateRunning {
+		return false
+	}
+	// The runtime snapshot only exists after the pod has actually been created
+	// and started by kubelet/containerd. While phase is Pending, pod admission can
+	// still be blocked by quota or scheduling, so the content LV may exist without
+	// a matching snapshotter record.
+	return devbox.Status.Phase == devboxv1alpha2.DevboxPhaseRunning
 }
 
 func devboxIsRWStorageRetainable(devbox *devboxv1alpha2.Devbox) bool {
