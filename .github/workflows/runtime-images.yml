@@ -1,0 +1,491 @@
+name: Runtime Images
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - runtime/**
+      - .github/workflows/runtime-images.yml
+  push:
+    branches:
+      - main
+    paths:
+      - runtime/**
+      - .github/workflows/runtime-images.yml
+  workflow_dispatch:
+    inputs:
+      runtime_version:
+        description: Optional runtime release version, for example runtime-v2026.06.20
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: runtime-images-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAMESPACE: ${{ github.repository_owner }}
+  IMAGE_NAME: devbox-runtime
+  WORKBOOK: runtime/devbox.xlsx
+
+jobs:
+  validate:
+    name: Validate / runtime workbook
+    runs-on: namespace-profile-sealos-apps-amd64
+    outputs:
+      runtime_lock_sha: ${{ steps.meta.outputs.runtime_lock_sha }}
+      workbook_sha: ${{ steps.meta.outputs.workbook_sha }}
+      amd64_lock_sha: ${{ steps.meta.outputs.amd64_lock_sha }}
+      arm64_lock_sha: ${{ steps.meta.outputs.arm64_lock_sha }}
+      runtime_version: ${{ steps.meta.outputs.runtime_version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Generate runtime image locks
+        id: meta
+        env:
+          REQUESTED_RUNTIME_VERSION: ${{ github.event.inputs.runtime_version || '' }}
+        run: |
+          set -euo pipefail
+          mkdir -p runtime/out
+
+          resolve_image_locks() {
+            local arch="$1"
+            local image_list="runtime/out/devbox-runtime-images.${arch}.txt"
+            local lock_file="runtime/out/devbox-runtime-images.${arch}.lock"
+
+            python3 runtime/extract-devbox-images.py "${WORKBOOK}" --arch "${arch}" > "${image_list}"
+            if [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
+              cp "${image_list}" "${lock_file}"
+            else
+              python3 runtime/resolve-image-locks.py --arch "${arch}" "${image_list}" "${lock_file}"
+            fi
+          }
+
+          resolve_image_locks amd64
+          resolve_image_locks arm64
+
+          if ! grep -qi 'cuda' runtime/out/devbox-runtime-images.amd64.lock; then
+            echo "amd64 runtime image list must include CUDA images" >&2
+            exit 1
+          fi
+          if grep -qi 'cuda' runtime/out/devbox-runtime-images.arm64.lock; then
+            echo "arm64 runtime image list must not include CUDA images" >&2
+            exit 1
+          fi
+
+          amd64_lock_sha="$(sha256sum runtime/out/devbox-runtime-images.amd64.lock | awk '{print $1}')"
+          arm64_lock_sha="$(sha256sum runtime/out/devbox-runtime-images.arm64.lock | awk '{print $1}')"
+          runtime_lock_sha="$(cat runtime/out/devbox-runtime-images.amd64.lock runtime/out/devbox-runtime-images.arm64.lock | sha256sum | awk '{print $1}')"
+          workbook_sha="$(sha256sum "${WORKBOOK}" | awk '{print $1}')"
+
+          runtime_version="${REQUESTED_RUNTIME_VERSION}"
+          if [[ -n "${runtime_version}" && ! "${runtime_version}" =~ ^runtime-v[0-9A-Za-z._-]+$ ]]; then
+            echo "runtime_version must match runtime-v[0-9A-Za-z._-]+" >&2
+            exit 1
+          fi
+
+          {
+            echo "runtime_lock_sha=${runtime_lock_sha}"
+            echo "workbook_sha=${workbook_sha}"
+            echo "amd64_lock_sha=${amd64_lock_sha}"
+            echo "arm64_lock_sha=${arm64_lock_sha}"
+            echo "runtime_version=${runtime_version}"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Upload runtime lock artifacts
+        uses: namespace-actions/upload-artifact@v1
+        with:
+          name: runtime-locks
+          path: runtime/out/*
+          if-no-files-found: error
+
+  package-metadata:
+    name: Package metadata
+    runs-on: namespace-profile-sealos-apps-amd64
+    needs:
+      - validate
+      - build-runtime
+    if: github.event_name != 'pull_request'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Download runtime lock artifacts
+        uses: namespace-actions/download-artifact@v2
+        with:
+          name: runtime-locks
+          path: runtime/out
+
+      - name: Install OSS tools
+        run: |
+          set -euo pipefail
+          sudo -v
+          curl -fsSL https://gosspublic.alicdn.com/ossutil/install.sh | sudo bash
+
+      - name: Upload package metadata to OSS
+        env:
+          OSS_ENDPOINT: ${{ secrets.OSS_ENDPOINT }}
+          OSS_ACCESS_KEY_ID: ${{ secrets.OSS_ACCESS_KEY_ID }}
+          OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
+          OSS_BUCKET: ${{ vars.OSS_BUCKET }}
+          RUNTIME_LOCK_SHA: ${{ needs.validate.outputs.runtime_lock_sha }}
+          WORKBOOK_SHA: ${{ needs.validate.outputs.workbook_sha }}
+          AMD64_LOCK_SHA: ${{ needs.validate.outputs.amd64_lock_sha }}
+          ARM64_LOCK_SHA: ${{ needs.validate.outputs.arm64_lock_sha }}
+        run: |
+          set -euo pipefail
+          : "${OSS_ENDPOINT:?OSS_ENDPOINT is required}"
+          : "${OSS_ACCESS_KEY_ID:?OSS_ACCESS_KEY_ID is required}"
+          : "${OSS_ACCESS_KEY_SECRET:?OSS_ACCESS_KEY_SECRET is required}"
+          : "${OSS_BUCKET:?OSS_BUCKET is required}"
+
+          package_dir="runtime/packages/${RUNTIME_LOCK_SHA}"
+          cp "${WORKBOOK}" runtime/out/devbox.xlsx
+          md5sum runtime/out/devbox.xlsx > runtime/out/devbox.xlsx.md5
+          cat > runtime/out/manifest.json <<EOF
+          {
+            "runtimeLockSha": "${RUNTIME_LOCK_SHA}",
+            "workbookSha": "${WORKBOOK_SHA}",
+            "images": {
+              "amd64": {
+                "file": "devbox-runtime-images.amd64.lock",
+                "sha256": "${AMD64_LOCK_SHA}"
+              },
+              "arm64": {
+                "file": "devbox-runtime-images.arm64.lock",
+                "sha256": "${ARM64_LOCK_SHA}"
+              }
+            },
+            "artifacts": {
+              "amd64": "devbox-runtime-${RUNTIME_LOCK_SHA}-amd64.tar.gz",
+              "arm64": "devbox-runtime-${RUNTIME_LOCK_SHA}-arm64.tar.gz",
+              "workbook": "devbox.xlsx"
+            }
+          }
+          EOF
+
+          for name in \
+            devbox.xlsx \
+            devbox.xlsx.md5 \
+            devbox-runtime-images.amd64.txt \
+            devbox-runtime-images.arm64.txt \
+            devbox-runtime-images.amd64.lock \
+            devbox-runtime-images.arm64.lock \
+            manifest.json; do
+            ossutil64 cp -f -e "${OSS_ENDPOINT}" -i "${OSS_ACCESS_KEY_ID}" -k "${OSS_ACCESS_KEY_SECRET}" \
+              "runtime/out/${name}" \
+              "oss://${OSS_BUCKET}/${package_dir}/${name}"
+          done
+
+  build-runtime:
+    name: Build / runtime / ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    needs:
+      - validate
+    if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: namespace-profile-sealos-apps-amd64
+          - arch: arm64
+            runner: namespace-profile-sealos-apps-arm64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Download runtime lock artifacts
+        uses: namespace-actions/download-artifact@v2
+        with:
+          name: runtime-locks
+          path: runtime/out
+
+      - name: Install OSS tools
+        run: |
+          set -euo pipefail
+          sudo -v
+          curl -fsSL https://gosspublic.alicdn.com/ossutil/install.sh | sudo bash
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check existing runtime package
+        id: existing
+        env:
+          OSS_ENDPOINT: ${{ secrets.OSS_ENDPOINT }}
+          OSS_ACCESS_KEY_ID: ${{ secrets.OSS_ACCESS_KEY_ID }}
+          OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
+          OSS_BUCKET: ${{ vars.OSS_BUCKET }}
+          RUNTIME_LOCK_SHA: ${{ needs.validate.outputs.runtime_lock_sha }}
+        run: |
+          set -euo pipefail
+          : "${OSS_ENDPOINT:?OSS_ENDPOINT is required}"
+          : "${OSS_ACCESS_KEY_ID:?OSS_ACCESS_KEY_ID is required}"
+          : "${OSS_ACCESS_KEY_SECRET:?OSS_ACCESS_KEY_SECRET is required}"
+          : "${OSS_BUCKET:?OSS_BUCKET is required}"
+
+          image="${REGISTRY}/${IMAGE_NAMESPACE}/${IMAGE_NAME}:${RUNTIME_LOCK_SHA}-${{ matrix.arch }}"
+          object="oss://${OSS_BUCKET}/runtime/packages/${RUNTIME_LOCK_SHA}/devbox-runtime-${RUNTIME_LOCK_SHA}-${{ matrix.arch }}.tar.gz"
+
+          ghcr_exists=false
+          oss_exists=false
+          if docker manifest inspect "${image}" >/dev/null 2>&1; then
+            ghcr_exists=true
+          fi
+          if ossutil64 stat -e "${OSS_ENDPOINT}" -i "${OSS_ACCESS_KEY_ID}" -k "${OSS_ACCESS_KEY_SECRET}" "${object}" >/dev/null 2>&1; then
+            oss_exists=true
+          fi
+
+          echo "ghcr_exists=${ghcr_exists}" >> "${GITHUB_OUTPUT}"
+          echo "oss_exists=${oss_exists}" >> "${GITHUB_OUTPUT}"
+          if [[ "${ghcr_exists}" == "true" && "${oss_exists}" == "true" ]]; then
+            echo "skip_build=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "skip_build=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Install sealos
+        if: steps.existing.outputs.ghcr_exists != 'true'
+        run: sudo bash ./.github/scripts/install-sealos.sh
+
+      - name: Generate runtime cache manifests
+        if: steps.existing.outputs.ghcr_exists != 'true'
+        working-directory: runtime
+        run: |
+          set -euo pipefail
+          cp "out/devbox-runtime-images.${{ matrix.arch }}.lock" "devbox-runtime-images.${{ matrix.arch }}.lock"
+          mkdir -p manifests
+          python3 generate-cache-manifest.py "devbox-runtime-images.${{ matrix.arch }}.lock" manifests/cache-images.yaml
+
+          cat > manifest.json <<EOF
+          {
+            "runtimeLockSha": "${{ needs.validate.outputs.runtime_lock_sha }}",
+            "workbookSha": "${{ needs.validate.outputs.workbook_sha }}",
+            "arch": "${{ matrix.arch }}",
+            "imageCount": $(wc -l < "devbox-runtime-images.${{ matrix.arch }}.lock")
+          }
+          EOF
+
+      - name: Cache runtime images for sealos
+        if: steps.existing.outputs.ghcr_exists != 'true'
+        working-directory: runtime
+        run: sudo sealos registry save --registry-dir=registry_${{ matrix.arch }} --arch ${{ matrix.arch }} .
+
+      - name: Build and push runtime cluster image
+        if: steps.existing.outputs.ghcr_exists != 'true'
+        env:
+          RUNTIME_LOCK_SHA: ${{ needs.validate.outputs.runtime_lock_sha }}
+        run: |
+          set -euo pipefail
+          image="${REGISTRY}/${IMAGE_NAMESPACE}/${IMAGE_NAME}"
+          tags=(
+            "${image}:${RUNTIME_LOCK_SHA}-${{ matrix.arch }}"
+          )
+
+          build_args=(
+            --platform "linux/${{ matrix.arch }}"
+            --file runtime/Kubefile
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}"
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}"
+            --label "org.opencontainers.image.version=${RUNTIME_LOCK_SHA}"
+            --label "org.opencontainers.image.architecture=${{ matrix.arch }}"
+          )
+          for tag in "${tags[@]}"; do
+            build_args+=(--tag "${tag}")
+          done
+
+          docker build "${build_args[@]}" runtime
+          for tag in "${tags[@]}"; do
+            docker push "${tag}"
+          done
+
+      - name: Save and upload runtime package to OSS
+        if: steps.existing.outputs.oss_exists != 'true'
+        env:
+          OSS_ENDPOINT: ${{ secrets.OSS_ENDPOINT }}
+          OSS_ACCESS_KEY_ID: ${{ secrets.OSS_ACCESS_KEY_ID }}
+          OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
+          OSS_BUCKET: ${{ vars.OSS_BUCKET }}
+          RUNTIME_LOCK_SHA: ${{ needs.validate.outputs.runtime_lock_sha }}
+        run: |
+          set -euo pipefail
+          : "${OSS_ENDPOINT:?OSS_ENDPOINT is required}"
+          : "${OSS_ACCESS_KEY_ID:?OSS_ACCESS_KEY_ID is required}"
+          : "${OSS_ACCESS_KEY_SECRET:?OSS_ACCESS_KEY_SECRET is required}"
+          : "${OSS_BUCKET:?OSS_BUCKET is required}"
+
+          image="${REGISTRY}/${IMAGE_NAMESPACE}/${IMAGE_NAME}:${RUNTIME_LOCK_SHA}-${{ matrix.arch }}"
+          tar_basename="devbox-runtime-${RUNTIME_LOCK_SHA}-${{ matrix.arch }}.tar.gz"
+          mkdir -p runtime/release-assets
+          if [[ "${{ steps.existing.outputs.ghcr_exists }}" == "true" ]]; then
+            docker pull "${image}"
+          fi
+          if command -v pigz >/dev/null 2>&1; then
+            docker save "${image}" | pigz -1 > "runtime/release-assets/${tar_basename}"
+          else
+            docker save "${image}" | gzip -1 > "runtime/release-assets/${tar_basename}"
+          fi
+          md5sum "runtime/release-assets/${tar_basename}" > "runtime/release-assets/${tar_basename}.md5"
+
+          package_dir="runtime/packages/${RUNTIME_LOCK_SHA}"
+          for name in "${tar_basename}" "${tar_basename}.md5"; do
+            ossutil64 cp -f -e "${OSS_ENDPOINT}" -i "${OSS_ACCESS_KEY_ID}" -k "${OSS_ACCESS_KEY_SECRET}" \
+              "runtime/release-assets/${name}" \
+              "oss://${OSS_BUCKET}/${package_dir}/${name}"
+          done
+
+  publish-manifest:
+    name: Publish / runtime manifest
+    runs-on: namespace-profile-sealos-apps-amd64
+    needs:
+      - validate
+      - build-runtime
+      - package-metadata
+    if: github.event_name != 'pull_request'
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create multi-arch manifests
+        env:
+          RUNTIME_LOCK_SHA: ${{ needs.validate.outputs.runtime_lock_sha }}
+          RUNTIME_VERSION: ${{ needs.validate.outputs.runtime_version }}
+        run: |
+          set -euo pipefail
+          image="${REGISTRY}/${IMAGE_NAMESPACE}/${IMAGE_NAME}"
+          docker manifest create "${image}:${RUNTIME_LOCK_SHA}" \
+            "${image}:${RUNTIME_LOCK_SHA}-amd64" \
+            "${image}:${RUNTIME_LOCK_SHA}-arm64"
+          docker manifest push "${image}:${RUNTIME_LOCK_SHA}"
+
+          if [[ -n "${RUNTIME_VERSION}" ]]; then
+            docker manifest create "${image}:${RUNTIME_VERSION}" \
+              "${image}:${RUNTIME_LOCK_SHA}-amd64" \
+              "${image}:${RUNTIME_LOCK_SHA}-arm64"
+            docker manifest push "${image}:${RUNTIME_VERSION}"
+          fi
+
+          if [[ "${GITHUB_REF_NAME}" == "main" ]]; then
+            docker manifest create "${image}:latest" \
+              "${image}:${RUNTIME_LOCK_SHA}-amd64" \
+              "${image}:${RUNTIME_LOCK_SHA}-arm64"
+            docker manifest push "${image}:latest"
+          fi
+
+  publish-runtime-release:
+    name: Publish / runtime release
+    runs-on: namespace-profile-sealos-apps-amd64
+    needs:
+      - validate
+      - build-runtime
+      - package-metadata
+      - publish-manifest
+    if: github.event_name != 'pull_request' && needs.validate.outputs.runtime_version != ''
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Download runtime lock artifacts
+        uses: namespace-actions/download-artifact@v2
+        with:
+          name: runtime-locks
+          path: runtime/out
+
+      - name: Install OSS tools
+        run: |
+          set -euo pipefail
+          sudo -v
+          curl -fsSL https://gosspublic.alicdn.com/ossutil/install.sh | sudo bash
+
+      - name: Promote runtime package in OSS
+        env:
+          OSS_ENDPOINT: ${{ secrets.OSS_ENDPOINT }}
+          OSS_ACCESS_KEY_ID: ${{ secrets.OSS_ACCESS_KEY_ID }}
+          OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
+          OSS_BUCKET: ${{ vars.OSS_BUCKET }}
+          RUNTIME_LOCK_SHA: ${{ needs.validate.outputs.runtime_lock_sha }}
+          WORKBOOK_SHA: ${{ needs.validate.outputs.workbook_sha }}
+          AMD64_LOCK_SHA: ${{ needs.validate.outputs.amd64_lock_sha }}
+          ARM64_LOCK_SHA: ${{ needs.validate.outputs.arm64_lock_sha }}
+          RUNTIME_VERSION: ${{ needs.validate.outputs.runtime_version }}
+        run: |
+          set -euo pipefail
+          : "${OSS_ENDPOINT:?OSS_ENDPOINT is required}"
+          : "${OSS_ACCESS_KEY_ID:?OSS_ACCESS_KEY_ID is required}"
+          : "${OSS_ACCESS_KEY_SECRET:?OSS_ACCESS_KEY_SECRET is required}"
+          : "${OSS_BUCKET:?OSS_BUCKET is required}"
+
+          package_dir="runtime/packages/${RUNTIME_LOCK_SHA}"
+          release_dir="runtime/releases/${RUNTIME_VERSION}"
+
+          cp "${WORKBOOK}" runtime/out/devbox.xlsx
+          md5sum runtime/out/devbox.xlsx > runtime/out/devbox.xlsx.md5
+          cat > runtime/out/manifest.json <<EOF
+          {
+            "runtimeVersion": "${RUNTIME_VERSION}",
+            "runtimeLockSha": "${RUNTIME_LOCK_SHA}",
+            "workbookSha": "${WORKBOOK_SHA}",
+            "images": {
+              "amd64": {
+                "file": "devbox-runtime-images.amd64.lock",
+                "sha256": "${AMD64_LOCK_SHA}"
+              },
+              "arm64": {
+                "file": "devbox-runtime-images.arm64.lock",
+                "sha256": "${ARM64_LOCK_SHA}"
+              }
+            },
+            "artifacts": {
+              "amd64": "devbox-runtime-${RUNTIME_VERSION}-amd64.tar.gz",
+              "arm64": "devbox-runtime-${RUNTIME_VERSION}-arm64.tar.gz",
+              "workbook": "devbox.xlsx"
+            }
+          }
+          EOF
+
+          for name in \
+            devbox.xlsx \
+            devbox.xlsx.md5 \
+            devbox-runtime-images.amd64.txt \
+            devbox-runtime-images.arm64.txt \
+            devbox-runtime-images.amd64.lock \
+            devbox-runtime-images.arm64.lock \
+            manifest.json; do
+            ossutil64 cp -f -e "${OSS_ENDPOINT}" -i "${OSS_ACCESS_KEY_ID}" -k "${OSS_ACCESS_KEY_SECRET}" \
+              "runtime/out/${name}" \
+              "oss://${OSS_BUCKET}/${release_dir}/${name}"
+          done
+
+          for arch in amd64 arm64; do
+            package_name="devbox-runtime-${RUNTIME_LOCK_SHA}-${arch}.tar.gz"
+            release_name="devbox-runtime-${RUNTIME_VERSION}-${arch}.tar.gz"
+            ossutil64 cp -f -e "${OSS_ENDPOINT}" -i "${OSS_ACCESS_KEY_ID}" -k "${OSS_ACCESS_KEY_SECRET}" \
+              "oss://${OSS_BUCKET}/${package_dir}/${package_name}" \
+              "oss://${OSS_BUCKET}/${release_dir}/${release_name}"
+            ossutil64 cp -f -e "${OSS_ENDPOINT}" -i "${OSS_ACCESS_KEY_ID}" -k "${OSS_ACCESS_KEY_SECRET}" \
+              "oss://${OSS_BUCKET}/${package_dir}/${package_name}.md5" \
+              "oss://${OSS_BUCKET}/${release_dir}/${release_name}.md5"
+          done

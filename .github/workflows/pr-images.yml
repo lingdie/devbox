@@ -22,9 +22,49 @@ env:
   LOCAL_V2_SEALOS_IMAGE: devbox-v2-cluster-pr
 
 jobs:
+  changes:
+    name: Changes / runtime-only
+    runs-on: namespace-profile-sealos-apps-amd64
+    outputs:
+      runtime_only: ${{ steps.runtime_only.outputs.runtime_only }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Detect runtime-only changes
+        id: runtime_only
+        run: |
+          set -euo pipefail
+
+          changed_files="$(git diff --name-only "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}")"
+          runtime_scope_files="$(printf '%s\n' "${changed_files}" | grep -E '^(runtime/|\.github/workflows/runtime-images\.yml$)' || true)"
+          non_runtime_files="$(printf '%s\n' "${changed_files}" | grep -Ev '^(runtime/|\.github/workflows/runtime-images\.yml$|\.github/workflows/ci\.yml$|\.github/workflows/pr-images\.yml$)' || true)"
+          runtime_only=false
+          if [[ -n "${runtime_scope_files}" && -z "${non_runtime_files}" ]]; then
+            runtime_only=true
+          fi
+
+          echo "runtime_only=${runtime_only}" >> "${GITHUB_OUTPUT}"
+          echo "Runtime-only changes: ${runtime_only}"
+
+  runtime-only:
+    name: Runtime-only / skip PR images
+    runs-on: namespace-profile-sealos-apps-amd64
+    needs:
+      - changes
+    if: needs.changes.outputs.runtime_only == 'true'
+    steps:
+      - name: Skip business PR images
+        run: echo "Runtime-only PR; v1/v2 business PR image jobs are intentionally skipped."
+
   v1-runtime-images:
     name: Build / v1-runtime / ${{ matrix.name }} / ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
+    needs:
+      - changes
+    if: needs.changes.outputs.runtime_only != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -101,7 +141,9 @@ jobs:
     name: Build / v1-cluster / ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
     needs:
+      - changes
       - v1-runtime-images
+    if: needs.changes.outputs.runtime_only != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -202,6 +244,9 @@ jobs:
   v2-runtime-images:
     name: Build / v2-runtime / ${{ matrix.name }} / ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
+    needs:
+      - changes
+    if: needs.changes.outputs.runtime_only != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -307,7 +352,9 @@ jobs:
     name: Build / v2-cluster / ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
     needs:
+      - changes
       - v2-runtime-images
+    if: needs.changes.outputs.runtime_only != 'true'
     strategy:
       fail-fast: false
       matrix:

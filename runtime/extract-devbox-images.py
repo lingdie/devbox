@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
+import argparse
 import posixpath
-import sys
 import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -8,6 +8,11 @@ from pathlib import Path
 NS_MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 NS_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 NS_PKG_REL = "http://schemas.openxmlformats.org/package/2006/relationships"
+ARCH_FILTERS = {
+    "amd64": "all",
+    "x86": "all",
+    "arm64": "exclude-cuda",
+}
 
 
 def col_to_idx(cell_ref):
@@ -115,17 +120,40 @@ def extract_images(workbook_path, filter_mode):
     return images
 
 
+def parse_args():
+    parser = argparse.ArgumentParser(
+        description="Extract DevBox runtime images from runtime/devbox.xlsx."
+    )
+    parser.add_argument("workbook", type=Path, help="Path to the DevBox workbook")
+    parser.add_argument(
+        "legacy_filter",
+        nargs="?",
+        choices=("exclude-cuda", "only-cuda", "all"),
+        help="Legacy filter mode. Prefer --arch for CI and package builds.",
+    )
+    parser.add_argument(
+        "--arch",
+        choices=("amd64", "x86", "arm64"),
+        help="Target architecture. amd64/x86 include CUDA; arm64 excludes CUDA.",
+    )
+    return parser.parse_args()
+
+
 def main():
-    if len(sys.argv) != 3:
+    args = parse_args()
+    if args.arch and args.legacy_filter:
         raise SystemExit(
-            "Usage: extract-devbox-images.py <workbook.xlsx> <exclude-cuda|only-cuda|all>"
+            "Use either --arch or the legacy filter mode, not both"
         )
 
-    filter_mode = sys.argv[2]
-    if filter_mode not in {"exclude-cuda", "only-cuda", "all"}:
-        raise SystemExit(f"Unsupported filter mode: {filter_mode}")
+    filter_mode = ARCH_FILTERS[args.arch] if args.arch else args.legacy_filter
+    if filter_mode is None:
+        raise SystemExit(
+            "Usage: extract-devbox-images.py <workbook.xlsx> "
+            "[exclude-cuda|only-cuda|all] [--arch amd64|x86|arm64]"
+        )
 
-    print("\n".join(extract_images(Path(sys.argv[1]), filter_mode)))
+    print("\n".join(extract_images(args.workbook, filter_mode)))
 
 
 if __name__ == "__main__":

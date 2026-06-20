@@ -1,0 +1,8 @@
+__pycache__/
+devbox-runtime-images.*.lock
+manifest.json
+manifests/
+out/
+registry/
+registry_*/
+release-assets/

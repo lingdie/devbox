@@ -17,9 +17,51 @@ env:
   RUST_TOOLCHAIN: "stable"
 
 jobs:
+  changes:
+    name: Changes / runtime-only
+    runs-on: namespace-profile-sealos-apps-amd64
+    outputs:
+      runtime_only: ${{ steps.runtime_only.outputs.runtime_only }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Detect runtime-only changes
+        id: runtime_only
+        run: |
+          set -euo pipefail
+
+          runtime_only=false
+          if [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
+            changed_files="$(git diff --name-only "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}")"
+            runtime_scope_files="$(printf '%s\n' "${changed_files}" | grep -E '^(runtime/|\.github/workflows/runtime-images\.yml$)' || true)"
+            non_runtime_files="$(printf '%s\n' "${changed_files}" | grep -Ev '^(runtime/|\.github/workflows/runtime-images\.yml$|\.github/workflows/ci\.yml$|\.github/workflows/pr-images\.yml$)' || true)"
+            if [[ -n "${runtime_scope_files}" && -z "${non_runtime_files}" ]]; then
+              runtime_only=true
+            fi
+          fi
+
+          echo "runtime_only=${runtime_only}" >> "${GITHUB_OUTPUT}"
+          echo "Runtime-only changes: ${runtime_only}"
+
+  runtime-only:
+    name: Runtime-only / skip business CI
+    runs-on: namespace-profile-sealos-apps-amd64
+    needs:
+      - changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.runtime_only == 'true'
+    steps:
+      - name: Skip business CI
+        run: echo "Runtime-only PR; business CI jobs are intentionally skipped."
+
   controller:
     name: Controller / ${{ matrix.target }}
     runs-on: namespace-profile-sealos-apps-amd64
+    needs:
+      - changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.runtime_only != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -47,6 +89,9 @@ jobs:
   server:
     name: Server / v2
     runs-on: namespace-profile-sealos-apps-amd64
+    needs:
+      - changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.runtime_only != 'true'
     defaults:
       run:
         working-directory: v2/server
@@ -69,6 +114,9 @@ jobs:
   httpgate:
     name: HTTP Gate / v2
     runs-on: namespace-profile-sealos-apps-amd64
+    needs:
+      - changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.runtime_only != 'true'
     defaults:
       run:
         working-directory: v2/httpgate
@@ -93,6 +141,9 @@ jobs:
   sshgate:
     name: SSH Gate / v2
     runs-on: namespace-profile-sealos-apps-amd64
+    needs:
+      - changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.runtime_only != 'true'
     defaults:
       run:
         working-directory: v2/sshgate
@@ -117,6 +168,9 @@ jobs:
   cri-shim:
     name: CRI Shim / v1
     runs-on: namespace-profile-sealos-apps-amd64
+    needs:
+      - changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.runtime_only != 'true'
     defaults:
       run:
         working-directory: v1/cri-shim
@@ -139,6 +193,9 @@ jobs:
   frontend:
     name: Frontend / ${{ matrix.target }}
     runs-on: namespace-profile-sealos-apps-amd64
+    needs:
+      - changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.runtime_only != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -174,6 +231,9 @@ jobs:
   vscode-extension:
     name: VS Code Extension
     runs-on: namespace-profile-sealos-apps-amd64
+    needs:
+      - changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.runtime_only != 'true'
     defaults:
       run:
         working-directory: extensions/vscode
