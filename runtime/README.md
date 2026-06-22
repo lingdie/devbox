@@ -29,11 +29,20 @@ digests, builds `ghcr.io/sealos-apps/devbox-runtime`, and uploads package
 contents to OSS under:
 
 ```text
-runtime/packages/<runtime_lock_sha>/
+devbox/runtime/packages/<commit_short7>/
 ```
 
 The package directory contains the original workbook, lock files, manifest, and
-per-architecture runtime cluster image tarballs.
+per-architecture runtime cluster image tarballs named:
+
+```text
+devbox-runtime-<commit_short7>-amd64.tar.gz
+devbox-runtime-<commit_short7>-arm64.tar.gz
+```
+
+The package path and tarball names use the 7-character commit id for easier CI
+and PR matching. The manifest keeps the full runtime lock sha for content
+verification.
 
 Runtime releases are independent from the DevBox app release workflow. Run the
 workflow manually with `runtime_version`, for example `runtime-v2026.06.20`, to

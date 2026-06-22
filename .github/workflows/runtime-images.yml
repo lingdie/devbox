@@ -43,6 +43,7 @@ jobs:
       workbook_sha: ${{ steps.meta.outputs.workbook_sha }}
       amd64_lock_sha: ${{ steps.meta.outputs.amd64_lock_sha }}
       arm64_lock_sha: ${{ steps.meta.outputs.arm64_lock_sha }}
+      runtime_package_id: ${{ steps.meta.outputs.runtime_package_id }}
       runtime_version: ${{ steps.meta.outputs.runtime_version }}
     steps:
       - name: Checkout
@@ -87,6 +88,7 @@ jobs:
           amd64_lock_sha="$(sha256sum runtime/out/devbox-runtime-images.amd64.lock | awk '{print $1}')"
           arm64_lock_sha="$(sha256sum runtime/out/devbox-runtime-images.arm64.lock | awk '{print $1}')"
           runtime_lock_sha="$(cat runtime/out/devbox-runtime-images.amd64.lock runtime/out/devbox-runtime-images.arm64.lock | sha256sum | awk '{print $1}')"
+          runtime_package_id="${GITHUB_SHA:0:7}"
           workbook_sha="$(sha256sum "${WORKBOOK}" | awk '{print $1}')"
 
           runtime_version="${REQUESTED_RUNTIME_VERSION}"
@@ -100,6 +102,7 @@ jobs:
             echo "workbook_sha=${workbook_sha}"
             echo "amd64_lock_sha=${amd64_lock_sha}"
             echo "arm64_lock_sha=${arm64_lock_sha}"
+            echo "runtime_package_id=${runtime_package_id}"
             echo "runtime_version=${runtime_version}"
           } >> "${GITHUB_OUTPUT}"
 
@@ -143,6 +146,7 @@ jobs:
           OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
           OSS_BUCKET: ${{ vars.OSS_BUCKET }}
           RUNTIME_LOCK_SHA: ${{ needs.validate.outputs.runtime_lock_sha }}
+          RUNTIME_PACKAGE_ID: ${{ needs.validate.outputs.runtime_package_id }}
           WORKBOOK_SHA: ${{ needs.validate.outputs.workbook_sha }}
           AMD64_LOCK_SHA: ${{ needs.validate.outputs.amd64_lock_sha }}
           ARM64_LOCK_SHA: ${{ needs.validate.outputs.arm64_lock_sha }}
@@ -153,11 +157,13 @@ jobs:
           : "${OSS_ACCESS_KEY_SECRET:?OSS_ACCESS_KEY_SECRET is required}"
           : "${OSS_BUCKET:?OSS_BUCKET is required}"
 
-          package_dir="runtime/packages/${RUNTIME_LOCK_SHA}"
+          package_dir="devbox/runtime/packages/${RUNTIME_PACKAGE_ID}"
           cp "${WORKBOOK}" runtime/out/devbox.xlsx
           md5sum runtime/out/devbox.xlsx > runtime/out/devbox.xlsx.md5
           cat > runtime/out/manifest.json <<EOF
           {
+            "runtimePackageId": "${RUNTIME_PACKAGE_ID}",
+            "commitSha": "${GITHUB_SHA}",
             "runtimeLockSha": "${RUNTIME_LOCK_SHA}",
             "workbookSha": "${WORKBOOK_SHA}",
             "images": {
@@ -171,8 +177,8 @@ jobs:
               }
             },
             "artifacts": {
-              "amd64": "devbox-runtime-${RUNTIME_LOCK_SHA}-amd64.tar.gz",
-              "arm64": "devbox-runtime-${RUNTIME_LOCK_SHA}-arm64.tar.gz",
+              "amd64": "devbox-runtime-${RUNTIME_PACKAGE_ID}-amd64.tar.gz",
+              "arm64": "devbox-runtime-${RUNTIME_PACKAGE_ID}-arm64.tar.gz",
               "workbook": "devbox.xlsx"
             }
           }
@@ -236,6 +242,7 @@ jobs:
           OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
           OSS_BUCKET: ${{ vars.OSS_BUCKET }}
           RUNTIME_LOCK_SHA: ${{ needs.validate.outputs.runtime_lock_sha }}
+          RUNTIME_PACKAGE_ID: ${{ needs.validate.outputs.runtime_package_id }}
         run: |
           set -euo pipefail
           : "${OSS_ENDPOINT:?OSS_ENDPOINT is required}"
@@ -244,7 +251,7 @@ jobs:
           : "${OSS_BUCKET:?OSS_BUCKET is required}"
 
           image="${REGISTRY}/${IMAGE_NAMESPACE}/${IMAGE_NAME}:${RUNTIME_LOCK_SHA}-${{ matrix.arch }}"
-          object="oss://${OSS_BUCKET}/runtime/packages/${RUNTIME_LOCK_SHA}/devbox-runtime-${RUNTIME_LOCK_SHA}-${{ matrix.arch }}.tar.gz"
+          object="oss://${OSS_BUCKET}/devbox/runtime/packages/${RUNTIME_PACKAGE_ID}/devbox-runtime-${RUNTIME_PACKAGE_ID}-${{ matrix.arch }}.tar.gz"
 
           ghcr_exists=false
           oss_exists=false
@@ -326,6 +333,7 @@ jobs:
           OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
           OSS_BUCKET: ${{ vars.OSS_BUCKET }}
           RUNTIME_LOCK_SHA: ${{ needs.validate.outputs.runtime_lock_sha }}
+          RUNTIME_PACKAGE_ID: ${{ needs.validate.outputs.runtime_package_id }}
         run: |
           set -euo pipefail
           : "${OSS_ENDPOINT:?OSS_ENDPOINT is required}"
@@ -334,7 +342,7 @@ jobs:
           : "${OSS_BUCKET:?OSS_BUCKET is required}"
 
           image="${REGISTRY}/${IMAGE_NAMESPACE}/${IMAGE_NAME}:${RUNTIME_LOCK_SHA}-${{ matrix.arch }}"
-          tar_basename="devbox-runtime-${RUNTIME_LOCK_SHA}-${{ matrix.arch }}.tar.gz"
+          tar_basename="devbox-runtime-${RUNTIME_PACKAGE_ID}-${{ matrix.arch }}.tar.gz"
           mkdir -p runtime/release-assets
           if [[ "${{ steps.existing.outputs.ghcr_exists }}" == "true" ]]; then
             docker pull "${image}"
@@ -346,7 +354,7 @@ jobs:
           fi
           md5sum "runtime/release-assets/${tar_basename}" > "runtime/release-assets/${tar_basename}.md5"
 
-          package_dir="runtime/packages/${RUNTIME_LOCK_SHA}"
+          package_dir="devbox/runtime/packages/${RUNTIME_PACKAGE_ID}"
           for name in "${tar_basename}" "${tar_basename}.md5"; do
             ossutil64 cp -f -e "${OSS_ENDPOINT}" -i "${OSS_ACCESS_KEY_ID}" -k "${OSS_ACCESS_KEY_SECRET}" \
               "runtime/release-assets/${name}" \
@@ -427,6 +435,7 @@ jobs:
           OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
           OSS_BUCKET: ${{ vars.OSS_BUCKET }}
           RUNTIME_LOCK_SHA: ${{ needs.validate.outputs.runtime_lock_sha }}
+          RUNTIME_PACKAGE_ID: ${{ needs.validate.outputs.runtime_package_id }}
           WORKBOOK_SHA: ${{ needs.validate.outputs.workbook_sha }}
           AMD64_LOCK_SHA: ${{ needs.validate.outputs.amd64_lock_sha }}
           ARM64_LOCK_SHA: ${{ needs.validate.outputs.arm64_lock_sha }}
@@ -438,7 +447,7 @@ jobs:
           : "${OSS_ACCESS_KEY_SECRET:?OSS_ACCESS_KEY_SECRET is required}"
           : "${OSS_BUCKET:?OSS_BUCKET is required}"
 
-          package_dir="runtime/packages/${RUNTIME_LOCK_SHA}"
+          package_dir="devbox/runtime/packages/${RUNTIME_PACKAGE_ID}"
           release_dir="runtime/releases/${RUNTIME_VERSION}"
 
           cp "${WORKBOOK}" runtime/out/devbox.xlsx
@@ -446,6 +455,8 @@ jobs:
           cat > runtime/out/manifest.json <<EOF
           {
             "runtimeVersion": "${RUNTIME_VERSION}",
+            "runtimePackageId": "${RUNTIME_PACKAGE_ID}",
+            "commitSha": "${GITHUB_SHA}",
             "runtimeLockSha": "${RUNTIME_LOCK_SHA}",
             "workbookSha": "${WORKBOOK_SHA}",
             "images": {
@@ -480,7 +491,7 @@ jobs:
           done
 
           for arch in amd64 arm64; do
-            package_name="devbox-runtime-${RUNTIME_LOCK_SHA}-${arch}.tar.gz"
+            package_name="devbox-runtime-${RUNTIME_PACKAGE_ID}-${arch}.tar.gz"
             release_name="devbox-runtime-${RUNTIME_VERSION}-${arch}.tar.gz"
             ossutil64 cp -f -e "${OSS_ENDPOINT}" -i "${OSS_ACCESS_KEY_ID}" -k "${OSS_ACCESS_KEY_SECRET}" \
               "oss://${OSS_BUCKET}/${package_dir}/${package_name}" \
