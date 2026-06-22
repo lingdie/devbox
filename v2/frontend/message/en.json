@@ -392,6 +392,7 @@
   "open_link": "Open link",
   "open_vscode": "VS Code",
   "opening_ide": "Opening IDE...",
+  "ssh_port_not_ready": "SSH port is still initializing. Please try again later.",
   "operation_failed": "Operation Failed",
   "optional": "Optional",
   "order": "Order",

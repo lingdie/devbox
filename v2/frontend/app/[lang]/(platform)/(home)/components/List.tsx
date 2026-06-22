@@ -49,6 +49,8 @@ const EditRemarkDialog = dynamic(() => import('@/components/dialogs/EditRemarkDi
 
 const PAGE_SIZE = 8;
 const TABLE_MIN_WIDTH = 1350;
+const TABLE_X_PADDING = 48;
+const ACTIONS_COLUMN_WIDTH = 320;
 
 const statusFilterFn: FilterFn<DevboxListItemTypeV2> = (row, columnId, filterValue) => {
   if (!filterValue || filterValue.length === 0) return true;
@@ -254,7 +256,7 @@ const DevboxList = ({
         {
           id: 'actions',
           header: () => <span className="select-none">{t('action')}</span>,
-          size: 280,
+          size: ACTIONS_COLUMN_WIDTH,
           cell: (props: CellContext<DevboxListItemTypeV2, unknown>) => (
             <ActionsColumn
               {...props}
@@ -336,6 +338,11 @@ const DevboxList = ({
     // NOTE: this option may cause some bug,but the probability is very small,maybe we should test it carefully.
     autoResetPageIndex: false
   });
+  const tableMinWidth = Math.max(
+    TABLE_MIN_WIDTH,
+    table.getVisibleLeafColumns().reduce((total, column) => total + column.getSize(), 0) +
+      TABLE_X_PADDING
+  );
 
   const filterSnapshot = useMemo(
     () =>
@@ -364,7 +371,7 @@ const DevboxList = ({
           {/* table header */}
           <div
             className="flex h-10 shrink-0 items-center rounded-lg border-[0.5px] bg-white px-6 py-1 text-sm/5 text-zinc-500 shadow-[0px_2px_8px_-2px_rgba(0,0,0,0.08)]"
-            style={{ minWidth: TABLE_MIN_WIDTH }}
+            style={{ minWidth: tableMinWidth }}
           >
             {table.getFlatHeaders().map((header) => (
               <div
@@ -382,7 +389,7 @@ const DevboxList = ({
           ) : (
             <div
               className="flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto pb-1"
-              style={{ minWidth: TABLE_MIN_WIDTH }}
+              style={{ minWidth: tableMinWidth }}
             >
               {table.getRowModel().rows.map((row) => (
                 <div

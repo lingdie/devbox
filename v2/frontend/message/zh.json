@@ -394,6 +394,7 @@
   "open_link": "打开链接",
   "open_vscode": "VS Code",
   "opening_ide": "正在打开 IDE...",
+  "ssh_port_not_ready": "SSH 端口仍在初始化，请稍后重试。",
   "operation_failed": "操作失败",
   "optional": "可选",
   "order": "选项",

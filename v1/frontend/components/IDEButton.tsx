@@ -28,6 +28,7 @@ import { useClientSideValue } from '@/hooks/useClientSideValue';
 import { usePathname } from '@/i18n';
 import { track } from '@labring/sealos-gtm-sdk';
 import { useConfirm } from '@/hooks/useConfirm';
+import { isSSHPortReady } from '@/utils/ssh';
 
 export interface JetBrainsGuideData {
   devboxName: string;
@@ -131,9 +132,6 @@ const IDEButton = memo(
 
         setLoading(true);
 
-        if (currentIDE !== 'gateway' && currentIDE !== 'toolbox' && currentIDE !== 'webide')
-          toast.info(t('opening_ide'));
-
         try {
           if (currentIDE === 'webide') {
             const portsResponse = await getDevboxPorts(devboxName);
@@ -164,6 +162,15 @@ const IDEButton = memo(
 
             openConfirm(executeWebIDE)();
             return;
+          }
+
+          if (!isSSHPortReady(sshPort)) {
+            toast.error(t('ssh_port_not_ready'));
+            return;
+          }
+
+          if (currentIDE !== 'gateway' && currentIDE !== 'toolbox') {
+            toast.info(t('opening_ide'));
           }
 
           const { base64PrivateKey, userName, workingDir, token } = await getSSHConnectionInfo({

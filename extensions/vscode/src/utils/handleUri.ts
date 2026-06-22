@@ -8,6 +8,8 @@ const message = {
   ),
 }
 
+const invalidSSHPorts = new Set(['0', '65535'])
+
 export class UriHandler {
   constructor() {}
 
@@ -40,7 +42,7 @@ export class UriHandler {
       GlobalStateManager.setRegion(params.sshHostLabel, region)
     }
 
-    if (params.sshPort === '0') {
+    if (params.sshPort && invalidSSHPorts.has(params.sshPort)) {
       vscode.window.showInformationMessage(message.sshPortNotCorrect)
       return
     }

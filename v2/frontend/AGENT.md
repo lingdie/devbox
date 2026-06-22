@@ -30,6 +30,10 @@ routes under `app/api`.
 - Frontend-side template image retagging is HTTPS-only. Do not reintroduce
   `REGISTRY_INSECURE` or `registryInsecure`; configure `REGISTRY_ADDR` as an
   HTTPS-capable registry host.
+- NodePort SSH connections must wait for `status.network.nodePort`. Treat
+  missing NodePort values, `0`, and legacy placeholder `65535` as not ready;
+  never pass them into IDE deep links, SSH config generation, or one-click SSH
+  setup.
 - Use the Codex in-app Browser for local browser verification.
 
 ## Verification

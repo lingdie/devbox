@@ -8,6 +8,7 @@ import { useEnvStore } from '@/stores/env';
 import { usePriceStore } from '@/stores/price';
 import { useDevboxStore } from '@/stores/devbox';
 import { getTemplateConfig } from '@/api/template';
+import { isSSHPortReady } from '@/utils/ssh';
 import { downLoadBlob, parseTemplateConfig, useCopyData } from '@/utils/tools';
 
 import GPUItem from '@/components/GPUItem';
@@ -27,12 +28,13 @@ const Basic = () => {
 
   const [onOpenSsHConnect, setOnOpenSsHConnect] = useState(false);
   const [sshConfigData, setSshConfigData] = useState<SSHConnectionData | null>(null);
+  const sshPortReady = isSSHPortReady(devboxDetail?.sshPort);
 
   const handleOneClickConfig = useCallback(async () => {
+    if (!isSSHPortReady(devboxDetail?.sshPort)) return;
+
     const result = await getTemplateConfig(devboxDetail?.templateUid as string);
     const config = parseTemplateConfig(result.template.config);
-
-    if (!devboxDetail?.sshPort) return;
 
     setSshConfigData({
       devboxName: devboxDetail?.name,
@@ -162,10 +164,12 @@ const Basic = () => {
               <div
                 className={cn(
                   'w-full text-sm/5 text-zinc-900',
-                  devboxDetail?.status.value === 'Running' && 'hover:text-blue-500'
+                  devboxDetail?.status.value === 'Running' &&
+                    sshPortReady &&
+                    'hover:text-blue-500'
                 )}
               >
-                {devboxDetail?.status.value === 'Running' ? (
+                {devboxDetail?.status.value === 'Running' && sshPortReady ? (
                   <div className="flex items-center gap-1">
                     <Tooltip>
                       <TooltipTrigger asChild>
@@ -204,7 +208,7 @@ const Basic = () => {
               </Button>
               <Button
                 variant="outline"
-                disabled={devboxDetail?.status.value !== 'Running'}
+                disabled={devboxDetail?.status.value !== 'Running' || !sshPortReady}
                 onClick={() => handleOneClickConfig()}
               >
                 <Settings className="h-4 w-4 text-neutral-500" />

@@ -172,6 +172,11 @@ make build
   Deployment has `ENABLE_PRIVACY_POLICY=false`.
 - ConfigMap edits do not appear in the workspace: restart the DevBox after update.
 - IDE options missing: check `ENABLED_IDES` and `components/IDEButton.tsx` grouping/filtering.
+- IDE or SSH connection opens with port `65535`: inspect the DevBox CR
+  `status.network.nodePort`. For NodePort mode, missing nodePort values, `0`,
+  and legacy placeholder `65535` mean the SSH port is not ready yet; the
+  frontend should block IDE deep links and one-click SSH config until Kubernetes
+  assigns the real nodePort.
 - RW storage monitor data missing: check `METRICS_URL`, then query the metrics
   backend for `devbox_rw_storage_usage_ratio{namespace="<namespace>",devbox="<name>"}`
   and related `devbox_rw_storage_*` series. If `collect_active` is absent or

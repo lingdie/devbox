@@ -68,6 +68,9 @@ const DeleteDevboxDialog = dynamic(() => import('@/components/dialogs/DeleteDevb
 const EditRemarkDialog = dynamic(() => import('@/components/dialogs/EditRemarkDialog'));
 
 const PAGE_SIZE = 10;
+const TABLE_MIN_WIDTH = 1350;
+const TABLE_X_PADDING = 48;
+const ACTIONS_COLUMN_WIDTH = 320;
 
 const statusFilterFn: FilterFn<DevboxListItemTypeV2> = (row, columnId, filterValue) => {
   if (!filterValue || filterValue.length === 0) return true;
@@ -484,7 +487,7 @@ const DevboxList = ({
           header: ({ column }: HeaderContext<DevboxListItemTypeV2, unknown>) => (
             <span className="select-none">{t('action')}</span>
           ),
-          size: 280,
+          size: ACTIONS_COLUMN_WIDTH,
           cell: ({ row }: CellContext<DevboxListItemTypeV2, unknown>) => {
             const item = row.original;
             return (
@@ -642,6 +645,11 @@ const DevboxList = ({
     // NOTE: this option may cause some bug,but the probability is very small,maybe we should test it carefully.
     autoResetPageIndex: false
   });
+  const tableMinWidth = Math.max(
+    TABLE_MIN_WIDTH,
+    table.getVisibleLeafColumns().reduce((total, column) => total + column.getSize(), 0) +
+      TABLE_X_PADDING
+  );
 
   const filterSnapshot = useMemo(
     () =>
@@ -665,7 +673,10 @@ const DevboxList = ({
       <div className="flex min-h-0 w-full flex-1 flex-col justify-between gap-3">
         <div className="flex flex-col gap-3 overflow-x-auto">
           {/* table header */}
-          <div className="flex h-10 min-w-[1350px] items-center rounded-lg border-[0.5px] bg-white px-6 py-1 text-sm/5 text-zinc-500 shadow-[0px_2px_8px_-2px_rgba(0,0,0,0.08)]">
+          <div
+            className="flex h-10 items-center rounded-lg border-[0.5px] bg-white px-6 py-1 text-sm/5 text-zinc-500 shadow-[0px_2px_8px_-2px_rgba(0,0,0,0.08)]"
+            style={{ minWidth: tableMinWidth }}
+          >
             {table.getFlatHeaders().map((header) => (
               <div key={header.id} style={{ width: header.getSize() }} className="shrink-0 grow">
                 {flexRender(header.column.columnDef.header, header.getContext())}
@@ -679,8 +690,9 @@ const DevboxList = ({
             table.getRowModel().rows.map((row) => (
               <div
                 key={row.id}
-                className="devboxListItem flex h-16 min-w-[1350px] items-center rounded-xl border-[0.5px] bg-white px-6 shadow-[0px_2px_8px_-2px_rgba(0,0,0,0.08)] transition-colors"
+                className="devboxListItem flex h-16 items-center rounded-xl border-[0.5px] bg-white px-6 shadow-[0px_2px_8px_-2px_rgba(0,0,0,0.08)] transition-colors"
                 data-id={row.original.id}
+                style={{ minWidth: tableMinWidth }}
               >
                 {row.getVisibleCells().map((cell) => (
                   <div

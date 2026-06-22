@@ -366,6 +366,7 @@
   "open_link": "Open link",
   "open_vscode": "VS Code",
   "opening_ide": "Opening IDE...",
+  "ssh_port_not_ready": "SSH port is still initializing. Please try again later.",
   "order": "Order",
   "os": "OS",
   "outstanding_tips": "Due to an outstanding balance on your account, you are unable to Create New Project. Please add funds to your account as soon as possible.",
