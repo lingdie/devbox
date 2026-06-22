@@ -77,6 +77,8 @@ spec:
           value: {{ .Values.frontend.env.privacyUrlZh | quote }}
         - name: PRIVACY_URL_EN
           value: {{ .Values.frontend.env.privacyUrlEn | quote }}
+        - name: ENABLE_PRIVACY_POLICY
+          value: {{ .Values.frontend.env.enablePrivacyPolicy | quote }}
         - name: SEALOS_DOMAIN
           value: {{ .Values.cloudDomain | quote }}
         - name: INGRESS_SECRET

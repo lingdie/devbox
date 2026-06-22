@@ -18,6 +18,14 @@ pnpm -C v2/frontend build
 git diff --check
 ```
 
+Verify v1 frontend when touching the legacy line:
+
+```bash
+pnpm -C v1/frontend build
+pnpm -C v1/frontend ts-lint
+git diff --check
+```
+
 If `pnpm -C v2/frontend ts-lint` reports missing `.next/types` files after `.next` cleanup or concurrent build activity, run:
 
 ```bash
@@ -60,6 +68,9 @@ Common v2 frontend settings include:
 - `GPU_SCHEDULER_MODE`, with `native` and `hami` supported
 - `DEVBOX_RUNTIME_CLASS_NAME`, the RuntimeClass written by v2 frontend create flows; default `devbox-runtime`, with `devbox-stargz-runtime` available when the cluster has the matching runtime handler and snapshotter
 - `ENABLED_IDES`
+- `ENABLE_PRIVACY_POLICY`; available in v1 and v2 frontends. Set it to
+  `false` in private deployments to hide template privacy agreement copy and
+  skip its required checkbox validation
 - `ENABLE_ADVANCED_CONFIG`; set it to `true` to show advanced env and ConfigMap editing in the frontend
 - `ENABLE_ADVANCED_ENV_AND_CONFIGMAP`, `ENABLE_ADVANCED_NFS`, and `ENABLE_ADVANCED_SHARED_MEMORY` are kept in the chart and template for deployment compatibility; current v2 UI gating reads `ENABLE_ADVANCED_CONFIG`
 - `STORAGE_LIMIT`
@@ -156,6 +167,9 @@ make build
 - DevBox pods fail after changing RuntimeClass: confirm the cluster has the matching RuntimeClass, runtime handler, and snapshotter installed; the controller manifest creates the RuntimeClass objects, but node runtime support must exist separately.
 - Quota errors look like permissions errors: inspect `services/backend/response.ts` mapping and the raw Kubernetes status message.
 - Advanced env or ConfigMap UI missing: check `/api/getEnv` and confirm `enableAdvancedConfig` is `true`, then verify the Deployment has `ENABLE_ADVANCED_CONFIG=true`.
+- Template privacy agreement still visible in a private deployment: check
+  `/api/getEnv` and confirm `enablePrivacyPolicy` is `false`, then verify the
+  Deployment has `ENABLE_PRIVACY_POLICY=false`.
 - ConfigMap edits do not appear in the workspace: restart the DevBox after update.
 - IDE options missing: check `ENABLED_IDES` and `components/IDEButton.tsx` grouping/filtering.
 - RW storage monitor data missing: check `METRICS_URL`, then query the metrics

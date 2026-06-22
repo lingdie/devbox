@@ -63,6 +63,7 @@ frontend:
     documentUrlEn: https://sealos.io/docs/overview/intro
     privacyUrlZh: https://sealos.run/docs/msa/privacy-policy
     privacyUrlEn: https://sealos.io/docs/msa/privacy-policy
+    enablePrivacyPolicy: "true"
     monitorUrl: http://launchpad-monitor.sealos.svc.cluster.local:8428
     accountUrl: http://account-service.account-system.svc.cluster.local:2333
     appLaunchpadUrl: http://applaunchpad-frontend.applaunchpad-frontend.svc.cluster.local:3000/api/v1alpha

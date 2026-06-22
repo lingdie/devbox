@@ -18,6 +18,7 @@ export const defaultEnv: Env = {
   namespace: 'default',
   privacyUrlZH: 'https://sealos.run/docs/msa/privacy-policy',
   privacyUrlEN: 'https://sealos.io/docs/msa/privacy-policy',
+  enablePrivacyPolicy: 'true',
   rootRuntimeNamespace: 'devbox-system',
   ingressDomain: 'sealosusw.site',
   currencySymbol: 'shellCoin',

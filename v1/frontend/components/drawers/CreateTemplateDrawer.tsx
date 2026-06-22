@@ -10,6 +10,8 @@ import { useRouter } from '@/i18n';
 import { createTemplateRepository } from '@/api/template';
 import { templateNameSchema, versionSchema } from '@/utils/validate';
 import { useErrorMessage } from '@/hooks/useErrorMessage';
+import { useEnvStore } from '@/stores/env';
+import { isEnvFlagDisabled } from '@/utils/envFlag';
 
 import {
   Drawer,
@@ -50,12 +52,16 @@ const CreateTemplateDrawer = ({
 }: CreateTemplateModalProps) => {
   const t = useTranslations();
   const { getErrorMessage, getErrorCode } = useErrorMessage();
+  const { env } = useEnvStore();
+  const privacyPolicyEnabled = !isEnvFlagDisabled(env.enablePrivacyPolicy);
 
   const formSchema = z.object({
     name: z.string().min(1, t('input_template_name_placeholder')).pipe(templateNameSchema),
     version: z.string().min(1, t('input_template_version_placeholder')).pipe(versionSchema),
     isPublic: z.boolean().default(false),
-    agreeTerms: z.boolean().refine((val) => val === true, t('privacy_and_security_agreement_tips')),
+    agreeTerms: privacyPolicyEnabled
+      ? z.boolean().refine((val) => val === true, t('privacy_and_security_agreement_tips'))
+      : z.boolean().default(true),
     tags: z
       .array(tagSchema)
       .min(1, t('select_at_least_1_tag'))
@@ -144,7 +150,7 @@ const CreateTemplateDrawer = ({
               <Separator />
               <div className="flex flex-col items-center gap-3">
                 <IsPublicField form={form} />
-                <AgreeTermsField form={form} />
+                {privacyPolicyEnabled && <AgreeTermsField form={form} />}
               </div>
             </div>
           </Form>

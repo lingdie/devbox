@@ -25,6 +25,7 @@ export interface Env {
   documentUrlEN: string;
   privacyUrlZH: string;
   privacyUrlEN: string;
+  enablePrivacyPolicy: string;
   sealosDomain: string;
   ingressSecret: string;
   registryAddr: string;

@@ -36,6 +36,10 @@ The template also documents deployment compatibility and optional UI switches:
 `ENABLE_ADVANCED_NFS`, `ENABLE_ADVANCED_SHARED_MEMORY`, `GUIDE_ENABLED`, and
 `FORCED_LANGUAGE`.
 
+Set `ENABLE_PRIVACY_POLICY=false` in private deployments to hide the template
+privacy agreement copy and skip its required checkbox validation. The default is
+`true`.
+
 `REGISTRY_ADDR` is used over HTTPS for backend retag requests. It may be set as
 `hub.example.com`; the frontend server adds `https://` when no scheme is
 provided. Explicit `http://` registry endpoints are rejected.
@@ -85,6 +89,7 @@ rendering are:
 - `APP_LAUNCHPAD_URL`
 - `ENABLE_ADVANCED_CONFIG`
 - `ENABLE_ADVANCED_ENV_AND_CONFIGMAP`
+- `ENABLE_PRIVACY_POLICY`
 - `GPU_SCHEDULER_MODE`
 - `STORAGE_DEFAULT`
 

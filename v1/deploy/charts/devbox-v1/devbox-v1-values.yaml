@@ -42,6 +42,7 @@ frontend:
     documentUrlEn: https://sealos.io/docs/overview/intro
     privacyUrlZh: https://sealos.run/docs/msa/privacy-policy
     privacyUrlEn: https://sealos.io/docs/msa/privacy-policy
+    enablePrivacyPolicy: "true"
     gpuEnable: "false"
     gpuSchedulerMode: "native"
     squashEnable: "false"

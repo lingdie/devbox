@@ -10,6 +10,8 @@ import TagsField from '@/components/template/TagsField';
 import IsPublicField from '@/components/template/IsPublicField';
 import AgreeTermsField from '@/components/template/AgreeTermsField';
 import DescriptionField from '@/components/template/DescriptionField';
+import { useEnvStore } from '@/stores/env';
+import { isEnvFlagDisabled } from '@/utils/envFlag';
 
 import { getTemplateRepository, updateTemplateRepository } from '@/api/template';
 
@@ -41,10 +43,14 @@ const EditTemplateRepositoryDrawer = ({
   uid
 }: EditTemplateRepositoryDrawerProps) => {
   const t = useTranslations();
+  const { env } = useEnvStore();
+  const privacyPolicyEnabled = !isEnvFlagDisabled(env.enablePrivacyPolicy);
   const formSchema = z.object({
     name: z.string().min(1, t('input_template_name_placeholder')),
     isPublic: z.boolean().default(false),
-    agreeTerms: z.boolean().refine((val) => val === true, t('privacy_and_security_agreement_tips')),
+    agreeTerms: privacyPolicyEnabled
+      ? z.boolean().refine((val) => val === true, t('privacy_and_security_agreement_tips'))
+      : z.boolean().default(true),
     tags: z
       .array(tagSchema)
       .min(1, t('select_at_least_1_tag'))
@@ -154,7 +160,9 @@ const EditTemplateRepositoryDrawer = ({
               <Separator />
               <div className="flex flex-col items-center gap-3">
                 <IsPublicField form={form} disabled={publicIsDisabled} />
-                <AgreeTermsField form={form} disabled={publicIsDisabled} />
+                {privacyPolicyEnabled && (
+                  <AgreeTermsField form={form} disabled={publicIsDisabled} />
+                )}
               </div>
             </div>
           </form>

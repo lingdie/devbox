@@ -30,6 +30,7 @@ export async function GET(req: NextRequest) {
         documentUrlEN: process.env.DOCUMENT_URL_EN || defaultEnv.documentUrlEN,
         privacyUrlZH: process.env.PRIVACY_URL_ZH || defaultEnv.privacyUrlZH,
         privacyUrlEN: process.env.PRIVACY_URL_EN || defaultEnv.privacyUrlEN,
+        enablePrivacyPolicy: process.env.ENABLE_PRIVACY_POLICY || defaultEnv.enablePrivacyPolicy,
         sealosDomain: process.env.SEALOS_DOMAIN || defaultEnv.sealosDomain,
         ingressSecret: process.env.INGRESS_SECRET || defaultEnv.ingressSecret,
         registryAddr: process.env.REGISTRY_ADDR || defaultEnv.registryAddr,
