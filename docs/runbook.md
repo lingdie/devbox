@@ -57,6 +57,13 @@ They call `.codex/environments/devbox-frontend-70.sh`, which sets up local port-
 Common frontend settings include:
 
 - `SEALOS_DOMAIN`
+- `APP_BRAND_NAME`; v2 frontend display name for user-facing product copy and
+  Sealos App display metadata. Defaults to `DevBox`; private deployments can
+  set it to a localized name such as `沙箱`. This does not rename CRDs, API
+  paths, resource names, image names, labels, routes, metrics, or SSH config
+  filenames. Chinese locales automatically remove extra spaces around CJK
+  brand names in Chinese text, while Latin brand names keep normal word
+  spacing.
 - `SSH_DOMAIN`
 - `ACCOUNT_URL`
 - `METRICS_URL`; the metrics SDK expects a Prometheus-compatible query endpoint, for example the VictoriaMetrics select service at `http://vmselect-vm-stack-victoria-metrics-k8s-stack.vm.svc.cluster.local:8481/select/0/prometheus`
@@ -126,6 +133,11 @@ loads app values, then locks install-fixed values such as `app.namespace` and
 generated app values that still contain old default scalars are treated as unset
 for runtime resolution so they do not clear discovered cluster values.
 
+For private-label deployments, set `frontend.env.appBrandName` in
+`devbox-v2-values.yaml` or pass `APP_BRAND_NAME`/`appBrandName` into
+`install.sh`. The chart writes it to the frontend `APP_BRAND_NAME` environment
+variable and to the Sealos App CR display fields; the fallback remains `DevBox`.
+
 Deploy install scripts must source `/root/.sealos/cloud/scripts/tools.sh` and
 reuse platform helpers for cluster-derived settings. For Node TLS behavior, use
 `read_cert_tls_reject_unauthorized` rather than reimplementing `CERT_MODE`
@@ -174,6 +186,10 @@ make build
 - Template privacy agreement still visible in a private deployment: check
   `/api/getEnv` and confirm `enablePrivacyPolicy` is `false`, then verify the
   Deployment has `ENABLE_PRIVACY_POLICY=false`.
+- Frontend still shows `DevBox` in user-facing copy after private labeling:
+  check `/api/getEnv` and confirm `appBrandName` is the expected value, then
+  verify the Deployment has `APP_BRAND_NAME=<name>` and the Sealos App CR
+  display fields render from `frontend.env.appBrandName`.
 - ConfigMap edits do not appear in the workspace: restart the DevBox after update.
 - IDE options missing: check `ENABLED_IDES` and `components/IDEButton.tsx` grouping/filtering.
 - IDE or SSH connection opens with port `65535`: inspect the DevBox CR

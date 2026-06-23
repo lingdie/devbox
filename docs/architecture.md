@@ -56,6 +56,14 @@ v2 frontend changes should preserve:
 - `mergeBaseImageTopLayer` handling for create/edit YAML generation.
 - `@labring/sealos-shared-sdk` quota guard behavior in create/edit UI.
 
+User-facing branding is intentionally separate from these contracts. The v2
+frontend can read `APP_BRAND_NAME` at runtime and render localized copy and
+Sealos App display metadata with that name, while CRD groups/kinds, API paths,
+resource names, labels, metrics, image names, routes, and SSH config filenames
+remain DevBox/devbox-compatible. In Chinese locales, CJK brand names are
+rendered without extra spaces next to surrounding Chinese text, while Latin
+brand names keep the existing word spacing.
+
 The v2 frontend wraps the Desktop SDK passed into `QuotaGuardProvider` with a
 small compatibility adapter. If the customer Desktop does not declare
 `account.getWorkspaceQuota` and replies with `function is not declare`, the

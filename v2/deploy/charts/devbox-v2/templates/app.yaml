@@ -1,4 +1,5 @@
 {{- if and .Values.frontend.enabled .Values.app.enabled }}
+{{- $appBrandName := default "DevBox" .Values.frontend.env.appBrandName }}
 apiVersion: app.sealos.io/v1
 kind: App
 metadata:
@@ -6,15 +7,15 @@ metadata:
   namespace: {{  .Values.app.namespace | quote }}
 spec:
   data:
-    desc: DevBox
+    desc: {{ $appBrandName | quote }}
     url: {{ include "devbox-v2.frontendExternalURL" . | quote }}
   icon: {{ printf "%s/logo.svg" (include "devbox-v2.frontendExternalURL" .) | quote }}
   i18n:
     zh:
-      name: DevBox
+      name: {{ $appBrandName | quote }}
     zh-Hans:
-      name: DevBox
-  name: DevBox
+      name: {{ $appBrandName | quote }}
+  name: {{ $appBrandName | quote }}
   type: {{ .Values.app.type | quote }}
   displayType: {{ .Values.app.displayType | quote }}
 {{- end }}

@@ -4,8 +4,10 @@ import { immer } from 'zustand/middleware/immer';
 
 import { getAppEnv } from '@/api/platform';
 import { Env } from '@/types/static';
+import { DEFAULT_APP_BRAND_NAME } from '@/utils/brand';
 
 export const defaultEnv: Env = {
+  appBrandName: DEFAULT_APP_BRAND_NAME,
   documentUrlZH: 'https://sealos.run/docs/overview/intro',
   documentUrlEN: 'https://sealos.io/docs/overview/intro',
   sealosDomain: 'dev.sealos.plus',

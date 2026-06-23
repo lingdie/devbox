@@ -27,6 +27,8 @@ import {
 } from '@/api/devbox';
 import { getTemplate } from '@/api/template';
 import { useErrorMessage } from '@/hooks/useErrorMessage';
+import { useEnvStore } from '@/stores/env';
+import { normalizeAppBrandName } from '@/utils/brand';
 import { generateGitImportCommand } from '@/utils/importCommandGenerator';
 import RuntimeSelector from '@/components/RuntimeSelector';
 
@@ -39,6 +41,7 @@ interface GitImportDrawerProps {
 const GitImportDrawer = ({ open, onClose, onSuccess }: GitImportDrawerProps) => {
   const t = useTranslations();
   const { getErrorMessage } = useErrorMessage();
+  const appBrandName = useEnvStore((state) => normalizeAppBrandName(state.env.appBrandName));
 
   const controllerRef = useRef<AbortController | null>(null);
   const logsEndRef = useRef<HTMLDivElement>(null);
@@ -141,7 +144,7 @@ const GitImportDrawer = ({ open, onClose, onSuccess }: GitImportDrawerProps) => 
         if (devbox.status?.value === 'Running') {
           return true;
         }
-        setImportLogs(`Waiting for devbox to be ready... (${i + 1}/${maxRetries})`);
+        setImportLogs(`Waiting for ${appBrandName} to be ready... (${i + 1}/${maxRetries})`);
         await new Promise((resolve) => setTimeout(resolve, 2000));
       } catch (error) {
         console.error('Error checking devbox status:', error);
@@ -162,7 +165,7 @@ const GitImportDrawer = ({ open, onClose, onSuccess }: GitImportDrawerProps) => 
     try {
       setImportStage('creating');
       setImportError('');
-      setImportLogs('Creating devbox...');
+      setImportLogs(`Creating ${appBrandName}...`);
 
       const devboxName = generateDevboxName();
 
@@ -187,7 +190,7 @@ const GitImportDrawer = ({ open, onClose, onSuccess }: GitImportDrawerProps) => 
       });
 
       setImportStage('waiting');
-      setImportLogs('Devbox created, waiting for it to be ready...');
+      setImportLogs(`${appBrandName} created, waiting for it to be ready...`);
 
       const isReady = await waitForDevboxReady(devboxName);
       if (!isReady) {
@@ -195,7 +198,7 @@ const GitImportDrawer = ({ open, onClose, onSuccess }: GitImportDrawerProps) => 
       }
 
       setImportStage('cloning');
-      setImportLogs('Devbox is ready, starting git import...');
+      setImportLogs(`${appBrandName} is ready, starting git import...`);
 
       const gitImportCommand = generateGitImportCommand({
         gitUrl: formData.gitUrl,

@@ -66,6 +66,7 @@ frontend:
       cpu: 100m
       memory: 128Mi
   env:
+    appBrandName: DevBox
     documentUrlZh: https://sealos.run/docs/overview/intro
     documentUrlEn: https://sealos.io/docs/overview/intro
     privacyUrlZh: https://sealos.run/docs/msa/privacy-policy

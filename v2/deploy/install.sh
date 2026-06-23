@@ -336,6 +336,7 @@ if [ -z "${server_gateway_domain}" ] && [ -n "${cloud_domain}" ]; then
 fi
 app_namespace="${FIXED_APP_NAMESPACE}"
 app_name="$(resolve_value "${appName:-${APP_NAME:-}}" "app.name" "devbox")"
+app_brand_name="$(resolve_value "${appBrandName:-${APP_BRAND_NAME:-}}" "frontend.env.appBrandName" "DevBox")"
 
 if [ -d "${CHART_DIR}/crds" ] && compgen -G "${CHART_DIR}/crds/*.yaml" >/dev/null; then
   info "Applying DevBox v2 CRDs"
@@ -401,6 +402,7 @@ append_helm_runtime_set_string "registry.password" "${registry_password}"
 append_helm_runtime_set_string "platform.databaseUrl" "${database_url}"
 append_helm_runtime_set_string "platform.jwtSecret" "${jwt_secret}"
 append_helm_runtime_set_string "platform.regionUid" "${region_uid}"
+append_helm_runtime_set_string "frontend.env.appBrandName" "${app_brand_name}"
 append_helm_runtime_set_string "frontend.env.currencySymbol" "${billing_currency}"
 append_helm_runtime_set_string "frontend.env.domainChallengeSecret" "${domain_challenge_secret}"
 append_helm_runtime_set_string "server.auth.jwtSigningKey" "${server_jwt_secret}"

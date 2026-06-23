@@ -6,6 +6,7 @@ import { jsonRes } from '@/services/backend/response';
 import { defaultEnv } from '@/stores/env';
 import type { Env } from '@/types/static';
 import { normalizeGpuSchedulerMode } from '@/constants/devbox';
+import { getAppBrandNameFromEnv } from '@/utils/brand';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,6 +26,7 @@ export async function GET(req: NextRequest) {
 
     return jsonRes<Env>({
       data: {
+        appBrandName: getAppBrandNameFromEnv(),
         documentUrlZH: process.env.DOCUMENT_URL_ZH || defaultEnv.documentUrlZH,
         documentUrlEN: process.env.DOCUMENT_URL_EN || defaultEnv.documentUrlEN,
         privacyUrlZH: process.env.PRIVACY_URL_ZH || defaultEnv.privacyUrlZH,

@@ -20,6 +20,7 @@ export interface SourcePrice {
 }
 
 export interface Env {
+  appBrandName: string;
   documentUrlZH: string;
   documentUrlEN: string;
   privacyUrlZH: string;

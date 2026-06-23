@@ -29,6 +29,7 @@ import {
 } from '@labring/sealos-ui/dropdown-menu';
 import { useQuotaGuarded } from '@labring/sealos-shared-sdk';
 import { ImportType } from '@/types/import';
+import { normalizeAppBrandName } from '@/utils/brand';
 import GitImportDrawer from '@/components/drawers/GitImportDrawer';
 import LocalImportDrawer from '@/components/drawers/LocalImportDrawer';
 
@@ -38,6 +39,7 @@ export default function Header({ onSearch }: { onSearch: (value: string) => void
   const t = useTranslations();
   const searchParams = useSearchParams();
   const { env } = useEnvStore();
+  const appBrandName = normalizeAppBrandName(env.appBrandName);
   const { guide2, setGuide2 } = useGuideStore();
   const isClientSide = useClientSideValue(true);
   const [importDrawerType, setImportDrawerType] = useState<ImportType | null>(null);
@@ -137,7 +139,7 @@ export default function Header({ onSearch }: { onSearch: (value: string) => void
         {/* left side */}
         <div className="flex items-center gap-3">
           <div className="flex items-center">
-            <span className="text-2xl/8 font-semibold">DevBox</span>
+            <span className="text-2xl/8 font-semibold">{appBrandName}</span>
           </div>
           <div
             className="flex cursor-pointer items-center gap-2 text-blue-600"

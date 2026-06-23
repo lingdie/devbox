@@ -81,6 +81,8 @@ spec:
         env:
         - name: NODE_TLS_REJECT_UNAUTHORIZED
           value: {{ .Values.platform.tlsRejectUnauthorized | quote }}
+        - name: APP_BRAND_NAME
+          value: {{ default "DevBox" .Values.frontend.env.appBrandName | quote }}
         - name: DOCUMENT_URL_ZH
           value: {{ .Values.frontend.env.documentUrlZh | quote }}
         - name: DOCUMENT_URL_EN

@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "test:brand": "node --test tests/brand.test.mjs",
     "test:custom-scripts": "node --test tests/customScripts.test.mjs",
     "ts-lint": "tsc --noEmit",
     "gen-client": "prisma generate --schema ./prisma/schema.prisma",

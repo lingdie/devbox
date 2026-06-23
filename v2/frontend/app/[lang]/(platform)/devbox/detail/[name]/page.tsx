@@ -21,6 +21,7 @@ import { useEnvStore } from '@/stores/env';
 import { useGuideStore } from '@/stores/guide';
 import { useDevboxStore } from '@/stores/devbox';
 import { DevboxStatusEnum } from '@/constants/devbox';
+import { normalizeAppBrandName } from '@/utils/brand';
 
 const DevboxDetailPage = ({ params }: { params: { name: string } }) => {
   const devboxName = params.name;
@@ -28,6 +29,7 @@ const DevboxDetailPage = ({ params }: { params: { name: string } }) => {
   const [currentTab, setCurrentTab] = useState<TabValue>('overview');
 
   const { env } = useEnvStore();
+  const appBrandName = normalizeAppBrandName(env.appBrandName);
   const { guideIDE } = useGuideStore();
   const { devboxDetail, setDevboxDetail, loadDetailMonitorData, loadRWStorageData, intervalLoadPods } =
     useDevboxStore();
@@ -47,7 +49,7 @@ const DevboxDetailPage = ({ params }: { params: { name: string } }) => {
         setInitError(null);
       },
       onError(error: any) {
-        setInitError(error?.message || 'Failed to load devbox detail');
+        setInitError(error?.message || `Failed to load ${appBrandName} detail`);
       },
       onSettled() {
         setInitialized(true);
@@ -117,7 +119,9 @@ const DevboxDetailPage = ({ params }: { params: { name: string } }) => {
     return (
       <div className="flex h-[calc(100vh-28px)] w-full items-center justify-center px-6">
         <div className="flex flex-col items-center gap-3 text-center">
-          <p className="text-sm text-zinc-600">{initError || 'Failed to load devbox detail'}</p>
+          <p className="text-sm text-zinc-600">
+            {initError || `Failed to load ${appBrandName} detail`}
+          </p>
           <Button
             variant="outline"
             onClick={() => {

@@ -22,6 +22,8 @@ import { createDevbox, getDevboxByName, uploadAndExtractFile, autostartDevbox } 
 import { getTemplate } from '@/api/template';
 import { useErrorMessage } from '@/hooks/useErrorMessage';
 import RuntimeSelector from '@/components/RuntimeSelector';
+import { useEnvStore } from '@/stores/env';
+import { normalizeAppBrandName } from '@/utils/brand';
 import { useGlobalStore } from '@/stores/global';
 import { convertZipToTar } from '@/utils/archiveConverter';
 
@@ -37,6 +39,7 @@ const LocalImportDrawer = ({ open, onClose, onSuccess }: LocalImportDrawerProps)
   const t = useTranslations();
   const { getErrorMessage } = useErrorMessage();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const appBrandName = useEnvStore((state) => normalizeAppBrandName(state.env.appBrandName));
   const { setIsImporting } = useGlobalStore();
 
   const [formData, setFormData] = useState<LocalImportFormData>({
@@ -207,7 +210,7 @@ const LocalImportDrawer = ({ open, onClose, onSuccess }: LocalImportDrawerProps)
           return true;
         }
         setImportLogs(
-          (prev) => `${prev}\nWaiting for devbox to be ready... (${i + 1}/${maxRetries})`
+          (prev) => `${prev}\nWaiting for ${appBrandName} to be ready... (${i + 1}/${maxRetries})`
         );
         await new Promise((resolve) => setTimeout(resolve, 2000));
       } catch (error) {
@@ -227,7 +230,7 @@ const LocalImportDrawer = ({ open, onClose, onSuccess }: LocalImportDrawerProps)
       setIsImporting(true);
       setImportStage('creating');
       setImportError('');
-      setImportLogs('Creating devbox...');
+      setImportLogs(`Creating ${appBrandName}...`);
 
       const devboxName = generateDevboxName();
 
@@ -252,7 +255,7 @@ const LocalImportDrawer = ({ open, onClose, onSuccess }: LocalImportDrawerProps)
       });
 
       setImportStage('waiting');
-      setImportLogs('Devbox created, waiting for it to be ready...');
+      setImportLogs(`${appBrandName} created, waiting for it to be ready...`);
 
       const isReady = await waitForDevboxReady(devboxName);
       if (!isReady) {
@@ -260,7 +263,7 @@ const LocalImportDrawer = ({ open, onClose, onSuccess }: LocalImportDrawerProps)
       }
 
       setImportStage('uploading');
-      setImportLogs('Devbox is ready, converting archive format...');
+      setImportLogs(`${appBrandName} is ready, converting archive format...`);
 
       const tarFile = await convertZipToTar(formData.file!);
       setImportLogs('Archive converted, starting file upload...');
