@@ -92,6 +92,10 @@ rendering are:
 - `ENABLE_PRIVACY_POLICY`
 - `GPU_SCHEDULER_MODE`
 - `STORAGE_DEFAULT`
+- `CUSTOM_SCRIPTS`; it must be a JSON array such as `[]` or
+  `[{"src":"https://example.com/script.js"}]`. Blank or malformed values are
+  treated as no custom scripts by the frontend, and the chart defaults empty
+  values to `[]`.
 
 ## Registry Retag Smoke Check
 

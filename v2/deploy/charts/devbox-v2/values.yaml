@@ -125,7 +125,7 @@ frontend:
     nfsStorageClassName: nfs-csi
     nfsMaxSize: "1000"
     webidePort: "9999"
-    customScripts: ""
+    customScripts: "[]"
 
 ingress:
   enabled: true

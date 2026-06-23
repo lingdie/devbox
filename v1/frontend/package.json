@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "test:custom-scripts": "node --test tests/customScripts.test.mjs",
     "ts-lint": "tsc --noEmit",
     "gen-client": "prisma generate --schema ./prisma/cockroach/schema.prisma && prisma generate --schema ./prisma/postgresql/schema.prisma",
     "migrate:deploy:cockroach": "prisma migrate deploy --schema ./prisma/cockroach/schema.prisma",

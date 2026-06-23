@@ -172,7 +172,7 @@ spec:
         - name: WEBIDE_PORT
           value: {{ .Values.frontend.env.webidePort | quote }}
         - name: CUSTOM_SCRIPTS
-          value: {{ .Values.frontend.env.customScripts | quote }}
+          value: {{ .Values.frontend.env.customScripts | default "[]" | quote }}
         - name: GPU_SCHEDULER_MODE
           value: {{ .Values.frontend.env.gpuSchedulerMode | quote }}
         securityContext:

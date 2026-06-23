@@ -6,6 +6,7 @@ import type { Metadata, Viewport } from 'next';
 
 import IntlProvider from '@/components/providers/MyIntlProvider';
 import QueryProvider from '@/components/providers/MyQueryProvider';
+import { parseCustomScripts } from '@/utils/customScripts';
 
 import './globals.css';
 import 'react-day-picker/style.css';
@@ -41,7 +42,7 @@ export default function RootLayout({
   children: React.ReactNode;
   params: { lang: string };
 }>) {
-  const scripts: { src: string }[] = JSON.parse(process.env.CUSTOM_SCRIPTS ?? '[]');
+  const scripts = parseCustomScripts(process.env.CUSTOM_SCRIPTS);
   return (
     <html lang={lang} className={`${GeistSans.variable} ${FiraCode.variable}`}>
       <body>

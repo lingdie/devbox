@@ -163,10 +163,8 @@ spec:
         - name: WEBIDE_PORT
           value: {{ . | quote }}
         {{- end }}
-        {{- with .Values.frontend.env.customScripts }}
         - name: CUSTOM_SCRIPTS
-          value: {{ . | quote }}
-        {{- end }}
+          value: {{ .Values.frontend.env.customScripts | default "[]" | quote }}
         {{- with .Values.frontend.env.gpuSchedulerMode }}
         - name: GPU_SCHEDULER_MODE
           value: {{ . | quote }}

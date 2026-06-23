@@ -109,3 +109,10 @@ curl -k -I https://devbox.192.168.10.70.nip.io
 
 The init container may intentionally stay on a different image than the main
 container, especially when only a frontend UI fix is being tested.
+
+## Custom Scripts
+
+`CUSTOM_SCRIPTS` is optional and must be a JSON array such as `[]` or
+`[{"src":"https://example.com/script.js"}]`. Blank or malformed values are
+treated as no custom scripts by the frontend, and the chart defaults empty
+values to `[]`.

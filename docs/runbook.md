@@ -54,7 +54,7 @@ They call `.codex/environments/devbox-frontend-70.sh`, which sets up local port-
 
 ## Environment Notes
 
-Common v2 frontend settings include:
+Common frontend settings include:
 
 - `SEALOS_DOMAIN`
 - `SSH_DOMAIN`
@@ -75,6 +75,10 @@ Common v2 frontend settings include:
 - `ENABLE_ADVANCED_ENV_AND_CONFIGMAP`, `ENABLE_ADVANCED_NFS`, and `ENABLE_ADVANCED_SHARED_MEMORY` are kept in the chart and template for deployment compatibility; current v2 UI gating reads `ENABLE_ADVANCED_CONFIG`
 - `STORAGE_LIMIT`
 - `APP_LAUNCHPAD_URL`
+- `CUSTOM_SCRIPTS`; optional JSON array of Next.js script props. Leave unset or
+  use `[]` when no scripts are needed. Both v1 and v2 frontends treat blank or
+  malformed values as no custom scripts, and both charts default empty values to
+  `[]`.
 - `GUIDE_ENABLED`
 - `FORCED_LANGUAGE`
 - `DEVBOX_DOMAIN_CHALLENGE_SECRET`
@@ -177,6 +181,11 @@ make build
   and legacy placeholder `65535` mean the SSH port is not ready yet; the
   frontend should block IDE deep links and one-click SSH config until Kubernetes
   assigns the real nodePort.
+- Frontend opens to a Next.js `Application error` with
+  `Unexpected end of JSON input`: check the live Deployment's
+  `CUSTOM_SCRIPTS`. It must be a JSON array such as `[]`; the v1/v2 charts
+  default empty overrides to `[]`, and both frontends treat blank or malformed
+  values as no custom scripts.
 - RW storage monitor data missing: check `METRICS_URL`, then query the metrics
   backend for `devbox_rw_storage_usage_ratio{namespace="<namespace>",devbox="<name>"}`
   and related `devbox_rw_storage_*` series. If `collect_active` is absent or
