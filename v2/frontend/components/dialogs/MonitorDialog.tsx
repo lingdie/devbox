@@ -1,7 +1,8 @@
 import { useTranslations } from 'next-intl';
 
 import PodLineChart from '@/components/MonitorChart';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@labring/sealos-ui/dialog';
+import { Dialog, DialogHeader, DialogTitle } from '@labring/sealos-ui/dialog';
+import { CenteredDialogContent } from '@/components/CenteredDialogContent';
 
 import { useDevboxStore } from '@/stores/devbox';
 
@@ -16,7 +17,7 @@ const MonitorDialog = ({ onClose, isOpen }: MonitorDialogProps) => {
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-[90vw]">
+      <CenteredDialogContent className="max-w-[90vw]">
         <DialogHeader>
           <DialogTitle>{t('monitor')}</DialogTitle>
         </DialogHeader>
@@ -45,7 +46,7 @@ const MonitorDialog = ({ onClose, isOpen }: MonitorDialogProps) => {
             {t('no_monitor_data')}
           </div>
         )}
-      </DialogContent>
+      </CenteredDialogContent>
     </Dialog>
   );
 };

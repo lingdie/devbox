@@ -11,7 +11,6 @@ import ErrorModal from '@/components/ErrorModal';
 
 import {
   Dialog,
-  DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle
@@ -20,6 +19,7 @@ import { Label } from '@labring/sealos-ui/label';
 import { Button } from '@labring/sealos-ui/button';
 import { RadioGroup, RadioGroupItem } from '@labring/sealos-ui/radio-group';
 import { track } from '@labring/sealos-gtm-sdk';
+import { CenteredDialogContent } from '@/components/CenteredDialogContent';
 
 const BALANCE_NOT_ENOUGH = 402;
 const FORBIDDEN_CREATE_APP = 403;
@@ -82,7 +82,7 @@ const ShutdownDialog = ({ onSuccess, onClose, devbox, open }: ShutdownDialogPros
   return (
     <>
       <Dialog open={open} onOpenChange={(open) => !open && onClose()}>
-        <DialogContent className="min-w-[500px]">
+        <CenteredDialogContent className="min-w-[500px]">
           <DialogHeader>
             <DialogTitle>{t('choose_shutdown_mode')}</DialogTitle>
           </DialogHeader>
@@ -150,7 +150,7 @@ const ShutdownDialog = ({ onSuccess, onClose, devbox, open }: ShutdownDialogPros
               {t('confirm_shutdown')}
             </Button>
           </DialogFooter>
-        </DialogContent>
+        </CenteredDialogContent>
       </Dialog>
       <ErrorModal
         isOpen={errorModalState.isOpen}

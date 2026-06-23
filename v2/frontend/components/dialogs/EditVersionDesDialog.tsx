@@ -5,7 +5,6 @@ import { useCallback, useState, useEffect } from 'react';
 
 import {
   Dialog,
-  DialogContent,
   DialogHeader,
   DialogTitle,
   DialogFooter
@@ -17,6 +16,7 @@ import { Textarea } from '@labring/sealos-ui/textarea';
 import { editDevboxVersion } from '@/api/devbox';
 import { DevboxVersionListItemType } from '@/types/devbox';
 import { useErrorMessage } from '@/hooks/useErrorMessage';
+import { CenteredDialogContent } from '@/components/CenteredDialogContent';
 
 interface EditVersionDesDialogProps {
   version: DevboxVersionListItemType;
@@ -54,7 +54,7 @@ const EditVersionDesDialog = ({ version, onClose, open, onSuccess }: EditVersion
 
   return (
     <Dialog open={open} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent>
+      <CenteredDialogContent>
         <DialogHeader>
           <DialogTitle>{t('edit_version_description')}</DialogTitle>
         </DialogHeader>
@@ -86,7 +86,7 @@ const EditVersionDesDialog = ({ version, onClose, open, onSuccess }: EditVersion
             {t('save')}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </CenteredDialogContent>
     </Dialog>
   );
 };

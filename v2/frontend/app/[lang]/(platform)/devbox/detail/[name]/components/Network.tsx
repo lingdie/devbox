@@ -229,7 +229,7 @@ const Network = () => {
   };
 
   return (
-    <div className="flex h-full max-h-[400px] flex-col items-center gap-3 rounded-xl border-[0.5px] bg-white px-6 py-5 shadow-xs">
+    <div className="flex h-full max-h-[400px] flex-col items-center gap-3 rounded-xl border-[0.5px] bg-white px-6 py-5 shadow-sm">
       {/* title */}
       <div className="flex w-full items-center justify-between">
         <span className="text-lg/7 font-medium text-accent-foreground">{t('network')}</span>
@@ -283,7 +283,7 @@ const Network = () => {
             <NetworkIcon className="h-6 w-6 text-zinc-400" />
           </div>
           <div className="flex flex-col items-center gap-1">
-            <span className="text-semibold text-center text-sm text-black">{t('no_network')}</span>
+            <span className="font-semibold text-center text-sm text-black">{t('no_network')}</span>
             <span className="text-center text-sm/5 text-neutral-500">
               {t('click_manage_to_add_network')}
             </span>

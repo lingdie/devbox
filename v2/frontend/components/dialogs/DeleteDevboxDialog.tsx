@@ -9,7 +9,6 @@ import { DevboxDetailTypeV2, DevboxListItemTypeV2 } from '@/types/devbox';
 
 import {
   Dialog,
-  DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle
@@ -19,6 +18,7 @@ import { Button } from '@labring/sealos-ui/button';
 import { track } from '@labring/sealos-gtm-sdk';
 import { useDevboxOperation } from '@/hooks/useDevboxOperation';
 import ErrorModal from '@/components/ErrorModal';
+import { CenteredDialogContent } from '@/components/CenteredDialogContent';
 
 interface DeleteDevboxDialogProps {
   devbox: DevboxListItemTypeV2 | DevboxDetailTypeV2;
@@ -71,7 +71,7 @@ const DeleteDevboxDialog = ({
   // TODO：refactor this component to alert dialog
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="w-[450px]">
+      <CenteredDialogContent className="w-[450px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <TriangleAlert className="h-4 w-4 text-yellow-600" />
@@ -112,7 +112,7 @@ const DeleteDevboxDialog = ({
             {t('confirm_delete')}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </CenteredDialogContent>
       <ErrorModal
         isOpen={errorModalState.isOpen}
         onClose={closeErrorModal}

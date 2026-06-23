@@ -104,7 +104,7 @@ const Monitor = () => {
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col items-start gap-2 overflow-y-auto pr-1">
       {/* title */}
-      <div className="flex w-full items-center justify-between rounded-xl border-[0.5px] bg-white p-6 shadow-xs">
+      <div className="flex w-full items-center justify-between rounded-xl border-[0.5px] bg-white p-6 shadow-sm">
         <div className="flex items-center gap-4">
           <span className="text-lg/7 font-medium">{t('filter')}</span>
           {isTimeInitialized && (
@@ -118,8 +118,8 @@ const Monitor = () => {
         </span>
       </div>
       {/* CPU */}
-      <div className="flex min-h-[280px] w-full justify-between self-stretch rounded-xl border-[0.5px] bg-white shadow-xs">
-        <div className="flex flex-shrink-0 flex-grow-1 flex-col gap-2">
+      <div className="flex min-h-[280px] w-full justify-between self-stretch rounded-xl border-[0.5px] bg-white shadow-sm">
+        <div className="flex flex-shrink-0 flex-grow flex-col gap-2">
           <div className="flex w-full items-center justify-between border-b border-zinc-100 p-6 text-lg/7 font-medium text-black">
             <span>{t('cpu')}</span>
             <span>
@@ -139,8 +139,8 @@ const Monitor = () => {
         </div>
       </div>
       {/* Memory */}
-      <div className="flex min-h-[280px] w-full justify-between self-stretch rounded-xl border-[0.5px] bg-white shadow-xs">
-        <div className="flex flex-shrink-0 flex-grow-1 flex-col gap-2">
+      <div className="flex min-h-[280px] w-full justify-between self-stretch rounded-xl border-[0.5px] bg-white shadow-sm">
+        <div className="flex flex-shrink-0 flex-grow flex-col gap-2">
           <div className="flex w-full items-center justify-between border-b border-zinc-100 p-6 text-lg/7 font-medium text-black">
             <span>{t('memory')}</span>
             <span>
@@ -160,8 +160,8 @@ const Monitor = () => {
         </div>
       </div>
       {/* RW Storage */}
-      <div className="flex min-h-[280px] w-full justify-between self-stretch rounded-xl border-[0.5px] bg-white shadow-xs">
-        <div className="flex flex-shrink-0 flex-grow-1 flex-col gap-2">
+      <div className="flex min-h-[280px] w-full justify-between self-stretch rounded-xl border-[0.5px] bg-white shadow-sm">
+        <div className="flex flex-shrink-0 flex-grow flex-col gap-2">
           <div className="flex w-full items-center justify-between gap-4 border-b border-zinc-100 p-6 text-lg/7 font-medium text-black">
             <span className="shrink-0">{t('rw_storage')}</span>
             <div className="flex min-w-0 items-center gap-3 text-right">

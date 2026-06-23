@@ -39,7 +39,7 @@ const ScriptCode = ({
           <Button
             variant="ghost"
             onClick={() => setIsOpen(!isOpen)}
-            className="hover:text-zinc-80 h-fit px-0 text-xs text-zinc-900 hover:bg-white has-[>svg]:p-0"
+            className="h-fit px-0 text-xs text-zinc-900 hover:bg-white hover:text-zinc-800 has-[>svg]:p-0"
           >
             <ChevronRight
               className={cn('h-4 w-4 text-zinc-400 transition-transform duration-300', {

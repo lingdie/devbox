@@ -109,7 +109,7 @@ const StorageUsagePie = ({
     return (
       <div
         className={cn(
-          'flex h-[156px] min-w-0 flex-col items-start gap-3 rounded-xl border-[0.5px] border-zinc-200 bg-white px-5 pt-5 pb-3 shadow-xs',
+          'flex h-[156px] min-w-0 flex-col items-start gap-3 rounded-xl border-[0.5px] border-zinc-200 bg-white px-5 pt-5 pb-3 shadow-sm',
           className
         )}
       >

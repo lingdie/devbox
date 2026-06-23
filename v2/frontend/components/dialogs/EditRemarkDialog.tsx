@@ -4,7 +4,6 @@ import { useTranslations } from 'next-intl';
 
 import {
   Dialog,
-  DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle
@@ -12,6 +11,7 @@ import {
 import { Button } from '@labring/sealos-ui/button';
 import { Input } from '@labring/sealos-ui/input';
 import { updateDevboxRemark } from '@/api/devbox';
+import { CenteredDialogContent } from '@/components/CenteredDialogContent';
 
 type Props = {
   open: boolean;
@@ -45,7 +45,7 @@ const EditRemarkDialog = ({ open, onClose, onSuccess, devboxName, currentRemark 
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent>
+      <CenteredDialogContent>
         <DialogHeader>
           <DialogTitle>{t('edit_remark')}</DialogTitle>
         </DialogHeader>
@@ -66,7 +66,7 @@ const EditRemarkDialog = ({ open, onClose, onSuccess, devboxName, currentRemark 
             {t('confirm')}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </CenteredDialogContent>
     </Dialog>
   );
 };

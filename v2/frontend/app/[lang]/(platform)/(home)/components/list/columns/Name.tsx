@@ -71,18 +71,18 @@ export const Name = memo<NameProps>(
           <TooltipContent
             side="bottom"
             align="start"
-            className="mr-25 flex w-fit max-w-60 flex-col gap-2 p-4 text-sm/5"
+            className="mr-[6.25rem] flex w-fit max-w-60 flex-col gap-2 p-4 text-sm/5"
           >
             <div>
               <div className="flex w-full gap-2">
-                <span className="min-w-15 text-zinc-600">{t('name')}</span>
+                <span className="min-w-[3.75rem] text-zinc-600">{t('name')}</span>
                 <span className="break-all text-zinc-900">{item.name}</span>
               </div>
               {!!item.remark && (
                 <>
                   <Separator className="bg-zinc-100" />
                   <div className="flex w-full gap-2">
-                    <span className="min-w-15 text-zinc-600">{t('remark')}</span>
+                    <span className="min-w-[3.75rem] text-zinc-600">{t('remark')}</span>
                     <div className="break-all text-zinc-900">{item.remark}</div>
                   </div>
                 </>

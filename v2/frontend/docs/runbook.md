@@ -59,6 +59,37 @@ There is no `test` script in `package.json` as of 2026-05-21. Use
 `pnpm ts-lint` for focused type verification unless a task provides another test
 command.
 
+## Tailwind v3 and Dialog Animation Checks
+
+The v2 frontend is pinned to the Tailwind CSS v3 integration model. Expected
+dependency shape:
+
+- `tailwindcss@3.x`
+- `autoprefixer`
+- `tailwindcss-animate`
+- no direct `@tailwindcss/postcss`
+- no `tw-animate-css`
+
+Use this check after dependency changes:
+
+```bash
+pnpm why tailwindcss @tailwindcss/postcss tailwindcss-animate autoprefixer tw-animate-css --depth 4
+```
+
+`postcss.config.mjs` should use `tailwindcss` followed by `autoprefixer`, and
+`app/[lang]/globals.css` should keep the local Tailwind v3 entrypoint:
+
+```css
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+```
+
+When testing centered dialogs, inspect dialogs that use
+`components/CenteredDialogContent.tsx`. They should fade/zoom from the center
+without sliding from the lower-right corner. Top-positioned or custom-positioned
+dialogs can continue to use `DialogContent` directly.
+
 ## Helm Deployment
 
 The v2 deployment package lives under `v2/deploy` and uses a single app chart

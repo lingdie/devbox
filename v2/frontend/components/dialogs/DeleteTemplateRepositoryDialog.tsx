@@ -6,12 +6,12 @@ import { deleteTemplateRepository } from '@/api/template';
 
 import {
   Dialog,
-  DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle
 } from '@labring/sealos-ui/dialog';
 import { Button } from '@labring/sealos-ui/button';
+import { CenteredDialogContent } from '@/components/CenteredDialogContent';
 
 interface DeleteTemplateRepositoryDialogProps {
   uid: string;
@@ -42,7 +42,7 @@ const DeleteTemplateRepositoryDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="w-[400px]">
+      <CenteredDialogContent className="w-[400px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <TriangleAlert className="h-4 w-4 text-yellow-600" />
@@ -74,7 +74,7 @@ const DeleteTemplateRepositoryDialog = ({
             {t('delete')}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </CenteredDialogContent>
     </Dialog>
   );
 };

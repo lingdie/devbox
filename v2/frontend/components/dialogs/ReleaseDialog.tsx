@@ -20,7 +20,6 @@ import { useErrorMessage } from '@/hooks/useErrorMessage';
 
 import {
   Dialog,
-  DialogContent,
   DialogHeader,
   DialogTitle,
   DialogFooter
@@ -32,6 +31,7 @@ import { Textarea } from '@labring/sealos-ui/textarea';
 import { Checkbox } from '@labring/sealos-ui/checkbox';
 import { Separator } from '@labring/sealos-ui/separator';
 import { track } from '@labring/sealos-gtm-sdk';
+import { CenteredDialogContent } from '@/components/CenteredDialogContent';
 
 interface ReleaseDialogProps {
   devbox: Omit<DevboxListItemTypeV2, 'template'>;
@@ -206,7 +206,7 @@ const ReleaseDialog = ({ onClose, onSuccess, devbox, open }: ReleaseDialogProps)
         onClose();
       }}
     >
-      <DialogContent>
+      <CenteredDialogContent>
         <DialogHeader>
           <DialogTitle>{t('release_version')}</DialogTitle>
         </DialogHeader>
@@ -304,7 +304,7 @@ const ReleaseDialog = ({ onClose, onSuccess, devbox, open }: ReleaseDialogProps)
             {t('release')}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </CenteredDialogContent>
     </Dialog>
   );
 };

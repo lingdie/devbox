@@ -140,9 +140,9 @@ const Basic = () => {
   ]);
 
   return (
-    <div className="flex min-w-[450px] flex-col items-start rounded-xl border-[0.5px] bg-white shadow-xs">
+    <div className="flex min-w-[450px] flex-col items-start rounded-xl border-[0.5px] bg-white shadow-sm">
       {/* top:basic,ssh config*/}
-      <div className="flex w-full flex-shrink-0 flex-grow-1 flex-col items-start gap-4 p-6">
+      <div className="flex w-full flex-shrink-0 flex-grow flex-col items-start gap-4 p-6">
         {/* title */}
         <div className="flex items-center gap-2">
           <div className="text-lg/7 font-medium">{t('basic_info')}</div>

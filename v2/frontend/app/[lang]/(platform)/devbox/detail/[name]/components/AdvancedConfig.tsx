@@ -40,7 +40,7 @@ const AdvancedConfig = ({
     <div className="flex h-full min-h-0 flex-1 flex-col items-start gap-2 overflow-hidden">
       {/* Environment Variables */}
       {showEnvAndConfigmap && (
-        <div className="flex min-h-0 w-full flex-1 flex-col gap-4 overflow-hidden rounded-xl border-[0.5px] border-zinc-200 bg-white p-6 shadow-xs">
+        <div className="flex min-h-0 w-full flex-1 flex-col gap-4 overflow-hidden rounded-xl border-[0.5px] border-zinc-200 bg-white p-6 shadow-sm">
           <div className="flex flex-shrink-0 items-center justify-between">
             <h3 className="text-lg/7 font-medium text-black">{t('environment_variables')}</h3>
             <Button
@@ -93,7 +93,7 @@ const AdvancedConfig = ({
 
       {/* Configmaps */}
       {showEnvAndConfigmap && (
-        <div className="flex min-h-0 w-full flex-1 flex-col gap-4 overflow-hidden rounded-xl border-[0.5px] border-zinc-200 bg-white p-6 shadow-xs">
+        <div className="flex min-h-0 w-full flex-1 flex-col gap-4 overflow-hidden rounded-xl border-[0.5px] border-zinc-200 bg-white p-6 shadow-sm">
           <div className="flex flex-shrink-0 items-center justify-between">
             <h3 className="text-lg/7 font-medium text-black">{t('configmaps')}</h3>
             <Button
@@ -135,7 +135,7 @@ const AdvancedConfig = ({
 
       {/* Shared Memory */}
       {showSharedMemory && (
-        <div className="flex min-h-0 w-full flex-1 flex-col gap-4 overflow-hidden rounded-xl border-[0.5px] border-zinc-200 bg-white p-6 shadow-xs">
+        <div className="flex min-h-0 w-full flex-1 flex-col gap-4 overflow-hidden rounded-xl border-[0.5px] border-zinc-200 bg-white p-6 shadow-sm">
           <div className="flex flex-shrink-0 items-center justify-between">
             <h3 className="text-lg/7 font-medium text-black">{t('shared_memory')}</h3>
             <Button
@@ -165,7 +165,7 @@ const AdvancedConfig = ({
 
       {/* Network Storage */}
       {showNfs && (
-        <div className="flex min-h-0 w-full flex-1 flex-col gap-4 overflow-hidden rounded-xl border-[0.5px] border-zinc-200 bg-white p-6 shadow-xs">
+        <div className="flex min-h-0 w-full flex-1 flex-col gap-4 overflow-hidden rounded-xl border-[0.5px] border-zinc-200 bg-white p-6 shadow-sm">
           <div className="flex flex-shrink-0 items-center justify-between">
             <h3 className="text-lg/7 font-medium text-black">{t('network_storage')}</h3>
             <Button

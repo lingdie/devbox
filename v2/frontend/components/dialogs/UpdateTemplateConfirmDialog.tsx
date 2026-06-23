@@ -3,12 +3,12 @@ import { TriangleAlert } from 'lucide-react';
 
 import {
   Dialog,
-  DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle
 } from '@labring/sealos-ui/dialog';
 import { Button } from '@labring/sealos-ui/button';
+import { CenteredDialogContent } from '@/components/CenteredDialogContent';
 
 interface UpdateTemplateConfirmModalProps {
   open: boolean;
@@ -29,7 +29,7 @@ const UpdateTemplateConfirmDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="w-[360px]">
+      <CenteredDialogContent className="w-[360px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <TriangleAlert className="h-4 w-4 text-yellow-600" />
@@ -57,7 +57,7 @@ const UpdateTemplateConfirmDialog = ({
             {t('confirm')}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </CenteredDialogContent>
     </Dialog>
   );
 };

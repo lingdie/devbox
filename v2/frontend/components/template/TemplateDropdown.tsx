@@ -47,7 +47,7 @@ export default function TemplateDropdown({
           tags={selectedTemplateRepository?.templateRepositoryTags.map((t) => t.tag) || []}
         />
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-100 rounded-xl p-2">
+      <PopoverContent align="start" className="w-[25rem] rounded-xl p-2">
         <span className="flex items-center py-1.5 text-xs/4 font-medium text-zinc-500">
           {t('template')}
         </span>
@@ -108,7 +108,7 @@ const TemplateButton = ({
         }
       }}
       className={cn(
-        'relative inline-flex h-fit w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border bg-white p-4 text-sm font-medium whitespace-nowrap shadow-xs transition-all outline-none hover:bg-zinc-50 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        'relative inline-flex h-fit w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border bg-white p-4 text-sm font-medium whitespace-nowrap shadow-sm transition-all outline-none hover:bg-zinc-50 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
         className
       )}
     >

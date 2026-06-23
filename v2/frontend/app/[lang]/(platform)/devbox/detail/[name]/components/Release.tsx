@@ -274,7 +274,7 @@ const Release = () => {
         title: t('version_number'),
         key: 'tag',
         render: (item: DevboxVersionListItemType) => (
-          <div className="max-w-50 truncate text-zinc-900">{item.tag}</div>
+          <div className="max-w-[12.5rem] truncate text-zinc-900">{item.tag}</div>
         )
       },
       {
@@ -307,7 +307,7 @@ const Release = () => {
           <div className="flex items-center gap-1">
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="max-w-50 cursor-pointer truncate">{item.description}</span>
+                <span className="max-w-[12.5rem] cursor-pointer truncate">{item.description}</span>
               </TooltipTrigger>
               <TooltipContent className="max-w-[300px] break-words whitespace-pre-wrap">
                 <p>{item.description}</p>
@@ -378,7 +378,7 @@ const Release = () => {
   }, [guideRelease, handleOpenRelease, isClientSide, t, guideIDE]);
 
   return (
-    <div className="flex h-[40%] flex-col items-center gap-4 rounded-xl border-[0.5px] bg-white px-6 py-5 shadow-xs">
+    <div className="flex h-[40%] flex-col items-center gap-4 rounded-xl border-[0.5px] bg-white px-6 py-5 shadow-sm">
       <div className="flex w-full items-center justify-between !overflow-visible">
         <span className="text-lg/7 font-medium">{t('version_history')}</span>
         <Button className="guide-release-button" onClick={handleOpenRelease} variant="outline">
@@ -397,7 +397,7 @@ const Release = () => {
             <ArrowBigUpDash className="h-6 w-6 text-zinc-400" />
           </div>
           <div className="flex flex-col items-center gap-1">
-            <span className="text-semibold text-center text-sm text-black">{t('no_versions')}</span>
+            <span className="font-semibold text-center text-sm text-black">{t('no_versions')}</span>
             <span className="text-center text-sm/5 text-neutral-500">
               {t('click_release_to_deploy_app')}
             </span>

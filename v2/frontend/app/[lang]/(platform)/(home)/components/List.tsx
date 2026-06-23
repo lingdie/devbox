@@ -377,7 +377,7 @@ const DevboxList = ({
               <div
                 key={header.id}
                 style={{ width: header.getSize() }}
-                className="flex-shrink-0 flex-grow-1"
+                className="flex-shrink-0 flex-grow"
               >
                 {flexRender(header.column.columnDef.header, header.getContext())}
               </div>
@@ -401,7 +401,7 @@ const DevboxList = ({
                     <div
                       key={cell.id}
                       style={{ width: cell.column.getSize() }}
-                      className="flex-shrink-0 flex-grow-1"
+                      className="flex-shrink-0 flex-grow"
                     >
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </div>

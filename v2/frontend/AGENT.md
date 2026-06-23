@@ -36,6 +36,26 @@ routes under `app/api`.
   setup.
 - Use the Codex in-app Browser for local browser verification.
 
+## Styling Stack
+
+- The v2 frontend intentionally uses Tailwind CSS v3. Keep the dependency shape
+  on `tailwindcss@^3.4.x`, `autoprefixer`, and `tailwindcss-animate`; do not
+  reintroduce the Tailwind v4 `@tailwindcss/postcss` plugin.
+- Keep `postcss.config.mjs` on the v3 plugin order: `tailwindcss` followed by
+  `autoprefixer`.
+- `app/[lang]/globals.css` owns the local v3 entrypoint with `@tailwind base`,
+  `@tailwind components`, `@tailwind utilities`, and the Sealos theme tokens.
+  Do not replace it with package CSS imports that rely on Tailwind v4-style
+  package source directives.
+- `tailwind.config.ts` must scan the app sources plus the published
+  `@labring/sealos-ui/src` and `@labring/sealos-shared-sdk/src` packages so v3
+  generates utility classes used by those packages.
+- Centered modal dialogs should use `components/CenteredDialogContent.tsx`.
+  It adds the `tailwindcss-animate` 50% slide variables needed to preserve the
+  centered `translate(-50%, -50%)` transform. Keep direct `DialogContent` usage
+  for top-positioned or custom-positioned dialogs that should not receive center
+  slide variables.
+
 ## Verification
 
 ```bash

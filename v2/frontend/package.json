@@ -29,7 +29,7 @@
     "@scalar/api-reference-react": "^0.8.36",
     "@labring/sealos-driver-sdk": "^1.0.0",
     "@labring/sealos-gtm-sdk": "^1.0.1",
-    "@labring/sealos-ui": "^1.0.0",
+    "@labring/sealos-ui": "^1.0.2",
     "@labring/sealos-shared-sdk": "^1.0.0",
     "@tanstack/react-query": "^4.35.3",
     "@tanstack/react-table": "^8.10.7",
@@ -75,7 +75,7 @@
   },
   "devDependencies": {
     "@svgr/webpack": "^6.5.1",
-    "@tailwindcss/postcss": "^4.1.10",
+    "autoprefixer": "^10.4.21",
     "@types/ini": "^4.1.1",
     "@types/js-cookie": "^3.0.4",
     "@types/js-yaml": "^4.0.9",
@@ -92,7 +92,8 @@
     "postcss": "^8",
     "prettier": "^3.4.2",
     "prettier-plugin-tailwindcss": "^0.6.9",
-    "tailwindcss": "^4.1.10",
+    "tailwindcss": "^3.4.19",
+    "tailwindcss-animate": "^1.0.7",
     "typescript": "^5"
   },
   "packageManager": "pnpm@10.32.1+sha512.a706938f0e89ac1456b6563eab4edf1d1faf3368d1191fc5c59790e96dc918e4456ab2e67d613de1043d2e8c81f87303e6b40d4ffeca9df15ef1ad567348f2be"

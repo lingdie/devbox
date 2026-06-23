@@ -14,7 +14,7 @@ type MonitorMetricCardProps = {
 };
 
 const MonitorMetricCard = ({ title, value, type, data }: MonitorMetricCardProps) => (
-  <div className="flex h-[156px] min-w-0 flex-col gap-3 rounded-xl border-[0.5px] border-zinc-200 bg-white p-5 shadow-xs">
+  <div className="flex h-[156px] min-w-0 flex-col gap-3 rounded-xl border-[0.5px] border-zinc-200 bg-white p-5 shadow-sm">
     <span className="text-sm/5 font-medium text-zinc-900">
       {title}: {value}%
     </span>
