@@ -44,7 +44,10 @@ const Form = ({ isEdit, countGpuInventory, oldDevboxData }: FormProps) => {
     const size = Number(volume?.size);
     return total + (Number.isFinite(size) ? size : 0);
   }, 0);
-  const showAdvancedConfig = env.enableAdvancedConfig === 'true';
+  const showEnvAndConfigmap = env.enableAdvancedEnvAndConfigmap === 'true';
+  const showNfs = env.enableAdvancedNfs === 'true';
+  const showSharedMemory = env.enableAdvancedSharedMemory === 'true';
+  const showAdvancedConfig = showEnvAndConfigmap || showNfs || showSharedMemory;
   const requirements = useMemo(
     () =>
       buildDevboxQuotaRequirements({
@@ -227,6 +230,9 @@ const Form = ({ isEdit, countGpuInventory, oldDevboxData }: FormProps) => {
           <AdvancedConfig
             isEdit={isEdit}
             originalVolumes={oldDevboxData?.volumes}
+            showEnvAndConfigmap={showEnvAndConfigmap}
+            showNfs={showNfs}
+            showSharedMemory={showSharedMemory}
           />
         )}
       </div>

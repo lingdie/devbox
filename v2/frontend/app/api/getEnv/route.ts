@@ -50,7 +50,11 @@ export async function GET(req: NextRequest) {
         enableImportFeature: process.env.ENABLE_IMPORT_FEATURE || defaultEnv.enableImportFeature,
         enableWebideFeature: process.env.ENABLE_WEBIDE_FEATURE || defaultEnv.enableWebideFeature,
         enabledIDEs: process.env.ENABLED_IDES || defaultEnv.enabledIDEs,
-        enableAdvancedConfig: process.env.ENABLE_ADVANCED_CONFIG || defaultEnv.enableAdvancedConfig,
+        enableAdvancedEnvAndConfigmap:
+          process.env.ENABLE_ADVANCED_ENV_AND_CONFIGMAP || defaultEnv.enableAdvancedEnvAndConfigmap,
+        enableAdvancedNfs: process.env.ENABLE_ADVANCED_NFS || defaultEnv.enableAdvancedNfs,
+        enableAdvancedSharedMemory:
+          process.env.ENABLE_ADVANCED_SHARED_MEMORY || defaultEnv.enableAdvancedSharedMemory,
         cpuSlideMarkList: process.env.CPU_SLIDE_MARK_LIST || defaultEnv.cpuSlideMarkList,
         memorySlideMarkList: process.env.MEMORY_SLIDE_MARK_LIST || defaultEnv.memorySlideMarkList,
         nfsStorageClassName: process.env.NFS_STORAGE_CLASS_NAME || defaultEnv.nfsStorageClassName,

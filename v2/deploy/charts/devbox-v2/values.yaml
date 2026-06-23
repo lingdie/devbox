@@ -114,7 +114,6 @@ frontend:
     enableImportFeature: "true"
     enableWebideFeature: "true"
     enabledIDEs: ""
-    enableAdvancedConfig: "true"
     enableAdvancedEnvAndConfigmap: "true"
     enableAdvancedNfs: "true"
     enableAdvancedSharedMemory: "true"

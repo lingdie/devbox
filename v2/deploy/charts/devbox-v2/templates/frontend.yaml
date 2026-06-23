@@ -148,8 +148,6 @@ spec:
           value: {{ .Values.frontend.env.enableWebideFeature | quote }}
         - name: ENABLED_IDES
           value: {{ .Values.frontend.env.enabledIDEs | quote }}
-        - name: ENABLE_ADVANCED_CONFIG
-          value: {{ .Values.frontend.env.enableAdvancedConfig | quote }}
         - name: ENABLE_ADVANCED_ENV_AND_CONFIGMAP
           value: {{ .Values.frontend.env.enableAdvancedEnvAndConfigmap | quote }}
         - name: ENABLE_ADVANCED_NFS

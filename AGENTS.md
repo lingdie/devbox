@@ -48,6 +48,10 @@ pnpm build
 - The v2 frontend runner image is also used by `devbox-frontend-init`; keep `prisma`, `prisma/schema.prisma`, and `prisma/migrations` in the final image so the init container can run `prisma migrate deploy`.
 - When the online WebIDE feature is enabled, the chart renders `devbox-startup` and hashes it into the controller pod template annotation so startup script changes roll the controller.
 - ConfigMap-mounted file updates require a DevBox restart from the frontend flow so changes take effect inside the workspace.
+- v2 frontend advanced configuration uses split section switches:
+  `ENABLE_ADVANCED_ENV_AND_CONFIGMAP`, `ENABLE_ADVANCED_NFS`, and
+  `ENABLE_ADVANCED_SHARED_MEMORY`. Do not use legacy `ENABLE_ADVANCED_CONFIG`
+  for v2 UI gating.
 - Runtime icons live in `v2/frontend/public/images/runtime`.
 
 ## Documentation

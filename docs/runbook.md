@@ -78,8 +78,9 @@ Common frontend settings include:
 - `ENABLE_PRIVACY_POLICY`; available in v1 and v2 frontends. Set it to
   `false` in private deployments to hide template privacy agreement copy and
   skip its required checkbox validation
-- `ENABLE_ADVANCED_CONFIG`; set it to `true` to show advanced env and ConfigMap editing in the frontend
-- `ENABLE_ADVANCED_ENV_AND_CONFIGMAP`, `ENABLE_ADVANCED_NFS`, and `ENABLE_ADVANCED_SHARED_MEMORY` are kept in the chart and template for deployment compatibility; current v2 UI gating reads `ENABLE_ADVANCED_CONFIG`
+- `ENABLE_ADVANCED_ENV_AND_CONFIGMAP`; shows advanced environment variable and ConfigMap editing in the v2 frontend
+- `ENABLE_ADVANCED_NFS`; shows network storage (NFS PVC) editing in the v2 frontend
+- `ENABLE_ADVANCED_SHARED_MEMORY`; shows shared memory editing and detail display in the v2 frontend
 - `STORAGE_LIMIT`
 - `APP_LAUNCHPAD_URL`
 - `CUSTOM_SCRIPTS`; optional JSON array of Next.js script props. Leave unset or
@@ -189,7 +190,10 @@ make build
 - GPU inventory missing: check `GPU_ENABLE`, `GPU_SCHEDULER_MODE`, and the `node-system/node-gpu-info` ConfigMap.
 - DevBox pods fail after changing RuntimeClass: confirm the cluster has the matching RuntimeClass, runtime handler, and snapshotter installed; the controller manifest creates the RuntimeClass objects, but node runtime support must exist separately.
 - Quota errors look like permissions errors: inspect `services/backend/response.ts` mapping and the raw Kubernetes status message.
-- Advanced env or ConfigMap UI missing: check `/api/getEnv` and confirm `enableAdvancedConfig` is `true`, then verify the Deployment has `ENABLE_ADVANCED_CONFIG=true`.
+- Advanced env, ConfigMap, NFS, or shared memory UI missing: check
+  `/api/getEnv` for `enableAdvancedEnvAndConfigmap`, `enableAdvancedNfs`, and
+  `enableAdvancedSharedMemory`, then verify the Deployment has the matching
+  `ENABLE_ADVANCED_*` env set to `true`.
 - Template privacy agreement still visible in a private deployment: check
   `/api/getEnv` and confirm `enablePrivacyPolicy` is `false`, then verify the
   Deployment has `ENABLE_PRIVACY_POLICY=false`.

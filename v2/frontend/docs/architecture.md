@@ -102,6 +102,6 @@ and `sshgate` as subcharts. The frontend portion renders:
 
 The Deployment loads the runtime Secret through `envFrom`; non-secret
 deployment contract values such as `METRICS_URL`, `STORAGE_LIMIT`,
-`APP_LAUNCHPAD_URL`, `ENABLE_ADVANCED_CONFIG`, and `GPU_SCHEDULER_MODE` remain
-explicit environment variables so operators can compare live cluster state with
-the rendered chart.
+`APP_LAUNCHPAD_URL`, the `ENABLE_ADVANCED_*` section switches, and
+`GPU_SCHEDULER_MODE` remain explicit environment variables so operators can
+compare live cluster state with the rendered chart.

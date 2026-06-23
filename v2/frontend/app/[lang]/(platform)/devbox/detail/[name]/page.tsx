@@ -31,8 +31,13 @@ const DevboxDetailPage = ({ params }: { params: { name: string } }) => {
   const { env } = useEnvStore();
   const appBrandName = normalizeAppBrandName(env.appBrandName);
   const { guideIDE } = useGuideStore();
-  const { devboxDetail, setDevboxDetail, loadDetailMonitorData, loadRWStorageData, intervalLoadPods } =
-    useDevboxStore();
+  const {
+    devboxDetail,
+    setDevboxDetail,
+    loadDetailMonitorData,
+    loadRWStorageData,
+    intervalLoadPods
+  } = useDevboxStore();
   const isRunning = devboxDetail?.status.value === DevboxStatusEnum.Running;
   const shouldRefreshStorage =
     devboxDetail?.status.value === DevboxStatusEnum.Running ||
@@ -101,7 +106,10 @@ const DevboxDetailPage = ({ params }: { params: { name: string } }) => {
 
   useEffect(() => {
     const tab = searchParams.get('tab') as TabValue;
-    const showAdvancedConfig = env.enableAdvancedConfig === 'true';
+    const showAdvancedConfig =
+      env.enableAdvancedEnvAndConfigmap === 'true' ||
+      env.enableAdvancedNfs === 'true' ||
+      env.enableAdvancedSharedMemory === 'true';
     if (
       tab &&
       (tab === 'overview' ||
@@ -111,7 +119,12 @@ const DevboxDetailPage = ({ params }: { params: { name: string } }) => {
     ) {
       setCurrentTab(tab);
     }
-  }, [searchParams, env.enableAdvancedConfig]);
+  }, [
+    searchParams,
+    env.enableAdvancedEnvAndConfigmap,
+    env.enableAdvancedNfs,
+    env.enableAdvancedSharedMemory
+  ]);
 
   if (!initialized) return <Loading />;
 
@@ -136,7 +149,10 @@ const DevboxDetailPage = ({ params }: { params: { name: string } }) => {
     );
   }
 
-  const showAdvancedConfig = env.enableAdvancedConfig === 'true';
+  const showEnvAndConfigmap = env.enableAdvancedEnvAndConfigmap === 'true';
+  const showNfs = env.enableAdvancedNfs === 'true';
+  const showSharedMemory = env.enableAdvancedSharedMemory === 'true';
+  const showAdvancedConfig = showEnvAndConfigmap || showNfs || showSharedMemory;
 
   const renderContent = () => {
     switch (currentTab) {
@@ -156,7 +172,13 @@ const DevboxDetailPage = ({ params }: { params: { name: string } }) => {
       case 'monitor':
         return <Monitor />;
       case 'advancedConfig':
-        return showAdvancedConfig ? <AdvancedConfig /> : null;
+        return showAdvancedConfig ? (
+          <AdvancedConfig
+            showEnvAndConfigmap={showEnvAndConfigmap}
+            showNfs={showNfs}
+            showSharedMemory={showSharedMemory}
+          />
+        ) : null;
       // case 'logs':
       //   return <Logs />;
       default:

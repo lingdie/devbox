@@ -26,7 +26,9 @@ STORAGE_LIMIT='20Gi'
 DEVBOX_RUNTIME_CLASS_NAME='devbox-runtime'
 GPU_SCHEDULER_MODE='native'
 APP_LAUNCHPAD_URL='http://applaunchpad-frontend.applaunchpad-frontend.svc.cluster.local:3000/api/v1alpha'
-ENABLE_ADVANCED_CONFIG='true'
+ENABLE_ADVANCED_ENV_AND_CONFIGMAP='true'
+ENABLE_ADVANCED_NFS='true'
+ENABLE_ADVANCED_SHARED_MEMORY='true'
 ```
 
 Do not commit real `.env.*.local` secrets.
@@ -87,8 +89,9 @@ rendering are:
 - `METRICS_URL`
 - `STORAGE_LIMIT`
 - `APP_LAUNCHPAD_URL`
-- `ENABLE_ADVANCED_CONFIG`
 - `ENABLE_ADVANCED_ENV_AND_CONFIGMAP`
+- `ENABLE_ADVANCED_NFS`
+- `ENABLE_ADVANCED_SHARED_MEMORY`
 - `ENABLE_PRIVACY_POLICY`
 - `GPU_SCHEDULER_MODE`
 - `STORAGE_DEFAULT`
@@ -181,7 +184,7 @@ kubectl -n devbox-frontend get deploy devbox-frontend -o json | jq -r '
   | select(.name=="devbox-frontend")
   | "envFrom=" + ((.envFrom // []) | map(.secretRef.name) | join(",")),
     (.env[]
-      | select(.name|test("METRICS_URL|STORAGE_LIMIT|APP_LAUNCHPAD_URL|ENABLE_ADVANCED_CONFIG|GPU_SCHEDULER_MODE|REGISTRY_ADDR"))
+      | select(.name|test("METRICS_URL|STORAGE_LIMIT|APP_LAUNCHPAD_URL|ENABLE_ADVANCED_(ENV_AND_CONFIGMAP|NFS|SHARED_MEMORY)|GPU_SCHEDULER_MODE|REGISTRY_ADDR"))
       | .name + "=" + .value)
 '
 ```
@@ -190,9 +193,11 @@ Cluster 70 currently keeps runtime secrets in `devbox-frontend-runtime`. The
 Deployment should load it through `envFrom`, with at least
 `REGISTRY_USER`, `REGISTRY_PASSWORD`, and `DEVBOX_DOMAIN_CHALLENGE_SECRET`.
 
-The create/edit advanced configuration panel is gated by
-`ENABLE_ADVANCED_CONFIG`. It includes environment variables, ConfigMaps, network
-storage, and shared memory. When the UI does not show those sections, first
-confirm the live Deployment has `ENABLE_ADVANCED_CONFIG=true`; the public
+The create/edit advanced configuration panel is composed from independent
+switches: `ENABLE_ADVANCED_ENV_AND_CONFIGMAP` controls environment variables and
+ConfigMaps, `ENABLE_ADVANCED_NFS` controls network storage, and
+`ENABLE_ADVANCED_SHARED_MEMORY` controls shared memory. The advanced tab appears
+when at least one of those switches is `true`. If a section is missing, confirm
+the live Deployment has the matching `ENABLE_ADVANCED_*` env set; the public
 `/api/getEnv` route requires a valid session, so unauthenticated curl returning
 `403` does not prove the env is missing.

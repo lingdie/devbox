@@ -101,7 +101,7 @@ const Basic = () => {
           { title: 'Memory Limit', value: `${(devboxDetail?.memory || 0) / 1024} GiB` }
         ]
       },
-      ...(devboxDetail?.sharedMemory?.enabled
+      ...(env.enableAdvancedSharedMemory === 'true' && devboxDetail?.sharedMemory?.enabled
         ? [
             {
               type: 'double' as const,
@@ -134,6 +134,7 @@ const Basic = () => {
     devboxDetail?.name,
     env.registryAddr,
     env.namespace,
+    env.enableAdvancedSharedMemory,
     sourcePrice?.gpu,
     t
   ]);
@@ -164,9 +165,7 @@ const Basic = () => {
               <div
                 className={cn(
                   'w-full text-sm/5 text-zinc-900',
-                  devboxDetail?.status.value === 'Running' &&
-                    sshPortReady &&
-                    'hover:text-blue-500'
+                  devboxDetail?.status.value === 'Running' && sshPortReady && 'hover:text-blue-500'
                 )}
               >
                 {devboxDetail?.status.value === 'Running' && sshPortReady ? (

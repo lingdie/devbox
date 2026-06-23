@@ -41,7 +41,9 @@ export interface Env {
   enableImportFeature: string;
   enableWebideFeature: string;
   enabledIDEs: string;
-  enableAdvancedConfig: string;
+  enableAdvancedEnvAndConfigmap: string;
+  enableAdvancedNfs: string;
+  enableAdvancedSharedMemory: string;
   cpuSlideMarkList: string;
   memorySlideMarkList: string;
   nfsStorageClassName: string;
