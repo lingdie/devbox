@@ -143,6 +143,13 @@ reuse platform helpers for cluster-derived settings. For Node TLS behavior, use
 `read_cert_tls_reject_unauthorized` rather than reimplementing `CERT_MODE`
 parsing in the app script.
 
+The v2 frontend runner image also serves `devbox-frontend-init`. The final image
+must include `/app/node_modules/.bin/prisma`, `prisma/schema.prisma`, and
+`prisma/migrations`; `v2/frontend/Dockerfile` checks these during image build.
+The init container first runs a `psql "$DATABASE_URL" ... "SELECT 1;"` probe so
+missing databases or broken connection strings fail before Prisma migration
+commands run.
+
 When `frontend.env.enableWebideFeature` is enabled, the chart renders the
 `devbox-startup` ConfigMap. The startup script uses `wget`, and the controller
 pod template includes a `checksum/devbox-startup` annotation so ConfigMap

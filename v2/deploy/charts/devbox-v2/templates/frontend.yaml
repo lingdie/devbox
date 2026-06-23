@@ -60,6 +60,7 @@ spec:
         - |-
           cd /app
           export PATH="/app/node_modules/.bin:$PATH"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tAc "SELECT 1;" >/dev/null
           MIGRATION="20260125094114_add_template_repository_kind"
           HAS_MIGRATION=$(psql "$DATABASE_URL" -tAc "SELECT 1 FROM _prisma_migrations WHERE migration_name='${MIGRATION}' AND rolled_back_at IS NULL LIMIT 1;")
           if [ "$HAS_MIGRATION" = "1" ]; then
