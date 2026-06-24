@@ -302,7 +302,7 @@ const IDEButton = memo(
                                 className={cn(
                                   index === 0 ? 'w-[140px]' : 'w-[80px]',
                                   'text-zinc-600',
-                                  index === 0 && 'pr-1 pl-2',
+                                  index === 0 && 'pl-2 pr-1',
                                   index === 1 && 'pr-2 text-zinc-600',
                                   selectedIDE === option.value && 'text-zinc-900'
                                 )}
@@ -318,7 +318,7 @@ const IDEButton = memo(
                                     alt={option.value}
                                     src={`/images/ide/${option.value}.svg`}
                                   />
-                                  <span className="text-sm whitespace-nowrap">
+                                  <span className="whitespace-nowrap text-sm">
                                     {option.menuLabel}
                                   </span>
                                   {selectedIDE === option.value && (
@@ -365,7 +365,7 @@ const IDEButton = memo(
                 )}
                 {/* right column */}
                 {showRightColumn && (
-                  <div className="h-20 w-[230px] space-y-1">
+                  <div className="w-[230px] space-y-1">
                     {rightColumnItems.map((item) =>
                       item.group ? (
                         <div key={item.value} className="flex gap-1">
@@ -374,7 +374,7 @@ const IDEButton = memo(
                               <DropdownMenuItem
                                 className={cn(
                                   'w-[110px] text-zinc-600',
-                                  index === 0 && 'pr-1 pl-2',
+                                  index === 0 && 'pl-2 pr-1',
                                   index === 1 && 'pr-2 text-zinc-600',
                                   selectedIDE === option.value && 'text-zinc-900'
                                 )}
