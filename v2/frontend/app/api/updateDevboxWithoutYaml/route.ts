@@ -7,6 +7,7 @@ import { jsonRes } from '@/services/backend/response';
 import { authSession } from '@/services/backend/auth';
 import { getK8s } from '@/services/backend/kubernetes';
 import type { DevboxEditTypeV2, DevboxKindsType } from '@/types/devbox';
+import { splitCreateActionsByPatchDependency } from '@/utils/devboxUpdateOrder';
 import { generateYamlList } from '@/utils/json2Yaml';
 import { preserveExistingRuntimeClassName } from '@/utils/runtimeClassName';
 import { patchYamlList } from '@/utils/tools';
@@ -228,6 +229,23 @@ export async function POST(req: NextRequest) {
       }
     };
 
+    const { prePatchCreateActions, postPatchCreateActions } =
+      splitCreateActionsByPatchDependency(patch);
+
+    // create Devbox dependencies first so the CR never references missing volumes/configs.
+    const prePatchCreateYamlList = prePatchCreateActions
+      .map((item) => {
+        const cr = crMap[item.kind];
+        if (!cr) {
+          return;
+        }
+        return item.value;
+      })
+      .filter((item): item is string => !!item);
+    if (prePatchCreateYamlList.length > 0) {
+      await applyYamlList(prePatchCreateYamlList, 'create');
+    }
+
     // patch
     await Promise.all(
       patch.map((item) => {
@@ -240,17 +258,19 @@ export async function POST(req: NextRequest) {
       })
     );
 
-    // create
-    const createYamlList = patch
+    // create resources that may depend on patched Service/Devbox state.
+    const createYamlList = postPatchCreateActions
       .map((item) => {
         const cr = crMap[item.kind];
-        if (!cr || item.type !== 'create') {
+        if (!cr) {
           return;
         }
         return item.value;
       })
-      .filter((item) => item);
-    await applyYamlList(createYamlList as string[], 'create');
+      .filter((item): item is string => !!item);
+    if (createYamlList.length > 0) {
+      await applyYamlList(createYamlList, 'create');
+    }
 
     // delete
     await Promise.all(
