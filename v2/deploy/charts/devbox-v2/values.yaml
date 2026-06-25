@@ -163,6 +163,9 @@ httpgate:
   tolerations:
     - operator: Exists
 
+server:
+  enabled: false
+
 sshgate:
   enabled: true
   fullnameOverride: sshgate

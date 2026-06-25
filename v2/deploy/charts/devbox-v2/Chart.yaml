@@ -13,3 +13,7 @@ dependencies:
     version: 0.1.0
     repository: file://charts/sshgate
     condition: sshgate.enabled
+  - name: server
+    version: 0.1.0
+    repository: file://charts/server
+    condition: server.enabled

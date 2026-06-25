@@ -1,0 +1,59 @@
+{{- if .Values.ingress.api.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "server.fullname" . }}-api
+  labels:
+    {{- include "server.labels" . | nindent 4 }}
+  annotations:
+    {{- with .Values.ingress.api.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.api.className | quote }}
+  rules:
+  - host: {{ .Values.ingress.api.host | quote }}
+    http:
+      paths:
+      - pathType: Prefix
+        path: /
+        backend:
+          service:
+            name: {{ include "server.fullname" . }}
+            port:
+              number: {{ .Values.service.apiPort }}
+  {{- with .Values.ingress.api.tls }}
+  tls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}
+{{- if .Values.ingress.gateway.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "server.fullname" . }}-gateway
+  labels:
+    {{- include "server.labels" . | nindent 4 }}
+  annotations:
+    {{- with .Values.ingress.gateway.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.gateway.className | quote }}
+  rules:
+  - host: {{ .Values.ingress.gateway.host | quote }}
+    http:
+      paths:
+      - pathType: Prefix
+        path: {{ .Values.config.gateway.pathPrefix | quote }}
+        backend:
+          service:
+            name: {{ include "server.fullname" . }}
+            port:
+              number: {{ .Values.service.gatewayPort }}
+  {{- with .Values.ingress.gateway.tls }}
+  tls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}
