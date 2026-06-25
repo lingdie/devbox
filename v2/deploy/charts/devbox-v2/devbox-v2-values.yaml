@@ -7,6 +7,7 @@ controller:
 #  image:
 #    repository: ghcr.io/sealos-apps/devbox-v2-controller
 #    tag: v5.1.2-rc6-alpha4
+#    pullPolicy: IfNotPresent
   manager:
     resources:
       limits:
@@ -37,6 +38,9 @@ controller:
       requests:
         cpu: 100m
         memory: 640Mi
+  monitoring:
+    enabled: true
+    releaseLabel: prometheus
   runtime:
     enableS6Image: false
     enableCACert: false
@@ -46,6 +50,12 @@ controller:
       enabled: true
       name: devbox-runtime
       handler: devbox-runc
+    stargz:
+      enabled: false
+      name: devbox-stargz-runtime
+      handler: devbox-stargz-runc
+  defaultUserRoleBinding:
+    enabled: true
 
 frontend:
   enabled: true
@@ -70,6 +80,7 @@ frontend:
     documentUrlEn: https://sealos.io/docs/overview/intro
     privacyUrlZh: https://sealos.run/docs/msa/privacy-policy
     privacyUrlEn: https://sealos.io/docs/msa/privacy-policy
+    enablePrivacyPolicy: "true"
     sshDomain: ""
     ingressSecret: ""
     devboxAffinityEnable: "true"
@@ -83,12 +94,12 @@ frontend:
     squashEnable: "false"
     retagSvcUrl: ""
     enableImportFeature: "true"
-    enableWebideFeature: "false"
+    enableWebideFeature: "true"
     enabledIDEs: ""
     enableAdvancedConfig: "true"
     enableAdvancedEnvAndConfigmap: "true"
     enableAdvancedNfs: "false"
-    enableAdvancedSharedMemory: "false"
+    enableAdvancedSharedMemory: "true"
     cpuSlideMarkList: "2,4,8,16,32"
     memorySlideMarkList: "4,8,16,32,64"
     storageLimit: 20Gi
@@ -99,41 +110,46 @@ frontend:
     webidePort: "9999"
     customScripts: ""
 
-httpgate:
+app:
   enabled: true
-  fullnameOverride: httpgate
-  # Priority class name for pod scheduling priority
-  # system-node-critical ensures the pod has high priority and is less likely to be evicted
-  priorityClassName: system-node-critical
+  namespace: "app-system"
+  name: devbox
+  appBrandName: DevBox
+  displayType: normal
+  type: iframe
 
-  # Update strategy for DaemonSet
-  updateStrategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxUnavailable: 1
-  resources:
-    limits:
-      cpu: 1
-      memory: 1Gi
-    requests:
-      cpu: 100m
-      memory: 100Mi
-
-#  image:
-#    repository: ghcr.io/sealos-apps/devbox-v2-httpgate
-#    tag: latest
-#    pullPolicy: IfNotPresent
-  tolerations:
-    - operator: Exists
+httpgate:
+  enabled: false
 
 sshgate:
   enabled: true
-  fullnameOverride: sshgate
-  updateStrategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxUnavailable: 1
-  priorityClassName: system-node-critical
+#  image: ghcr.io/sealos-apps/devbox-v2-sshgate:latest
+  imagePullPolicy: IfNotPresent
+
+  # SSH port exposed on the host (hostPort)
+  # The gateway listens on this port on each node
+  sshPort: 2222
+
+  # Proxy Protocol configuration
+  # When enabled, the gateway will parse PROXY protocol headers from load balancers
+  proxyProtocol:
+    # Enable PROXY protocol support
+    enabled: false
+    # Trusted source CIDRs (load balancer IPs)
+    # If empty, all sources are trusted when proxyProtocol is enabled
+    # Example: ["10.0.0.0/8", "172.16.0.0/12"]
+    trustedCIDRs: [ ]
+    # Skip CIDRs - connections from these IPs bypass PROXY protocol parsing
+    # Useful for Kubernetes pod-to-pod traffic
+    # Example: ["10.244.0.0/16"]
+    skipCIDRs: [ ]
+
+  # Additional environment variables
+  # These will be added to the ConfigMap and injected into the pods
+  env: { }
+    # Example:
+  # LOG_LEVEL: "debug"
+  # CUSTOM_VAR: "value"
   resources:
     limits:
       cpu: 1
@@ -141,8 +157,21 @@ sshgate:
     requests:
       cpu: 100m
       memory: 100Mi
-#  image: ghcr.io/sealos-apps/devbox-v2-sshgate:latest
-  tolerations:
-    - operator: Exists
+  # Node selector for DaemonSet scheduling
+  # Example: Only run on nodes with specific label
+  # nodeSelector:
+  #   role: gateway
+  nodeSelector: { }
+  # Tolerations for DaemonSet scheduling
+  # Example: Run on master nodes
+  # tolerations:
+  # - key: node-role.kubernetes.io/master
+  #   effect: NoSchedule
+  tolerations: [ ]
+  # Affinity rules for DaemonSet scheduling
+  affinity: { }
+  # Priority class name for pod scheduling priority
+  # system-node-critical ensures the pod has high priority and is less likely to be evicted
+  priorityClassName: system-node-critical
 
 extraManifests: []
