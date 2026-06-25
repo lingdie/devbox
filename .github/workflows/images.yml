@@ -184,34 +184,34 @@ jobs:
             context: v2/frontend
             arch: arm64
             runner: namespace-profile-sealos-apps-arm64
-          - name: v2-server
-            image_name: devbox-v2-server
-            dockerfile: v2/server/Dockerfile
-            context: v2/server
-            build_contexts: |
-              controller=v2/controller
-            arch: amd64
-            runner: namespace-profile-sealos-apps-amd64
-          - name: v2-server
-            image_name: devbox-v2-server
-            dockerfile: v2/server/Dockerfile
-            context: v2/server
-            build_contexts: |
-              controller=v2/controller
-            arch: arm64
-            runner: namespace-profile-sealos-apps-arm64
-          - name: v2-httpgate
-            image_name: devbox-v2-httpgate
-            dockerfile: v2/httpgate/Dockerfile
-            context: v2/httpgate
-            arch: amd64
-            runner: namespace-profile-sealos-apps-amd64
-          - name: v2-httpgate
-            image_name: devbox-v2-httpgate
-            dockerfile: v2/httpgate/Dockerfile
-            context: v2/httpgate
-            arch: arm64
-            runner: namespace-profile-sealos-apps-arm64
+#          - name: v2-server
+#            image_name: devbox-v2-server
+#            dockerfile: v2/server/Dockerfile
+#            context: v2/server
+#            build_contexts: |
+#              controller=v2/controller
+#            arch: amd64
+#            runner: namespace-profile-sealos-apps-amd64
+#          - name: v2-server
+#            image_name: devbox-v2-server
+#            dockerfile: v2/server/Dockerfile
+#            context: v2/server
+#            build_contexts: |
+#              controller=v2/controller
+#            arch: arm64
+#            runner: namespace-profile-sealos-apps-arm64
+#          - name: v2-httpgate
+#            image_name: devbox-v2-httpgate
+#            dockerfile: v2/httpgate/Dockerfile
+#            context: v2/httpgate
+#            arch: amd64
+#            runner: namespace-profile-sealos-apps-amd64
+#          - name: v2-httpgate
+#            image_name: devbox-v2-httpgate
+#            dockerfile: v2/httpgate/Dockerfile
+#            context: v2/httpgate
+#            arch: arm64
+#            runner: namespace-profile-sealos-apps-arm64
           - name: v2-sshgate
             image_name: devbox-v2-sshgate
             dockerfile: v2/sshgate/Dockerfile
