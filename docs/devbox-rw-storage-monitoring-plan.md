@@ -12,7 +12,7 @@
 - 复用现有 commit-worker DaemonSet，不新增独立采集组件。
 - 暴露 Prometheus 格式 metrics，供 VictoriaMetrics 采集。
 - 通过 `VMServiceScrape` 接入线上 vmagent。
-- 支持按 namespace、devbox、contentID、node、snapshotter 查询。
+- 支持按 namespace、devbox、node、snapshotter 查询。
 - 输出已用字节数、存储限制、使用率、最近采集时间、实时采集状态和采集错误。
 - Devbox stopped 后不继续查询本地 LV/snapshot，但保留最后一次成功采集值供展示。
 - 本阶段只做后端/controller 与部署清单改造，不修改前端代码。
@@ -101,8 +101,6 @@ Devbox.status.commitRecords[Devbox.status.contentID].node == NODE_NAME
 - Devbox 未被删除。
 - Devbox 当前处于可观测状态：
   - `spec.state == Running`
-  - 或 `status.state == Running`
-  - 或 `status.state == Pending`
 - Devbox 有当前 `status.contentID`。
 - 当前 contentID 对应的 commit record 存在。
 - commit record 中记录的 node 等于当前 commit-worker 所在节点。
@@ -117,6 +115,8 @@ node
 snapshotter
 storageLimit
 ```
+
+`contentID` 用于内部定位 containerd snapshot，不作为对外 metrics label，避免 Devbox 状态切换或 release 产生新 content record 时造成高基数时间序列。
 
 ### snapshot 定位
 
@@ -146,17 +146,19 @@ snapshotService.Usage(ctx, snapshotName)
 
 如果底层 snapshotter 使用 LV 或 thin device，具体映射由 snapshotter 内部负责，采集器不直接解析 LV 名称。
 
-### stopped 状态处理
+### 非 Running 状态处理
 
-Devbox 进入稳定 stopped 状态后，采集器不再把它放入实时采集目标，因此不会继续调用 containerd snapshotter `Walk()` 或 `Usage()` 查询本机 LV/RW 层。
+当 Devbox 的期望状态 `spec.state` 不是 `Running` 时，采集器不再把它放入实时采集目标，因此不会继续调用 containerd snapshotter `Walk()` 或 `Usage()` 查询本机 LV/RW 层。
 
-为了支持前端展示“停止前最后一次用量”，采集器会把本节点仍拥有 current content record 的 stopped Devbox 放入保留目标：
+这包括 `Paused`、`Stopped`、`Shutdown`，也包括状态同步窗口中 `spec.state=Paused/Stopped/Shutdown` 但 `status.state` 仍然是 `Running` 或 `Pending` 的情况。此时 snapshot/LV 可能已经被控制器或节点本地提交流程释放，继续实时采集会把预期内的清理误记为 `snapshot_not_found` 采集错误。
+
+为了支持前端展示“暂停/停止/关机前最后一次用量”，采集器会把本节点仍拥有 current content record 的非 Running Devbox 放入保留目标：
 
 - `devbox_rw_storage_used_bytes`、`devbox_rw_storage_limit_bytes`、`devbox_rw_storage_usage_ratio` 保留最后一次成功采集值。
 - `devbox_rw_storage_last_collect_timestamp_seconds` 保留最后一次成功采集时间。
 - `devbox_rw_storage_collect_active` 设置为 `0`，表示该 Devbox 当前不是实时采集对象，展示值是最后一次成功采集值。
 
-如果 Devbox 从未成功采集过就处于 stopped 状态，可能只有 `devbox_rw_storage_collect_active = 0`，而没有 used/limit/ratio/timestamp 样本。查询端需要把这种情况当作“暂无历史采集值”处理。
+如果 Devbox 从未成功采集过就进入非 Running 状态，可能只有 `devbox_rw_storage_collect_active = 0`，而没有 used/limit/ratio/timestamp 样本。查询端需要把这种情况当作“暂无历史采集值”处理。
 
 当 Devbox 删除、current content record 缺失，或 current content record 所在节点不再是当前 commit-worker 节点时，该 Devbox 的 exporter 进程内指标会被清理。VictoriaMetrics 中已经抓取到的历史样本仍按 VM retention 保留。
 
@@ -181,34 +183,34 @@ devbox_rw_storage_collect_errors_total
 
 - 类型：Gauge
 - 含义：Devbox RW 层已使用字节数；当 `collect_active=0` 时表示最后一次成功采集值
-- labels：`namespace`、`devbox`、`content_id`、`node`、`snapshotter`
+- labels：`namespace`、`devbox`、`node`、`snapshotter`
 
 `devbox_rw_storage_limit_bytes`
 
 - 类型：Gauge
 - 含义：Devbox 配置的 RW 层存储限制，单位字节
-- labels：`namespace`、`devbox`、`content_id`、`node`、`snapshotter`
+- labels：`namespace`、`devbox`、`node`、`snapshotter`
 
 `devbox_rw_storage_usage_ratio`
 
 - 类型：Gauge
 - 含义：RW 层存储使用率；当 `collect_active=0` 时表示最后一次成功采集值
 - 计算：`used_bytes / limit_bytes`
-- labels：`namespace`、`devbox`、`content_id`、`node`、`snapshotter`
+- labels：`namespace`、`devbox`、`node`、`snapshotter`
 
 `devbox_rw_storage_last_collect_timestamp_seconds`
 
 - 类型：Gauge
 - 含义：最近一次成功采集时间
 - 单位：Unix timestamp seconds
-- labels：`namespace`、`devbox`、`content_id`、`node`、`snapshotter`
+- labels：`namespace`、`devbox`、`node`、`snapshotter`
 
 `devbox_rw_storage_collect_active`
 
 - 类型：Gauge
 - 含义：当前是否为实时采集对象
 - 取值：`1` 表示当前会实时查询本机 snapshot/LV 用量；`0` 表示当前停止实时查询，仅保留最后一次成功采集值
-- labels：`namespace`、`devbox`、`content_id`、`node`、`snapshotter`
+- labels：`namespace`、`devbox`、`node`、`snapshotter`
 
 `devbox_rw_storage_collect_errors_total`
 

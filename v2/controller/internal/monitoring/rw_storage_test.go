@@ -137,6 +137,22 @@ func TestBuildRWStorageTargetsSkipsNonRunningSpecBeforeStatusSync(t *testing.T) 
 	}
 }
 
+func TestRWStorageMetricKeyDoesNotIncludeContentID(t *testing.T) {
+	first := RWStorageTarget{
+		Namespace:   "default",
+		Devbox:      "same-devbox",
+		ContentID:   "content-a",
+		Node:        "node-a",
+		Snapshotter: "devbox",
+	}
+	second := first
+	second.ContentID = "content-b"
+
+	if first.MetricKey() != second.MetricKey() {
+		t.Fatalf("MetricKey changed after ContentID changed: first=%#v second=%#v", first.MetricKey(), second.MetricKey())
+	}
+}
+
 func TestBuildRWStorageTargetSetsRetainsStoppedWithoutCollecting(t *testing.T) {
 	scheme := runtime.NewScheme()
 	if err := v1alpha2.AddToScheme(scheme); err != nil {
@@ -538,7 +554,6 @@ func targetKey(name string) RWStorageMetricKey {
 	return RWStorageMetricKey{
 		Namespace:   "default",
 		Devbox:      name,
-		ContentID:   "content-" + name,
 		Node:        "node-a",
 		Snapshotter: "devbox",
 	}
