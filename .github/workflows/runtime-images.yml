@@ -1,12 +1,6 @@
 name: Runtime Images
 
 on:
-  pull_request:
-    branches:
-      - main
-    paths:
-      - runtime/**
-      - .github/workflows/runtime-images.yml
   push:
     branches:
       - main

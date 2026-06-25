@@ -21,7 +21,7 @@ controller:
   replicas: 2
   image:
     repository: ghcr.io/sealos-apps/devbox-v2-controller
-    tag: latest
+    tag: v5.1.2-rc6-alpha4
     pullPolicy: IfNotPresent
   manager:
     resources:
@@ -33,7 +33,7 @@ controller:
         memory: 256Mi
   commitWorker:
     enabled: true
-    defaultBaseImage: docker.io/library/alpine:3.23
+    defaultBaseImage: ghcr.io/library/alpine:3.23
     nodeSelector:
       devbox.sealos.io/node: ""
     tolerations:
@@ -56,13 +56,17 @@ controller:
   monitoring:
     enabled: true
     releaseLabel: prometheus
+  runtime:
+    enableS6Image: false
+    enableCACert: false
+    caAddress: http://offline.<domain>/ssl/ca.crt
   runtimeClasses:
     devbox:
       enabled: true
       name: devbox-runtime
       handler: devbox-runc
     stargz:
-      enabled: true
+      enabled: false
       name: devbox-stargz-runtime
       handler: devbox-stargz-runc
   defaultUserRoleBinding:
@@ -73,11 +77,11 @@ frontend:
   replicas: 1
   image:
     repository: ghcr.io/sealos-apps/devbox-v2-frontend
-    tag: latest
+    tag: v5.1.2-rc6-alpha4
     pullPolicy: Always
   initImage:
     repository: ghcr.io/sealos-apps/devbox-v2-frontend
-    tag: latest
+    tag: v5.1.2-rc6-alpha4
     pullPolicy: Always
   runtimeSecret:
     enabled: true
@@ -92,7 +96,6 @@ frontend:
       cpu: 100m
       memory: 128Mi
   env:
-    appBrandName: DevBox
     documentUrlZh: https://sealos.run/docs/overview/intro
     documentUrlEn: https://sealos.io/docs/overview/intro
     privacyUrlZh: https://sealos.run/docs/msa/privacy-policy
@@ -114,6 +117,7 @@ frontend:
     enableImportFeature: "true"
     enableWebideFeature: "true"
     enabledIDEs: ""
+    enableAdvancedConfig: "true"
     enableAdvancedEnvAndConfigmap: "true"
     enableAdvancedNfs: "true"
     enableAdvancedSharedMemory: "true"
@@ -125,7 +129,7 @@ frontend:
     nfsStorageClassName: nfs-csi
     nfsMaxSize: "1000"
     webidePort: "9999"
-    customScripts: "[]"
+    customScripts: ""
 
 ingress:
   enabled: true
@@ -136,30 +140,12 @@ app:
   enabled: true
   namespace: "app-system"
   name: devbox
+  appBrandName: DevBox
   displayType: normal
   type: iframe
 
-server:
-  enabled: true
-  fullnameOverride: devbox-server
-  image:
-    repository: ghcr.io/sealos-apps/devbox-v2-server
-    tag: latest
-    pullPolicy: IfNotPresent
-  auth:
-    jwtSigningKey: ""
-  config:
-    ssh:
-      host: ""
-    gateway:
-      domain: ""
-    devbox:
-      createDefaults:
-        storageLimit: 20Gi
-        runtimeClassName: devbox-runtime
-
 httpgate:
-  enabled: true
+  enabled: false
   fullnameOverride: httpgate
   image:
     repository: ghcr.io/sealos-apps/devbox-v2-httpgate

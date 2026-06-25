@@ -190,9 +190,11 @@ spec:
         - mountPath: /var/lib/containerd
           mountPropagation: Bidirectional
           name: containerd-dir
+        {{- if .Values.controller.runtimeClasses.stargz.enabled }}
         - mountPath: /var/lib/containerd-stargz-grpc
           mountPropagation: Bidirectional
           name: stargz-dir
+        {{- end }}
         - mountPath: /etc/containerd/certs.d
           name: hosts-dir
         - mountPath: /tmp
@@ -226,10 +228,12 @@ spec:
           path: /var/lib/containerd
           type: Directory
         name: containerd-dir
+      {{- if .Values.controller.runtimeClasses.stargz.enabled }}
       - hostPath:
           path: /var/lib/containerd-stargz-grpc
           type: DirectoryOrCreate
         name: stargz-dir
+      {{- end }}
       - hostPath:
           path: /etc/containerd/certs.d
           type: Directory

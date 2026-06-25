@@ -1,0 +1,9 @@
+dependencies:
+- name: httpgate
+  repository: file://charts/httpgate
+  version: 0.1.0
+- name: sshgate
+  repository: file://charts/sshgate
+  version: 0.1.0
+digest: sha256:fce509a011c1ce8a751ae171fa1ce78168ea3ecf3c87c77c69435c7135d8ac7a
+generated: "2026-06-18T17:43:36.233214+08:00"

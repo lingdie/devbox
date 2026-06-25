@@ -6,7 +6,7 @@ controller:
   replicas: 2
 #  image:
 #    repository: ghcr.io/sealos-apps/devbox-v2-controller
-#    tag: latest
+#    tag: v5.1.2-rc6-alpha4
   manager:
     resources:
       limits:
@@ -17,7 +17,7 @@ controller:
         memory: 256Mi
   commitWorker:
     enabled: true
-    defaultBaseImage: docker.io/library/alpine:3.23
+    defaultBaseImage: ghcr.io/library/alpine:3.23
     nodeSelector:
       devbox.sealos.io/node: ""
     tolerations:
@@ -37,26 +37,26 @@ controller:
       requests:
         cpu: 100m
         memory: 640Mi
+  runtime:
+    enableS6Image: false
+    enableCACert: false
+    caAddress: http://offline.<domain>/ssl/ca.crt
   runtimeClasses:
     devbox:
       enabled: true
       name: devbox-runtime
       handler: devbox-runc
-    stargz:
-      enabled: true
-      name: devbox-stargz-runtime
-      handler: devbox-stargz-runc
 
 frontend:
   enabled: true
   replicas: 1
 #  image:
 #    repository: ghcr.io/sealos-apps/devbox-v2-frontend
-#    tag: latest
+#    tag: v5.1.2-rc6-alpha4
 #    pullPolicy: Always
 #  initImage:
 #    repository: ghcr.io/sealos-apps/devbox-v2-frontend
-#    tag: latest
+#    tag: v5.1.2-rc6-alpha4
 #    pullPolicy: Always
   resources:
     limits:
@@ -66,12 +66,10 @@ frontend:
       cpu: 100m
       memory: 128Mi
   env:
-    appBrandName: DevBox
     documentUrlZh: https://sealos.run/docs/overview/intro
     documentUrlEn: https://sealos.io/docs/overview/intro
     privacyUrlZh: https://sealos.run/docs/msa/privacy-policy
     privacyUrlEn: https://sealos.io/docs/msa/privacy-policy
-    enablePrivacyPolicy: "true"
     sshDomain: ""
     ingressSecret: ""
     devboxAffinityEnable: "true"
@@ -87,6 +85,7 @@ frontend:
     enableImportFeature: "true"
     enableWebideFeature: "false"
     enabledIDEs: ""
+    enableAdvancedConfig: "true"
     enableAdvancedEnvAndConfigmap: "true"
     enableAdvancedNfs: "false"
     enableAdvancedSharedMemory: "false"
@@ -98,49 +97,7 @@ frontend:
     nfsStorageClassName: nfs-csi
     nfsMaxSize: "1000"
     webidePort: "9999"
-    customScripts: "[]"
-
-server:
-  replicaCount: 1
-  resources:
-    requests:
-      cpu: 100m
-      memory: 128Mi
-    limits:
-      cpu: 1
-      memory: 512Mi
-  enabled: true
-  fullnameOverride: devbox-server
-  config:
-    server:
-      logLevel: info
-      lifecycleResyncInterval: 30m
-    ssh:
-      user: devbox
-#      host: ""
-      port: 2233
-      privateKeySecretKey: SEALOS_DEVBOX_PRIVATE_KEY
-#    gateway:
-#      domain: ""
-#      pathPrefix: /codex
-#      port: 1317
-#      codeServer:
-#        pathPrefix: /code-server
-#        port: 1318
-    devbox:
-      createDefaults:
-        image: ghcr.io/labring-actions/devbox-runtime-images/python-3.12:2026-5-stable-zh-cn
-        storageLimit: 20Gi
-        runtimeClassName: devbox-runtime
-        resource:
-          cpu: 200m
-          memory: 512Mi
-#  image:
-#    repository: ghcr.io/sealos-apps/devbox-v2-server
-#    tag: latest
-#    pullPolicy: IfNotPresent
-  auth:
-    jwtSigningKey: ""
+    customScripts: ""
 
 httpgate:
   enabled: true

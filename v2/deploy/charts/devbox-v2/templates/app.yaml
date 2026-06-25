@@ -1,5 +1,5 @@
 {{- if and .Values.frontend.enabled .Values.app.enabled }}
-{{- $appBrandName := default "DevBox" .Values.frontend.env.appBrandName }}
+{{- $appBrandName := default "DevBox" .Values.app.appBrandName }}
 apiVersion: app.sealos.io/v1
 kind: App
 metadata:

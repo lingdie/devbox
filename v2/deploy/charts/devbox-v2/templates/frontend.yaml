@@ -60,7 +60,6 @@ spec:
         - |-
           cd /app
           export PATH="/app/node_modules/.bin:$PATH"
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tAc "SELECT 1;" >/dev/null
           MIGRATION="20260125094114_add_template_repository_kind"
           HAS_MIGRATION=$(psql "$DATABASE_URL" -tAc "SELECT 1 FROM _prisma_migrations WHERE migration_name='${MIGRATION}' AND rolled_back_at IS NULL LIMIT 1;")
           if [ "$HAS_MIGRATION" = "1" ]; then
@@ -83,7 +82,7 @@ spec:
         - name: NODE_TLS_REJECT_UNAUTHORIZED
           value: {{ .Values.platform.tlsRejectUnauthorized | quote }}
         - name: APP_BRAND_NAME
-          value: {{ default "DevBox" .Values.frontend.env.appBrandName | quote }}
+          value: {{ default "DevBox" .Values.app.appBrandName | quote }}
         - name: DOCUMENT_URL_ZH
           value: {{ .Values.frontend.env.documentUrlZh | quote }}
         - name: DOCUMENT_URL_EN
@@ -148,6 +147,8 @@ spec:
           value: {{ .Values.frontend.env.enableWebideFeature | quote }}
         - name: ENABLED_IDES
           value: {{ .Values.frontend.env.enabledIDEs | quote }}
+        - name: ENABLE_ADVANCED_CONFIG
+          value: {{ .Values.frontend.env.enableAdvancedConfig | quote }}
         - name: ENABLE_ADVANCED_ENV_AND_CONFIGMAP
           value: {{ .Values.frontend.env.enableAdvancedEnvAndConfigmap | quote }}
         - name: ENABLE_ADVANCED_NFS
@@ -173,7 +174,7 @@ spec:
         - name: WEBIDE_PORT
           value: {{ .Values.frontend.env.webidePort | quote }}
         - name: CUSTOM_SCRIPTS
-          value: {{ .Values.frontend.env.customScripts | default "[]" | quote }}
+          value: {{ .Values.frontend.env.customScripts | quote }}
         - name: GPU_SCHEDULER_MODE
           value: {{ .Values.frontend.env.gpuSchedulerMode | quote }}
         securityContext:
