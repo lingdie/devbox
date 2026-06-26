@@ -31,7 +31,7 @@ import {
 } from '../constants/devbox';
 import { cpuFormatToM, memoryFormatToMi } from '@labring/sealos-shared-sdk';
 import { getDevboxStorageDiagnostic } from '@/utils/devboxDiagnostics';
-import { resolveSSHPort } from '@/utils/ssh';
+import { resolveSSHPort, SSHGATE_PORT_ENV } from '@/utils/ssh';
 import { normalizeStorageLimit } from '@/utils/storageLimit';
 
 const toDevboxStatusEnum = (state?: string): DevboxStatusEnum =>
@@ -124,7 +124,11 @@ export const adaptDevboxListItemV2 = (
     remark: devbox.metadata?.annotations?.[devboxRemarkKey] || '',
     status: getDevboxStatus(devbox.status?.phase), // use devbox.status.phase to get status
     state,
-    sshPort: resolveSSHPort(devbox.spec.network.type, devbox.status?.network.nodePort),
+    sshPort: resolveSSHPort(
+      devbox.spec.network.type,
+      devbox.status?.network.nodePort,
+      process.env[SSHGATE_PORT_ENV]
+    ),
     createTime: devbox.metadata.creationTimestamp,
     cpu: cpuFormatToM(devbox.spec.resource.cpu),
     memory: memoryFormatToMi(devbox.spec.resource.memory),
@@ -240,7 +244,11 @@ export const adaptDevboxDetailV2 = (
     iconId: template.templateRepository.iconId || '',
     status,
     state,
-    sshPort: resolveSSHPort(devbox.spec.network.type, devbox.status?.network.nodePort),
+    sshPort: resolveSSHPort(
+      devbox.spec.network.type,
+      devbox.status?.network.nodePort,
+      process.env[SSHGATE_PORT_ENV]
+    ),
     isPause: devbox.status?.phase === 'Stopped' || devbox.status?.phase === 'Shutdown',
     createTime: devbox.metadata.creationTimestamp,
     cpu: cpuFormatToM(devbox.spec.resource.cpu),

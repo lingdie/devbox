@@ -83,6 +83,9 @@ Common frontend settings include:
 - `ENABLE_ADVANCED_SHARED_MEMORY`; shows shared memory editing and detail display in the v2 frontend
 - `STORAGE_LIMIT`; default v2 DevBox storage capacity, using a positive `Gi`
   value such as `20Gi`
+- `SSHGATE_PORT`; v2 frontend display and SSH connection data use this value for
+  SSHGate networks. The v2 Helm chart writes it from `frontend.env.sshgatePort`
+  when set, otherwise from `sshgate.sshPort`.
 - `CPU_SLIDE_MARK_LIST`, `MEMORY_SLIDE_MARK_LIST`, and
   `STORAGE_SLIDE_MARK_LIST`; comma-separated v2 create-page slider options.
   CPU and memory values are written as cores/Gi numbers, while storage values

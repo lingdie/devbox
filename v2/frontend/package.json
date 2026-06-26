@@ -12,6 +12,7 @@
     "test:slider-marks": "node --test tests/sliderMarks.test.mjs",
     "test:storage-limit": "node --test tests/storageLimit.test.mjs",
     "test:update-order": "node --test tests/devboxUpdateOrder.test.mjs",
+    "test:ssh": "node --test tests/ssh.test.mjs",
     "ts-lint": "tsc --noEmit",
     "gen-client": "prisma generate --schema ./prisma/schema.prisma",
     "postinstall": "pnpm gen-client",

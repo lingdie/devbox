@@ -97,6 +97,8 @@ spec:
           value: {{ .Values.cloudDomain | quote }}
         - name: SSH_DOMAIN
           value: {{ default "" .Values.frontend.env.sshDomain | quote }}
+        - name: SSHGATE_PORT
+          value: {{ default .Values.sshgate.sshPort .Values.frontend.env.sshgatePort | quote }}
         - name: INGRESS_SECRET
           value: {{ default .Values.certSecretName .Values.frontend.env.ingressSecret | quote }}
         - name: REGISTRY_ADDR

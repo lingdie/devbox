@@ -119,6 +119,7 @@ rendering are:
 
 - `METRICS_URL`
 - `STORAGE_LIMIT`
+- `SSHGATE_PORT`
 - `CPU_SLIDE_MARK_LIST`
 - `MEMORY_SLIDE_MARK_LIST`
 - `STORAGE_SLIDE_MARK_LIST`; comma-separated storage slider options in Gi
@@ -134,6 +135,10 @@ rendering are:
   `[{"src":"https://example.com/script.js"}]`. Blank or malformed values are
   treated as no custom scripts by the frontend, and the chart defaults empty
   values to `[]`.
+
+`SSHGATE_PORT` controls the SSH port reported by v2 frontend list/detail/API
+responses for SSHGate networks. Helm renders it from `frontend.env.sshgatePort`
+when that value is set; otherwise it follows `sshgate.sshPort`.
 
 ## Registry Retag Smoke Check
 
@@ -219,7 +224,7 @@ kubectl -n devbox-frontend get deploy devbox-frontend -o json | jq -r '
   | select(.name=="devbox-frontend")
   | "envFrom=" + ((.envFrom // []) | map(.secretRef.name) | join(",")),
     (.env[]
-      | select(.name|test("METRICS_URL|STORAGE_LIMIT|.*_SLIDE_MARK_LIST|APP_LAUNCHPAD_URL|ENABLE_ADVANCED_(ENV_AND_CONFIGMAP|NFS|SHARED_MEMORY)|GPU_SCHEDULER_MODE|REGISTRY_ADDR"))
+      | select(.name|test("METRICS_URL|STORAGE_LIMIT|SSHGATE_PORT|.*_SLIDE_MARK_LIST|APP_LAUNCHPAD_URL|ENABLE_ADVANCED_(ENV_AND_CONFIGMAP|NFS|SHARED_MEMORY)|GPU_SCHEDULER_MODE|REGISTRY_ADDR"))
       | .name + "=" + .value)
 '
 ```

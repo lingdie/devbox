@@ -102,6 +102,8 @@ frontend:
     privacyUrlEn: https://sealos.io/docs/msa/privacy-policy
     enablePrivacyPolicy: "true"
     sshDomain: ""
+    # Leave empty to follow sshgate.sshPort.
+    sshgatePort: ""
     ingressSecret: ""
     devboxAffinityEnable: "true"
     runtimeClassName: devbox-runtime

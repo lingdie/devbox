@@ -14,6 +14,7 @@ import { calculateUptime, parseTemplateConfig } from '@/utils/tools';
 import { UpdateDevboxRequestSchema, DeleteDevboxRequestSchema, nanoid } from './schema';
 import { cpuFormatToM, memoryFormatToMi } from '@labring/sealos-shared-sdk';
 import { buildFallbackTemplateDetail, isValidTemplateID } from '@/utils/devboxTemplate';
+import { resolveSSHGatePort, SSHGATE_PORT_ENV } from '@/utils/ssh';
 
 //need really realtime use force-dynamic
 export const dynamic = 'force-dynamic';
@@ -655,7 +656,7 @@ export async function GET(req: NextRequest, { params }: { params: { name: string
     // Build SSH information
     const sshPort =
       devboxBody.spec.network.type === 'SSHGate'
-        ? 2233
+        ? resolveSSHGatePort(process.env[SSHGATE_PORT_ENV])
         : devboxBody.status?.network?.nodePort || null;
     const base64PrivateKey = secret?.data?.['SEALOS_DEVBOX_PRIVATE_KEY'] as string | undefined;
 
