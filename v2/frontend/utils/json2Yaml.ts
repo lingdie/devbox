@@ -12,15 +12,12 @@ import { DevboxEditTypeV2, json2DevboxData, ProtocolType } from '@/types/devbox'
 import { produce } from 'immer';
 import { nanoid, parseTemplateConfig, str2Num } from './tools';
 import { getUserNamespace } from './user';
+import { normalizeStorageLimit } from './storageLimit';
 
 const getConfigMapFileName = (path: string, fallbackId: string) =>
   path.split('/').filter(Boolean).pop() || `config-${fallbackId}`;
 
-const storageLimitOptions = ['10Gi', '20Gi', '30Gi', '40Gi', '50Gi'];
 const GPU_CORES_DEFAULT = 100;
-
-const normalizeStorageLimit = (storageLimit?: string) =>
-  storageLimitOptions.includes(storageLimit || '') ? storageLimit : '10Gi';
 
 export const json2Devbox = (
   data: Omit<json2DevboxData, 'templateRepositoryUid'>,

@@ -46,6 +46,7 @@ export interface Env {
   enableAdvancedSharedMemory: string;
   cpuSlideMarkList: string;
   memorySlideMarkList: string;
+  storageSlideMarkList: string;
   nfsStorageClassName: string;
   nfsMaxSize: number;
   webIdePort: number;

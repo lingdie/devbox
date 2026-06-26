@@ -110,10 +110,11 @@ const ResourceConfig = z.object({
 });
 
 const StorageLimitSchema = z
-  .enum(['10Gi', '20Gi', '30Gi', '40Gi', '50Gi'])
+  .string()
+  .regex(/^[1-9]\d*Gi$/)
   .optional()
   .openapi({
-    description: 'Storage capacity limit'
+    description: 'Storage capacity limit in Gi, for example 10Gi'
   });
 
 const EnvConfig = z

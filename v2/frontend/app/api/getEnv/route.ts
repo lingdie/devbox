@@ -57,6 +57,8 @@ export async function GET(req: NextRequest) {
           process.env.ENABLE_ADVANCED_SHARED_MEMORY || defaultEnv.enableAdvancedSharedMemory,
         cpuSlideMarkList: process.env.CPU_SLIDE_MARK_LIST || defaultEnv.cpuSlideMarkList,
         memorySlideMarkList: process.env.MEMORY_SLIDE_MARK_LIST || defaultEnv.memorySlideMarkList,
+        storageSlideMarkList:
+          process.env.STORAGE_SLIDE_MARK_LIST || defaultEnv.storageSlideMarkList,
         nfsStorageClassName: process.env.NFS_STORAGE_CLASS_NAME || defaultEnv.nfsStorageClassName,
         nfsMaxSize,
         webIdePort: Number(process.env.WEBIDE_PORT) || defaultEnv.webIdePort

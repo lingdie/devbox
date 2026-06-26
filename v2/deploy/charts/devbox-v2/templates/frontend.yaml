@@ -159,6 +159,8 @@ spec:
           value: {{ .Values.frontend.env.cpuSlideMarkList | quote }}
         - name: MEMORY_SLIDE_MARK_LIST
           value: {{ .Values.frontend.env.memorySlideMarkList | quote }}
+        - name: STORAGE_SLIDE_MARK_LIST
+          value: {{ .Values.frontend.env.storageSlideMarkList | quote }}
         - name: STORAGE_LIMIT
           value: {{ .Values.frontend.env.storageLimit | quote }}
         - name: STORAGE_DEFAULT

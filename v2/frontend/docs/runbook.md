@@ -119,6 +119,10 @@ rendering are:
 
 - `METRICS_URL`
 - `STORAGE_LIMIT`
+- `CPU_SLIDE_MARK_LIST`
+- `MEMORY_SLIDE_MARK_LIST`
+- `STORAGE_SLIDE_MARK_LIST`; comma-separated storage slider options in Gi
+  numbers, for example `10,20,50,100`
 - `APP_LAUNCHPAD_URL`
 - `ENABLE_ADVANCED_ENV_AND_CONFIGMAP`
 - `ENABLE_ADVANCED_NFS`
@@ -215,7 +219,7 @@ kubectl -n devbox-frontend get deploy devbox-frontend -o json | jq -r '
   | select(.name=="devbox-frontend")
   | "envFrom=" + ((.envFrom // []) | map(.secretRef.name) | join(",")),
     (.env[]
-      | select(.name|test("METRICS_URL|STORAGE_LIMIT|APP_LAUNCHPAD_URL|ENABLE_ADVANCED_(ENV_AND_CONFIGMAP|NFS|SHARED_MEMORY)|GPU_SCHEDULER_MODE|REGISTRY_ADDR"))
+      | select(.name|test("METRICS_URL|STORAGE_LIMIT|.*_SLIDE_MARK_LIST|APP_LAUNCHPAD_URL|ENABLE_ADVANCED_(ENV_AND_CONFIGMAP|NFS|SHARED_MEMORY)|GPU_SCHEDULER_MODE|REGISTRY_ADDR"))
       | .name + "=" + .value)
 '
 ```

@@ -123,6 +123,7 @@ frontend:
     enableAdvancedSharedMemory: "true"
     cpuSlideMarkList: "2,4,8,16,32"
     memorySlideMarkList: "4,8,16,32,64"
+    storageSlideMarkList: "10,20,30,40,50"
     storageLimit: 20Gi
     storageDefault: "20"
     domainChallengeSecret: ""

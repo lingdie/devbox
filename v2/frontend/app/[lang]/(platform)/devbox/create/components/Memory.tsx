@@ -6,9 +6,18 @@ import { useFormContext } from 'react-hook-form';
 
 import { DevboxEditTypeV2 } from '@/types/devbox';
 import { useEnvStore } from '@/stores/env';
+import { parseNumericSliderMarks } from '@/utils/sliderMarks';
 
 import { Label } from '@labring/sealos-ui/label';
 import { Slider } from '@labring/sealos-ui/slider';
+
+const fallbackMemorySlideMarkList = [
+  { label: '2', value: 2048 },
+  { label: '4', value: 4096 },
+  { label: '8', value: 8192 },
+  { label: '16', value: 16384 },
+  { label: '32', value: 32768 }
+];
 
 export default function Memory() {
   const t = useTranslations();
@@ -16,29 +25,11 @@ export default function Memory() {
   const { watch, setValue } = useFormContext<DevboxEditTypeV2>();
 
   const MemorySlideMarkList = useMemo(() => {
-    if (!env.memorySlideMarkList) {
-      return [
-        { label: '2', value: 2048 },
-        { label: '4', value: 4096 },
-        { label: '8', value: 8192 },
-        { label: '16', value: 16384 },
-        { label: '32', value: 32768 }
-      ];
-    }
-
-    try {
-      const memoryList = env.memorySlideMarkList.split(',').map(v => Number(v.trim()));
-      return memoryList.map(memory => ({ label: String(memory), value: memory * 1024 }));
-    } catch (error) {
-      console.error('Failed to parse memory list from env:', error);
-      return [
-        { label: '2', value: 2048 },
-        { label: '4', value: 4096 },
-        { label: '8', value: 8192 },
-        { label: '16', value: 16384 },
-        { label: '32', value: 32768 }
-      ];
-    }
+    return parseNumericSliderMarks({
+      raw: env.memorySlideMarkList,
+      fallback: fallbackMemorySlideMarkList,
+      valueScale: 1024
+    });
   }, [env.memorySlideMarkList]);
 
   const currentValue = watch('memory');

@@ -32,11 +32,7 @@ import {
 import { cpuFormatToM, memoryFormatToMi } from '@labring/sealos-shared-sdk';
 import { getDevboxStorageDiagnostic } from '@/utils/devboxDiagnostics';
 import { resolveSSHPort } from '@/utils/ssh';
-
-const storageLimitOptions = ['10Gi', '20Gi', '30Gi', '40Gi', '50Gi'];
-
-const normalizeStorageLimit = (storageLimit?: string) =>
-  storageLimitOptions.includes(storageLimit || '') ? storageLimit : '10Gi';
+import { normalizeStorageLimit } from '@/utils/storageLimit';
 
 const toDevboxStatusEnum = (state?: string): DevboxStatusEnum =>
   Object.values(DevboxStatusEnum).includes(state as DevboxStatusEnum)

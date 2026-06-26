@@ -81,7 +81,13 @@ Common frontend settings include:
 - `ENABLE_ADVANCED_ENV_AND_CONFIGMAP`; shows advanced environment variable and ConfigMap editing in the v2 frontend
 - `ENABLE_ADVANCED_NFS`; shows network storage (NFS PVC) editing in the v2 frontend
 - `ENABLE_ADVANCED_SHARED_MEMORY`; shows shared memory editing and detail display in the v2 frontend
-- `STORAGE_LIMIT`
+- `STORAGE_LIMIT`; default v2 DevBox storage capacity, using a positive `Gi`
+  value such as `20Gi`
+- `CPU_SLIDE_MARK_LIST`, `MEMORY_SLIDE_MARK_LIST`, and
+  `STORAGE_SLIDE_MARK_LIST`; comma-separated v2 create-page slider options.
+  CPU and memory values are written as cores/Gi numbers, while storage values
+  are written as Gi numbers and converted to `storageLimit` values such as
+  `50Gi`.
 - `APP_LAUNCHPAD_URL`
 - `CUSTOM_SCRIPTS`; optional JSON array of Next.js script props. Leave unset or
   use `[]` when no scripts are needed. Both v1 and v2 frontends treat blank or

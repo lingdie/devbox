@@ -9,6 +9,15 @@ import { Slider } from '@labring/sealos-ui/slider';
 
 import { DevboxEditTypeV2 } from '@/types/devbox';
 import { useEnvStore } from '@/stores/env';
+import { parseNumericSliderMarks } from '@/utils/sliderMarks';
+
+const fallbackCpuSlideMarkList = [
+  { label: 1, value: 1000 },
+  { label: 2, value: 2000 },
+  { label: 4, value: 4000 },
+  { label: 8, value: 8000 },
+  { label: 16, value: 16000 }
+];
 
 export default function Cpu() {
   const t = useTranslations();
@@ -16,29 +25,12 @@ export default function Cpu() {
   const { watch, setValue } = useFormContext<DevboxEditTypeV2>();
 
   const CpuSlideMarkList = useMemo(() => {
-    if (!env.cpuSlideMarkList) {
-      return [
-        { label: 1, value: 1000 },
-        { label: 2, value: 2000 },
-        { label: 4, value: 4000 },
-        { label: 8, value: 8000 },
-        { label: 16, value: 16000 }
-      ];
-    }
-
-    try {
-      const cpuList = env.cpuSlideMarkList.split(',').map((v) => Number(v.trim()));
-      return cpuList.map((cpu) => ({ label: cpu, value: cpu * 1000 }));
-    } catch (error) {
-      console.error('Failed to parse CPU list from env:', error);
-      return [
-        { label: 1, value: 1000 },
-        { label: 2, value: 2000 },
-        { label: 4, value: 4000 },
-        { label: 8, value: 8000 },
-        { label: 16, value: 16000 }
-      ];
-    }
+    return parseNumericSliderMarks({
+      raw: env.cpuSlideMarkList,
+      fallback: fallbackCpuSlideMarkList,
+      valueScale: 1000,
+      formatLabel: (value) => value
+    });
   }, [env.cpuSlideMarkList]);
 
   const currentValue = watch('cpu');
