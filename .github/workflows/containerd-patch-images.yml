@@ -1,0 +1,209 @@
+name: Containerd Patch Images
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - v2/containerd/patch/**
+      - .github/workflows/containerd-patch-images.yml
+      - .github/workflows/ci.yml
+      - .github/workflows/images.yml
+      - .github/README-ci.md
+      - README.md
+  push:
+    branches:
+      - main
+    tags:
+      - "*"
+    paths:
+      - v2/containerd/patch/**
+      - .github/workflows/containerd-patch-images.yml
+      - .github/workflows/images.yml
+      - .github/README-ci.md
+      - README.md
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: containerd-patch-images-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAMESPACE: ${{ github.repository_owner }}
+  IMAGE_NAME: devbox-v2-containerd-patch
+  DOCKER_BUILDKIT: "1"
+  DOCKER_CLI_EXPERIMENTAL: enabled
+
+jobs:
+  build:
+    name: Build / containerd-patch / ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: namespace-profile-sealos-apps-amd64
+          - arch: arm64
+            runner: namespace-profile-sealos-apps-arm64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate image metadata
+        id: meta
+        run: |
+          set -euo pipefail
+          SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          if [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
+            SHORT_SHA="$(echo "${{ github.event.pull_request.head.sha }}" | cut -c1-7)"
+            IMAGE_VERSION="pr-${{ github.event.pull_request.number }}-${SHORT_SHA}"
+          else
+            IMAGE_VERSION="${GITHUB_REF_NAME}-${SHORT_SHA}"
+          fi
+          {
+            echo "short_sha=${SHORT_SHA}"
+            echo "image_version=${IMAGE_VERSION}"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: v2/containerd
+          file: v2/containerd/patch/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.image_version }}-${{ matrix.arch }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/${{ env.IMAGE_NAME }}:sha-${{ steps.meta.outputs.short_sha }}-${{ matrix.arch }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.meta.outputs.image_version }}
+            org.opencontainers.image.architecture=${{ matrix.arch }}
+            runnumber=${{ github.run_id }}
+          cache-from: type=gha,scope=containerd-patch-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=containerd-patch-${{ matrix.arch }}
+
+  manifest:
+    name: Publish / containerd-patch manifest
+    runs-on: namespace-profile-sealos-apps-amd64
+    needs:
+      - build
+    if: github.event_name != 'pull_request'
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create multi-arch manifests
+        run: |
+          set -euo pipefail
+          SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          IMAGE_VERSION="${GITHUB_REF_NAME}-${SHORT_SHA}"
+          IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/${IMAGE_NAME}"
+
+          docker manifest create "${IMAGE}:${IMAGE_VERSION}" \
+            "${IMAGE}:${IMAGE_VERSION}-amd64" \
+            "${IMAGE}:${IMAGE_VERSION}-arm64"
+          docker manifest push "${IMAGE}:${IMAGE_VERSION}"
+
+          docker manifest create "${IMAGE}:sha-${SHORT_SHA}" \
+            "${IMAGE}:sha-${SHORT_SHA}-amd64" \
+            "${IMAGE}:sha-${SHORT_SHA}-arm64"
+          docker manifest push "${IMAGE}:sha-${SHORT_SHA}"
+
+          if [[ "${GITHUB_REF_NAME}" == "main" ]]; then
+            docker manifest create "${IMAGE}:latest" \
+              "${IMAGE}:${IMAGE_VERSION}-amd64" \
+              "${IMAGE}:${IMAGE_VERSION}-arm64"
+            docker manifest push "${IMAGE}:latest"
+          else
+            docker manifest create "${IMAGE}:${GITHUB_REF_NAME}" \
+              "${IMAGE}:${IMAGE_VERSION}-amd64" \
+              "${IMAGE}:${IMAGE_VERSION}-arm64"
+            docker manifest push "${IMAGE}:${GITHUB_REF_NAME}"
+          fi
+
+  oss:
+    name: OSS / containerd-patch / ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    needs:
+      - manifest
+    if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: namespace-profile-sealos-apps-amd64
+          - arch: arm64
+            runner: namespace-profile-sealos-apps-arm64
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Save patch image package
+        run: |
+          set -euo pipefail
+          SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          IMAGE_VERSION="${GITHUB_REF_NAME}-${SHORT_SHA}"
+          SOURCE_IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/${IMAGE_NAME}:${IMAGE_VERSION}"
+          PACKAGE_IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/${IMAGE_NAME}:${IMAGE_VERSION}-${{ matrix.arch }}"
+          TAR_BASENAME="devbox-containerd-patch-${SHORT_SHA}-${{ matrix.arch }}"
+          docker pull --platform "linux/${{ matrix.arch }}" "${SOURCE_IMAGE}"
+          docker tag "${SOURCE_IMAGE}" "${PACKAGE_IMAGE}"
+          mkdir -p release-assets
+          docker save "${PACKAGE_IMAGE}" | gzip > "release-assets/${TAR_BASENAME}.tar.gz"
+
+      - name: Install OSS tools
+        run: |
+          set -euo pipefail
+          sudo -v
+          curl -fsSL https://gosspublic.alicdn.com/ossutil/install.sh | sudo bash
+
+      - name: Upload patch image package to OSS
+        env:
+          OSS_ENDPOINT: ${{ secrets.OSS_ENDPOINT }}
+          OSS_ACCESS_KEY_ID: ${{ secrets.OSS_ACCESS_KEY_ID }}
+          OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
+          OSS_BUCKET: ${{ vars.OSS_BUCKET }}
+        run: |
+          set -euo pipefail
+          : "${OSS_ENDPOINT:?OSS_ENDPOINT is required}"
+          : "${OSS_ACCESS_KEY_ID:?OSS_ACCESS_KEY_ID is required}"
+          : "${OSS_ACCESS_KEY_SECRET:?OSS_ACCESS_KEY_SECRET is required}"
+          : "${OSS_BUCKET:?OSS_BUCKET is required}"
+          SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          TAR_BASENAME="devbox-containerd-patch-${SHORT_SHA}-${{ matrix.arch }}"
+          TAR_NAME="release-assets/${TAR_BASENAME}.tar.gz"
+          md5sum "${TAR_NAME}" > "${TAR_NAME}.md5"
+          ossutil64 cp -f -e "${OSS_ENDPOINT}" -i "${OSS_ACCESS_KEY_ID}" -k "${OSS_ACCESS_KEY_SECRET}" \
+            "${TAR_NAME}" \
+            "oss://${OSS_BUCKET}/${TAR_BASENAME}.tar.gz"
+          ossutil64 cp -f -e "${OSS_ENDPOINT}" -i "${OSS_ACCESS_KEY_ID}" -k "${OSS_ACCESS_KEY_SECRET}" \
+            "${TAR_NAME}.md5" \
+            "oss://${OSS_BUCKET}/${TAR_BASENAME}.tar.gz.md5"

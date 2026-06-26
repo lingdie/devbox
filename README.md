@@ -116,6 +116,7 @@ Default image names now follow the new repository naming:
 - `ghcr.io/sealos-apps/devbox-v2-server:latest`
 - `ghcr.io/sealos-apps/devbox-v2-httpgate:latest`
 - `ghcr.io/sealos-apps/devbox-v2-sshgate:latest`
+- `ghcr.io/sealos-apps/devbox-v2-containerd-patch:latest`
 
 You can override these at build or deploy time with `IMG=...` for controllers and `IMG=...` for frontends.
 
@@ -125,6 +126,7 @@ GitHub Actions workflows live under [`.github/workflows`](./.github/workflows) a
 
 - `CI`: validates `v1/v2` controllers, frontends, gateways/services, and the VS Code extension on pull requests and pushes to `main`
 - `Images`: builds and pushes GHCR images on `main` or manual dispatch, and uploads `main` branch v1/v2 cluster plus v1 patch offline image packages to OSS
+- `Containerd Patch Images`: builds the v2 containerd patch image for PRs, publishes it on `main` or tags, and uploads its offline image packages to OSS
 - `Release`: builds release images on pushed tags, publishes a GitHub Release with manifests/binaries/charts, and uploads v1/v2 offline image packages to OSS
 
 Main branch image builds publish immutable branch+commit tags such as
@@ -132,7 +134,7 @@ Main branch image builds publish immutable branch+commit tags such as
 before `sealos registry save`, so cached images are tied to the exact commit
 instead of the mutable `main` tag.
 
-Tagging a release such as `v1.2.3` will publish:
+Tagging a release such as `v1.2.3` publishes the standard release images:
 
 - `ghcr.io/sealos-apps/devbox-v1-controller:v1.2.3`
 - `ghcr.io/sealos-apps/devbox-v1-frontend:v1.2.3`
@@ -145,6 +147,11 @@ Tagging a release such as `v1.2.3` will publish:
 - `ghcr.io/sealos-apps/devbox-v2-sshgate:v1.2.3`
 - `ghcr.io/sealos-apps/devbox-v2-cluster:v1.2.3`
 
+The `Containerd Patch Images` workflow also publishes the independent patch
+image for the same tag:
+
+- `ghcr.io/sealos-apps/devbox-v2-containerd-patch:v1.2.3`
+
 The release workflow also uploads controller manifest bundles generated from:
 
 - `v1/controller`
@@ -155,6 +162,7 @@ Large offline image packages are not attached to GitHub Releases. They are uploa
 - `ci/main/<short_sha>/devbox-v1-cluster-main-<short_sha>-<arch>.tar`
 - `ci/main/<short_sha>/devbox-v2-cluster-main-<short_sha>-<arch>.tar`
 - `ci/main/<short_sha>/devbox-v1-cri-shim-patch-main-<short_sha>-<arch>.tar`
+- `devbox-containerd-patch-<short_sha>-<arch>.tar.gz`
 - `release/<tag>/devbox-v1-cluster-<tag>-<arch>.tar`
 - `release/<tag>/devbox-v2-cluster-<tag>-<arch>.tar`
 - `release/<tag>/devbox-v1-cri-shim-patch-<tag>-<arch>.tar`

@@ -29,12 +29,21 @@ This repository publishes CI artifacts and container images from `github.com/sea
   and uploads generated controller manifests, `v1-cri-shim` and `v2-server`
   binaries, plus the v2 deploy chart.
   The release flow keeps large offline image packages out of GitHub Release assets and uploads them to OSS instead.
+- `Containerd Patch Images`
+  Builds the v2 containerd patch image on patch-scoped pull requests, publishes
+  `ghcr.io/sealos-apps/devbox-v2-containerd-patch` tags on `main` and release
+  tags, and uploads compressed patch image packages directly under
+  `oss://${OSS_BUCKET}`.
 
 ## Trigger Rules
 
 - Pull requests: run `CI`
+- Pull requests that only change `v2/containerd/patch`, its workflow, CI/Image
+  routing, or release docs skip business CI and run `Containerd Patch Images`
 - Push to `main`: run `CI` and `Images`
-- Push tag: run `Release`, including release image builds
+- Push to `main` with only v2 containerd patch changes skips `Images` and runs
+  `Containerd Patch Images`
+- Push tag: run `Release`, including release image builds, and `Containerd Patch Images`
 - Manual dispatch: run `Images`
 
 ## Image Tags
@@ -56,10 +65,12 @@ The workflows upload compressed `docker save` packages to OSS for offline distri
   - `ci/main/<short_sha>/devbox-v1-cluster-main-<short_sha>-<arch>.tar`
   - `ci/main/<short_sha>/devbox-v2-cluster-main-<short_sha>-<arch>.tar`
   - `ci/main/<short_sha>/devbox-v1-cri-shim-patch-main-<short_sha>-<arch>.tar`
+  - `devbox-containerd-patch-<short_sha>-<arch>.tar.gz`
 - Release tags:
   - `release/<tag>/devbox-v1-cluster-<tag>-<arch>.tar`
   - `release/<tag>/devbox-v2-cluster-<tag>-<arch>.tar`
   - `release/<tag>/devbox-v1-cri-shim-patch-<tag>-<arch>.tar`
+  - `devbox-containerd-patch-<short_sha>-<arch>.tar.gz`
 
 Each package is uploaded with a matching `.md5` file.
 

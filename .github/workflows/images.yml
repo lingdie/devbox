@@ -4,6 +4,13 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - v2/containerd/patch/**
+      - .github/workflows/containerd-patch-images.yml
+      - .github/workflows/ci.yml
+      - .github/workflows/images.yml
+      - .github/README-ci.md
+      - README.md
   workflow_dispatch:
 
 permissions:
@@ -164,24 +171,28 @@ jobs:
             image_name: devbox-v2-controller
             dockerfile: v2/controller/Dockerfile
             context: v2/controller
+            build_contexts: ""
             arch: amd64
             runner: namespace-profile-sealos-apps-amd64
           - name: v2-controller
             image_name: devbox-v2-controller
             dockerfile: v2/controller/Dockerfile
             context: v2/controller
+            build_contexts: ""
             arch: arm64
             runner: namespace-profile-sealos-apps-arm64
           - name: v2-frontend
             image_name: devbox-v2-frontend
             dockerfile: v2/frontend/Dockerfile
             context: v2/frontend
+            build_contexts: ""
             arch: amd64
             runner: namespace-profile-sealos-apps-amd64
           - name: v2-frontend
             image_name: devbox-v2-frontend
             dockerfile: v2/frontend/Dockerfile
             context: v2/frontend
+            build_contexts: ""
             arch: arm64
             runner: namespace-profile-sealos-apps-arm64
 #          - name: v2-server
@@ -216,12 +227,14 @@ jobs:
             image_name: devbox-v2-sshgate
             dockerfile: v2/sshgate/Dockerfile
             context: v2/sshgate
+            build_contexts: ""
             arch: amd64
             runner: namespace-profile-sealos-apps-amd64
           - name: v2-sshgate
             image_name: devbox-v2-sshgate
             dockerfile: v2/sshgate/Dockerfile
             context: v2/sshgate
+            build_contexts: ""
             arch: arm64
             runner: namespace-profile-sealos-apps-arm64
     steps:

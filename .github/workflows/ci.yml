@@ -1,6 +1,9 @@
 name: CI
 
 on:
+  pull_request:
+    branches:
+      - main
   push:
     branches:
       - main
@@ -17,10 +20,11 @@ env:
 
 jobs:
   changes:
-    name: Changes / runtime-only
+    name: Changes / scoped PR
     runs-on: namespace-profile-sealos-apps-amd64
     outputs:
       runtime_only: ${{ steps.runtime_only.outputs.runtime_only }}
+      containerd_patch_only: ${{ steps.runtime_only.outputs.containerd_patch_only }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -33,17 +37,26 @@ jobs:
           set -euo pipefail
 
           runtime_only=false
+          containerd_patch_only=false
           if [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
             changed_files="$(git diff --name-only "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}")"
             runtime_scope_files="$(printf '%s\n' "${changed_files}" | grep -E '^(runtime/|\.github/workflows/runtime-images\.yml$)' || true)"
-            non_runtime_files="$(printf '%s\n' "${changed_files}" | grep -Ev '^(runtime/|\.github/workflows/runtime-images\.yml$|\.github/workflows/ci\.yml$|\.github/workflows/pr-images\.yml$)' || true)"
+            non_runtime_files="$(printf '%s\n' "${changed_files}" | grep -Ev '^(runtime/|\.github/workflows/runtime-images\.yml$|\.github/workflows/ci\.yml$)' || true)"
             if [[ -n "${runtime_scope_files}" && -z "${non_runtime_files}" ]]; then
               runtime_only=true
+            fi
+
+            containerd_patch_scope_files="$(printf '%s\n' "${changed_files}" | grep -E '^(v2/containerd/patch/|\.github/workflows/containerd-patch-images\.yml$)' || true)"
+            non_containerd_patch_files="$(printf '%s\n' "${changed_files}" | grep -Ev '^(v2/containerd/patch/|\.github/workflows/containerd-patch-images\.yml$|\.github/workflows/ci\.yml$|\.github/workflows/images\.yml$|\.github/README-ci\.md$|README\.md$)' || true)"
+            if [[ -n "${containerd_patch_scope_files}" && -z "${non_containerd_patch_files}" ]]; then
+              containerd_patch_only=true
             fi
           fi
 
           echo "runtime_only=${runtime_only}" >> "${GITHUB_OUTPUT}"
+          echo "containerd_patch_only=${containerd_patch_only}" >> "${GITHUB_OUTPUT}"
           echo "Runtime-only changes: ${runtime_only}"
+          echo "Containerd patch-only changes: ${containerd_patch_only}"
 
   runtime-only:
     name: Runtime-only / skip business CI
@@ -55,12 +68,22 @@ jobs:
       - name: Skip business CI
         run: echo "Runtime-only PR; business CI jobs are intentionally skipped."
 
+  containerd-patch-only:
+    name: Containerd patch-only / skip business CI
+    runs-on: namespace-profile-sealos-apps-amd64
+    needs:
+      - changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.containerd_patch_only == 'true'
+    steps:
+      - name: Skip business CI
+        run: echo "Containerd patch-only PR; business CI jobs are intentionally skipped."
+
   controller:
     name: Controller / ${{ matrix.target }}
     runs-on: namespace-profile-sealos-apps-amd64
     needs:
       - changes
-    if: github.event_name != 'pull_request' || needs.changes.outputs.runtime_only != 'true'
+    if: github.event_name != 'pull_request' || (needs.changes.outputs.runtime_only != 'true' && needs.changes.outputs.containerd_patch_only != 'true')
     strategy:
       fail-fast: false
       matrix:
@@ -90,7 +113,7 @@ jobs:
     runs-on: namespace-profile-sealos-apps-amd64
     needs:
       - changes
-    if: github.event_name != 'pull_request' || needs.changes.outputs.runtime_only != 'true'
+    if: github.event_name != 'pull_request' || (needs.changes.outputs.runtime_only != 'true' && needs.changes.outputs.containerd_patch_only != 'true')
     defaults:
       run:
         working-directory: v2/server
@@ -115,7 +138,7 @@ jobs:
     runs-on: namespace-profile-sealos-apps-amd64
     needs:
       - changes
-    if: github.event_name != 'pull_request' || needs.changes.outputs.runtime_only != 'true'
+    if: github.event_name != 'pull_request' || (needs.changes.outputs.runtime_only != 'true' && needs.changes.outputs.containerd_patch_only != 'true')
     defaults:
       run:
         working-directory: v2/httpgate
@@ -142,7 +165,7 @@ jobs:
     runs-on: namespace-profile-sealos-apps-amd64
     needs:
       - changes
-    if: github.event_name != 'pull_request' || needs.changes.outputs.runtime_only != 'true'
+    if: github.event_name != 'pull_request' || (needs.changes.outputs.runtime_only != 'true' && needs.changes.outputs.containerd_patch_only != 'true')
     defaults:
       run:
         working-directory: v2/sshgate
@@ -169,7 +192,7 @@ jobs:
     runs-on: namespace-profile-sealos-apps-amd64
     needs:
       - changes
-    if: github.event_name != 'pull_request' || needs.changes.outputs.runtime_only != 'true'
+    if: github.event_name != 'pull_request' || (needs.changes.outputs.runtime_only != 'true' && needs.changes.outputs.containerd_patch_only != 'true')
     defaults:
       run:
         working-directory: v1/cri-shim
@@ -194,7 +217,7 @@ jobs:
     runs-on: namespace-profile-sealos-apps-amd64
     needs:
       - changes
-    if: github.event_name != 'pull_request' || needs.changes.outputs.runtime_only != 'true'
+    if: github.event_name != 'pull_request' || (needs.changes.outputs.runtime_only != 'true' && needs.changes.outputs.containerd_patch_only != 'true')
     strategy:
       fail-fast: false
       matrix:
@@ -232,7 +255,7 @@ jobs:
     runs-on: namespace-profile-sealos-apps-amd64
     needs:
       - changes
-    if: github.event_name != 'pull_request' || needs.changes.outputs.runtime_only != 'true'
+    if: github.event_name != 'pull_request' || (needs.changes.outputs.runtime_only != 'true' && needs.changes.outputs.containerd_patch_only != 'true')
     defaults:
       run:
         working-directory: extensions/vscode

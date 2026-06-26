@@ -1,20 +1,10 @@
 #!/bin/bash
+set -euo pipefail
 
-systemctl stop cri-shim
-systemctl disable cri-shim
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=/dev/null
+source "${SCRIPT_DIR}/lib/containerd-patch.sh"
 
-rm -rf /etc/systemd/system/kubelet.service.d/12-cri-shim.conf
-rm -rf /etc/systemd/system/cri-shim.service
-systemctl daemon-reload
-systemctl restart kubelet
-rm -rf /usr/bin/cri-shim
-
-hn=$(hostname);
-until
-  #to lower case
-  hn=${hn,,};
-  kubectl get node "$hn" >/dev/null 2>&1 &&
-  kubectl taint node "$hn" devbox.sealos.io/node- || true
-  kubectl label node "$hn" devbox.sealos.io/node- || true
-  do sleep 3;
-done
+restore_original_state
+unlabel_node
+log "containerd patch stopped"
