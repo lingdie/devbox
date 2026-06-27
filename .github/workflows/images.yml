@@ -195,22 +195,22 @@ jobs:
             build_contexts: ""
             arch: arm64
             runner: namespace-profile-sealos-apps-arm64
-#          - name: v2-server
-#            image_name: devbox-v2-server
-#            dockerfile: v2/server/Dockerfile
-#            context: v2/server
-#            build_contexts: |
-#              controller=v2/controller
-#            arch: amd64
-#            runner: namespace-profile-sealos-apps-amd64
-#          - name: v2-server
-#            image_name: devbox-v2-server
-#            dockerfile: v2/server/Dockerfile
-#            context: v2/server
-#            build_contexts: |
-#              controller=v2/controller
-#            arch: arm64
-#            runner: namespace-profile-sealos-apps-arm64
+          - name: v2-server
+            image_name: devbox-v2-server
+            dockerfile: v2/server/Dockerfile
+            context: v2/server
+            build_contexts: |
+              controller=v2/controller
+            arch: amd64
+            runner: namespace-profile-sealos-apps-amd64
+          - name: v2-server
+            image_name: devbox-v2-server
+            dockerfile: v2/server/Dockerfile
+            context: v2/server
+            build_contexts: |
+              controller=v2/controller
+            arch: arm64
+            runner: namespace-profile-sealos-apps-arm64
 #          - name: v2-httpgate
 #            image_name: devbox-v2-httpgate
 #            dockerfile: v2/httpgate/Dockerfile
@@ -300,7 +300,7 @@ jobs:
           - image_name: devbox-v2-controller
           - image_name: devbox-v2-frontend
           - image_name: devbox-v2-server
-          - image_name: devbox-v2-httpgate
+#          - image_name: devbox-v2-httpgate
           - image_name: devbox-v2-sshgate
     steps:
       - name: Log in to GHCR

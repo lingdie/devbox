@@ -6,8 +6,7 @@ metadata:
   name: devbox-frontend-config
   namespace: {{ .Release.Namespace | quote }}
 data:
-  config.yaml: |-
-    addr: {{ .Values.frontend.config.addr }}
+  {{- include "devbox-v2.frontendConfigData" . | nindent 2 }}
 ---
 {{- if .Values.frontend.runtimeSecret.enabled }}
 apiVersion: v1
@@ -17,9 +16,7 @@ metadata:
   namespace: {{ .Release.Namespace | quote }}
 type: Opaque
 stringData:
-  REGISTRY_USER: {{ include "devbox-v2.registryUser" . | quote }}
-  REGISTRY_PASSWORD: {{ include "devbox-v2.registryPassword" . | quote }}
-  DEVBOX_DOMAIN_CHALLENGE_SECRET: {{ include "devbox-v2.domainChallengeSecret" . | quote }}
+  {{- include "devbox-v2.frontendRuntimeSecretData" . | nindent 2 }}
 ---
 {{- end }}
 apiVersion: apps/v1
@@ -41,6 +38,11 @@ spec:
       maxSurge: 25%
   template:
     metadata:
+      annotations:
+        checksum/devbox-frontend-config: {{ include "devbox-v2.frontendConfigData" . | sha256sum }}
+        {{- if .Values.frontend.runtimeSecret.enabled }}
+        checksum/devbox-frontend-runtime: {{ include "devbox-v2.frontendRuntimeSecretData" . | sha256sum }}
+        {{- end }}
       labels:
         app: devbox-frontend
     spec:
@@ -84,13 +86,13 @@ spec:
         - name: APP_BRAND_NAME
           value: {{ default "DevBox" .Values.app.appBrandName | quote }}
         - name: DOCUMENT_URL_ZH
-          value: {{ .Values.frontend.env.documentUrlZh | quote }}
+          value: {{ include "devbox-v2.externalURLWithChartScheme" (list . .Values.frontend.env.documentUrlZh) | quote }}
         - name: DOCUMENT_URL_EN
-          value: {{ .Values.frontend.env.documentUrlEn | quote }}
+          value: {{ include "devbox-v2.externalURLWithChartScheme" (list . .Values.frontend.env.documentUrlEn) | quote }}
         - name: PRIVACY_URL_ZH
-          value: {{ .Values.frontend.env.privacyUrlZh | quote }}
+          value: {{ include "devbox-v2.externalURLWithChartScheme" (list . .Values.frontend.env.privacyUrlZh) | quote }}
         - name: PRIVACY_URL_EN
-          value: {{ .Values.frontend.env.privacyUrlEn | quote }}
+          value: {{ include "devbox-v2.externalURLWithChartScheme" (list . .Values.frontend.env.privacyUrlEn) | quote }}
         - name: ENABLE_PRIVACY_POLICY
           value: {{ .Values.frontend.env.enablePrivacyPolicy | quote }}
         - name: SEALOS_DOMAIN
@@ -130,7 +132,7 @@ spec:
         - name: GPU_ENABLE
           value: {{ .Values.frontend.env.gpuEnable | quote }}
         - name: PRIVACY_URL
-          value: {{ .Values.frontend.env.privacyUrlZh | quote }}
+          value: {{ include "devbox-v2.externalURLWithChartScheme" (list . .Values.frontend.env.privacyUrlZh) | quote }}
         {{- with .Values.frontend.env.retagSvcUrl }}
         - name: RETAG_SVC_URL
           value: {{ . | quote }}

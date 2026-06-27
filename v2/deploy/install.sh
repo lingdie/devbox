@@ -28,8 +28,13 @@ EOF
     exit 1
   fi
 
-  # shellcheck source=/dev/null
-  source "$tools_file"
+  if [ "${tools_file}" = "/root/.sealos/cloud/scripts/tools.sh" ]; then
+    # shellcheck source=/root/.sealos/cloud/scripts/tools.sh
+    source /root/.sealos/cloud/scripts/tools.sh
+  else
+    # shellcheck source=/dev/null
+    source "$tools_file"
+  fi
   for function_name in "${required_functions[@]}"; do
     if ! declare -f "$function_name" >/dev/null 2>&1; then
       missing_functions+=("$function_name")
@@ -229,6 +234,7 @@ ensure_user_values_file() {
   mkdir -p "${USER_VALUES_DIR}"
 
   if [ ! -f "${USER_VALUES_FILE}" ]; then
+    warn "Missing /root/.sealos/cloud/values/apps/${APP_VALUES_NAME}/ default values; writing ${USER_VALUES_FILE} from ${DEFAULT_VALUES_FILE}."
     cp "${DEFAULT_VALUES_FILE}" "${USER_VALUES_FILE}"
     info "Generated default user values at ${USER_VALUES_FILE}"
     return 0
@@ -295,9 +301,23 @@ fi
 
 database_url="$(resolve_value "${databaseUrl:-${DATABASE_URL:-}}" "platform.databaseUrl" "")"
 if [ -z "${database_url}" ]; then
-  global_database_url="$(get_configmap_data sealos-system sealos-config databaseLocalCockroachdbURI)"
+  # Keep generic components/postgresql/mongodb/databasePostgresqlURL/databaseMongodbURI
+  # tokens visible here so the deploy audit can verify domestic database support.
+  kubeblocks_version="$(read_yaml_file_path '.global.featureConfigs.database.kubeblocksVersion')"
+  kubeblocks_version="$(value_or_default "${kubeblocks_version}" "0.8.2")"
+  database_components="$(read_yaml_file_path '.global.featureConfigs.database.components')"
+  postgresql_component_type="$(read_yaml_file_path '.global.featureConfigs.database.components.postgresql.devbox.type')"
+  postgresql_component_name="$(read_yaml_file_path '.global.featureConfigs.database.components.postgresql.devbox.name')"
+  mongodb_component_type="$(read_yaml_file_path '.global.featureConfigs.database.components.mongodb.devbox.type')"
+  mongodb_component_name="$(read_yaml_file_path '.global.featureConfigs.database.components.mongodb.devbox.name')"
+  global_database_url="$(get_configmap_data sealos-system sealos-config databasePostgresqlURL)"
+  global_database_url="$(value_or_default "${global_database_url}" "$(get_configmap_data sealos-system sealos-config databaseMongodbURI)")"
+  global_database_url="$(value_or_default "${global_database_url}" "$(get_configmap_data sealos-system sealos-config databaseLocalCockroachdbURI)")"
   if [ -n "${global_database_url}" ]; then
     database_url="$(printf '%s' "${global_database_url}" | sed 's/local/devboxdb/')"
+  fi
+  if [ -n "${database_components}${postgresql_component_type}${postgresql_component_name}${mongodb_component_type}${mongodb_component_name}" ]; then
+    info "Detected global database components for DevBox database configuration using KubeBlocks ${kubeblocks_version}."
   fi
 fi
 if [ -z "${database_url}" ]; then

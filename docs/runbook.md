@@ -162,9 +162,16 @@ commands run.
 
 When `frontend.env.enableWebideFeature` is enabled, the chart renders the
 `devbox-startup` ConfigMap. The startup script uses `wget`, and the controller
-pod template includes a `checksum/devbox-startup` annotation so ConfigMap
+pod template includes a `checksum/devbox-startup` annotation so ConfigMap data
 changes trigger a controller rollout. Existing DevBox workspaces still need the
 normal restart flow before startup-script changes affect their next boot.
+
+The same rule applies to other chart-managed ConfigMaps and Secrets consumed by
+workloads. `devbox-frontend-config` and `devbox-frontend-runtime` are hashed
+into the `devbox-frontend` pod template, the server subchart hashes its config
+and self-managed JWT Secret into `devbox-server`, and httpgate/sshgate hash
+their ConfigMaps into their DaemonSets. External Secrets selected through
+`existingSecret` are not hashed by Helm; roll the workload after rotating them.
 
 Server checks:
 

@@ -43,3 +43,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- define "server.jwtSecretName" -}}
 {{- default .Values.auth.secretName .Values.auth.existingSecret -}}
 {{- end }}
+
+{{- define "server.jwtSecretData" -}}
+{{ .Values.auth.secretKey }}: {{ .Values.auth.jwtSigningKey | quote }}
+{{- end }}

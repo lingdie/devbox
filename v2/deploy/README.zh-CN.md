@@ -62,7 +62,7 @@ Helm values 优先级是：
 - server SSH/gateway/默认 DevBox 配置
 - sshgate host key seed
 
-当 `frontend.env.enableWebideFeature` 为 `"true"` 时，chart 会在 release namespace 创建 `devbox-startup` ConfigMap，并配置 controller 将该脚本同步到 DevBox runtime namespace。startup 脚本会启动 SSH、安装 VS Code Web，并为在线 IDE 流程关闭 wget 证书校验。需要在线 IDE 时，请在用户 values 文件中显式开启该功能。
+Chart 管理的配置和 Secret 数据会写入消费它的 workload pod template checksum，因此变更会自动滚动正确的 Pod。`devbox-frontend-config` 和 `devbox-frontend-runtime` 会滚动 `devbox-frontend`；server 子 chart 的 config 和自管理 JWT Secret 会滚动 `devbox-server`；httpgate 和 sshgate ConfigMap 会滚动各自 DaemonSet。当 `frontend.env.enableWebideFeature` 为 `"true"` 时，chart 会在 release namespace 创建 `devbox-startup` ConfigMap，并配置 controller 将该脚本同步到 DevBox runtime namespace。startup ConfigMap 数据会写入 controller pod template checksum，因此 startup 脚本变更会自动滚动更新 controller。startup 脚本会启动 SSH、安装 VS Code Web，并为在线 IDE 流程关闭 wget 证书校验。需要在线 IDE 时，请在用户 values 文件中显式开启该功能。
 
 ## 迁移行为
 

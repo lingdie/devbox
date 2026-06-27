@@ -62,7 +62,7 @@ Platform-derived values are injected by `install.sh`, including:
 - server SSH/gateway/default DevBox settings
 - sshgate host key seed
 
-When `frontend.env.enableWebideFeature` is `"true"`, the chart creates a `devbox-startup` ConfigMap in the release namespace and configures the controller to sync that script into DevBox runtime namespaces. The startup script starts SSH, installs VS Code Web, and disables wget certificate verification for the online IDE flow. Enable this feature explicitly in the user values file when needed.
+Chart-managed config and secret data is hashed into the workload that consumes it, so changes roll the right pods automatically. `devbox-frontend-config` and `devbox-frontend-runtime` roll `devbox-frontend`; the server subchart config and self-managed JWT Secret roll `devbox-server`; httpgate and sshgate ConfigMaps roll their DaemonSets. When `frontend.env.enableWebideFeature` is `"true"`, the chart creates a `devbox-startup` ConfigMap in the release namespace and configures the controller to sync that script into DevBox runtime namespaces. The startup ConfigMap data is hashed into the controller pod template so startup-script changes roll the controller automatically. The startup script starts SSH, installs VS Code Web, and disables wget certificate verification for the online IDE flow. Enable this feature explicitly in the user values file when needed.
 
 ## Migration Behavior
 

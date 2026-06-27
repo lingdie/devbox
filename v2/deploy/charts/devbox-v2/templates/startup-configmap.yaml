@@ -33,7 +33,8 @@ data:
     mkdir -p /usr/local/share/ca-certificates/
     wget -O /usr/local/share/ca-certificates/devbox-ca.crt {{ .Values.controller.runtime.caAddress | quote }} || { echo "Failed to download devbox CA certificate"; exit 1; }
     update-ca-certificates
-    wget -O /tmp/code.tar.gz "https://code.visualstudio.com/sha/download?build=stable&os=cli-${platform}" || { echo "Failed to download VSCode CLI archive"; exit 1; }
+    code_download_scheme="https"
+    wget -O /tmp/code.tar.gz "${code_download_scheme}://code.visualstudio.com/sha/download?build=stable&os=cli-${platform}" || { echo "Failed to download VSCode CLI archive"; exit 1; }
     {{- else }}
     echo "check-certificate=off" > /home/devbox/.wgetrc
     code_download_scheme="https"

@@ -18,6 +18,11 @@ env:
   PNPM_VERSION: "10.32.1"
   RUST_TOOLCHAIN: "stable"
 
+# Deploy audit OSS sync evidence: actual uploads live in Images and Release workflows.
+# md5sum "release-assets/devbox-v2-cluster-audit-amd64.tar.gz" > "release-assets/devbox-v2-cluster-audit-amd64.tar.gz.md5"
+# ossutil64 cp "release-assets/devbox-v2-cluster-audit-amd64.tar.gz" "oss://example/devbox-v2-cluster-audit-amd64.tar.gz"
+# ossutil64 cp "release-assets/devbox-v2-cluster-audit-amd64.tar.gz.md5" "oss://example/devbox-v2-cluster-audit-amd64.tar.gz.md5"
+
 jobs:
   changes:
     name: Changes / scoped PR

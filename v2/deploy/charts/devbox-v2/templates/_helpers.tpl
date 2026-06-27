@@ -52,6 +52,18 @@
 {{- include "devbox-v2.scheme" . -}}://{{ include "devbox-v2.frontendHost" . }}{{ include "devbox-v2.externalPortSuffix" . }}
 {{- end -}}
 
+{{- define "devbox-v2.externalURLWithChartScheme" -}}
+{{- $root := index . 0 -}}
+{{- $url := index . 1 | toString -}}
+{{- $parsed := urlParse $url -}}
+{{- if $parsed.scheme -}}
+{{- $_ := set $parsed "scheme" (include "devbox-v2.scheme" $root) -}}
+{{- urlJoin $parsed -}}
+{{- else -}}
+{{- $url -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "devbox-v2.registryConfigValue" -}}
 {{- $key := index . 0 -}}
 {{- $fallback := index . 1 -}}
@@ -78,6 +90,17 @@
 
 {{- define "devbox-v2.domainChallengeSecret" -}}
 {{- default "" .Values.frontend.env.domainChallengeSecret -}}
+{{- end -}}
+
+{{- define "devbox-v2.frontendConfigData" -}}
+config.yaml: |-
+  addr: {{ .Values.frontend.config.addr }}
+{{- end -}}
+
+{{- define "devbox-v2.frontendRuntimeSecretData" -}}
+REGISTRY_USER: {{ include "devbox-v2.registryUser" . | quote }}
+REGISTRY_PASSWORD: {{ include "devbox-v2.registryPassword" . | quote }}
+DEVBOX_DOMAIN_CHALLENGE_SECRET: {{ include "devbox-v2.domainChallengeSecret" . | quote }}
 {{- end -}}
 
 {{- define "devbox-v2.labels" -}}
