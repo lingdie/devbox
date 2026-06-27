@@ -124,57 +124,13 @@ app:
 httpgate:
   enabled: false
 
+server:
+  enabled: false
+
 sshgate:
   enabled: true
 #  image: ghcr.io/sealos-apps/devbox-v2-sshgate:latest
-  imagePullPolicy: IfNotPresent
-
-  # SSH port exposed on the host (hostPort)
-  # The gateway listens on this port on each node
-  sshPort: 2222
-
-  # Proxy Protocol configuration
-  # When enabled, the gateway will parse PROXY protocol headers from load balancers
-  proxyProtocol:
-    # Enable PROXY protocol support
-    enabled: false
-    # Trusted source CIDRs (load balancer IPs)
-    # If empty, all sources are trusted when proxyProtocol is enabled
-    # Example: ["10.0.0.0/8", "172.16.0.0/12"]
-    trustedCIDRs: [ ]
-    # Skip CIDRs - connections from these IPs bypass PROXY protocol parsing
-    # Useful for Kubernetes pod-to-pod traffic
-    # Example: ["10.244.0.0/16"]
-    skipCIDRs: [ ]
-
-  # Additional environment variables
-  # These will be added to the ConfigMap and injected into the pods
-  env: { }
-    # Example:
-  # LOG_LEVEL: "debug"
-  # CUSTOM_VAR: "value"
-  resources:
-    limits:
-      cpu: 1
-      memory: 1Gi
-    requests:
-      cpu: 100m
-      memory: 100Mi
-  # Node selector for DaemonSet scheduling
-  # Example: Only run on nodes with specific label
-  # nodeSelector:
-  #   role: gateway
-  nodeSelector: { }
-  # Tolerations for DaemonSet scheduling
-  # Example: Run on master nodes
-  # tolerations:
-  # - key: node-role.kubernetes.io/master
-  #   effect: NoSchedule
-  tolerations: [ ]
-  # Affinity rules for DaemonSet scheduling
-  affinity: { }
-  # Priority class name for pod scheduling priority
-  # system-node-critical ensures the pod has high priority and is less likely to be evicted
-  priorityClassName: system-node-critical
+#  tolerations:
+#    - operator: Exists
 
 extraManifests: []
