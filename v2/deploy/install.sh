@@ -65,8 +65,6 @@ DEFAULT_VALUES_FILE="${CHART_DIR}/devbox-v2-values.yaml"
 APP_VALUES_NAME="${APP_VALUES_NAME:-devbox}"
 USER_VALUES_DIR="/root/.sealos/cloud/values/apps/${APP_VALUES_NAME}"
 USER_VALUES_FILE="${USER_VALUES_DIR}/devbox-v2-values.yaml"
-LEGACY_FRONTEND_VALUES_FILE="${USER_VALUES_DIR}/devbox-v2-frontend-values.yaml"
-GLOBAL_VALUES_FILE="/root/.sealos/cloud/values/global.yaml"
 TOOLS_FILE="${TOOLS_FILE:-/root/.sealos/cloud/scripts/tools.sh}"
 FIXED_APP_NAMESPACE="app-system"
 app_values_files=()
@@ -401,9 +399,6 @@ fi
 adopt_existing_controller_resources
 
 helm_values_args=(-f "${DEFAULT_VALUES_FILE}")
-if [ -f "${GLOBAL_VALUES_FILE}" ]; then
-  helm_values_args+=(-f "${GLOBAL_VALUES_FILE}")
-fi
 if [ -d "${USER_VALUES_DIR}" ]; then
   for values_file in "${app_values_files[@]}"; do
     helm_values_args+=(-f "${values_file}")
