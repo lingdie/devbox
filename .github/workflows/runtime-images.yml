@@ -103,6 +103,7 @@ jobs:
       - name: Upload runtime lock artifacts
         uses: namespace-actions/upload-artifact@v1
         with:
+          retention-days: 1
           name: runtime-locks
           path: runtime/out/*
           if-no-files-found: error

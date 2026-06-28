@@ -680,6 +680,7 @@ jobs:
       - name: Upload manifest artifact
         uses: namespace-actions/upload-artifact@v1
         with:
+          retention-days: 1
           name: ${{ matrix.target }}-controller-install
           path: ${{ matrix.workdir }}/dist-${{ matrix.target }}-controller-install.yaml
 
@@ -707,6 +708,7 @@ jobs:
       - name: Upload cri-shim artifact
         uses: namespace-actions/upload-artifact@v1
         with:
+          retention-days: 1
           name: v1-cri-shim-binaries
           path: v1/cri-shim/bin/*
           if-no-files-found: error
@@ -739,6 +741,7 @@ jobs:
       - name: Upload server artifact
         uses: namespace-actions/upload-artifact@v1
         with:
+          retention-days: 1
           name: v2-server-binaries-${{ matrix.target_arch }}
           path: v2/server/bin/devbox-api-${{ matrix.target_arch }}
           if-no-files-found: error
@@ -781,6 +784,7 @@ jobs:
       - name: Upload DevBox v2 chart artifact
         uses: namespace-actions/upload-artifact@v1
         with:
+          retention-days: 1
           name: v2-deploy-chart
           path: /tmp/devbox-v2-chart/devbox-v2-chart-${{ github.ref_name }}.tgz
           if-no-files-found: error
