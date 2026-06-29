@@ -706,7 +706,7 @@ jobs:
           : "${OSS_BUCKET:?OSS_BUCKET is required}"
           TAR_NAME="release-assets/devbox-v2-containerd-patch-${GITHUB_REF_NAME}-${{ matrix.arch }}.tar.gz"
           md5sum "${TAR_NAME}" > "${TAR_NAME}.md5"
-          OSS_PREFIX="offline/sealos-apps/devbox/release/${GITHUB_REF_NAME}"
+          OSS_PREFIX="release/${GITHUB_REF_NAME}"
           OSS_TAR_NAME="devbox-v2-containerd-patch-${GITHUB_REF_NAME}-${{ matrix.arch }}.tar"
           ossutil64 cp -f -e "${OSS_ENDPOINT}" -i "${OSS_ACCESS_KEY_ID}" -k "${OSS_ACCESS_KEY_SECRET}" \
             "${TAR_NAME}" \
@@ -922,5 +922,5 @@ jobs:
             - `release/${{ github.ref_name }}/devbox-v2-cluster-${{ github.ref_name }}-arm64.tar`
             - `release/${{ github.ref_name }}/devbox-v1-cri-shim-patch-${{ github.ref_name }}-amd64.tar`
             - `release/${{ github.ref_name }}/devbox-v1-cri-shim-patch-${{ github.ref_name }}-arm64.tar`
-            - `offline/sealos-apps/devbox/release/${{ github.ref_name }}/devbox-v2-containerd-patch-${{ github.ref_name }}-amd64.tar`
-            - `offline/sealos-apps/devbox/release/${{ github.ref_name }}/devbox-v2-containerd-patch-${{ github.ref_name }}-arm64.tar`
+            - `release/${{ github.ref_name }}/devbox-v2-containerd-patch-${{ github.ref_name }}-amd64.tar`
+            - `release/${{ github.ref_name }}/devbox-v2-containerd-patch-${{ github.ref_name }}-arm64.tar`

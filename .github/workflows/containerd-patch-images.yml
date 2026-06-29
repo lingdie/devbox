@@ -205,7 +205,7 @@ jobs:
           TAR_BASENAME="devbox-v2-containerd-patch-${IMAGE_VERSION}-${{ matrix.arch }}"
           TAR_NAME="release-assets/${TAR_BASENAME}.tar.gz"
           md5sum "${TAR_NAME}" > "${TAR_NAME}.md5"
-          OSS_PREFIX="offline/sealos-apps/devbox/ci/${GITHUB_REF_NAME}/${SHORT_SHA}"
+          OSS_PREFIX="ci/${GITHUB_REF_NAME}/${SHORT_SHA}"
           OSS_TAR_NAME="${TAR_BASENAME}.tar"
           ossutil64 cp -f -e "${OSS_ENDPOINT}" -i "${OSS_ACCESS_KEY_ID}" -k "${OSS_ACCESS_KEY_SECRET}" \
             "${TAR_NAME}" \

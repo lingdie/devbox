@@ -158,11 +158,11 @@ Large offline image packages are not attached to GitHub Releases. They are uploa
 - `ci/main/<short_sha>/devbox-v1-cluster-main-<short_sha>-<arch>.tar`
 - `ci/main/<short_sha>/devbox-v2-cluster-main-<short_sha>-<arch>.tar`
 - `ci/main/<short_sha>/devbox-v1-cri-shim-patch-main-<short_sha>-<arch>.tar`
-- `offline/sealos-apps/devbox/ci/main/<short_sha>/devbox-v2-containerd-patch-main-<short_sha>-<arch>.tar`
+- `ci/main/<short_sha>/devbox-v2-containerd-patch-main-<short_sha>-<arch>.tar`
 - `release/<tag>/devbox-v1-cluster-<tag>-<arch>.tar`
 - `release/<tag>/devbox-v2-cluster-<tag>-<arch>.tar`
 - `release/<tag>/devbox-v1-cri-shim-patch-<tag>-<arch>.tar`
-- `offline/sealos-apps/devbox/release/<tag>/devbox-v2-containerd-patch-<tag>-<arch>.tar`
+- `release/<tag>/devbox-v2-containerd-patch-<tag>-<arch>.tar`
 
 If you need to publish manually, you can still run the local make targets:
 

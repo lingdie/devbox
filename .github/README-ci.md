@@ -35,7 +35,7 @@ This repository publishes CI artifacts and container images from `github.com/sea
   Builds the v2 containerd patch image on patch-scoped pull requests, publishes
   `ghcr.io/sealos-apps/devbox-v2-containerd-patch` tags on `main`, and uploads
   main-branch patch image packages under
-  `oss://${OSS_BUCKET}/offline/sealos-apps/devbox/ci/<branch>/<short_sha>/`.
+  `oss://${OSS_BUCKET}/ci/<branch>/<short_sha>/`.
 
 ## Trigger Rules
 
@@ -68,12 +68,12 @@ The workflows upload compressed `docker save` packages to OSS for offline distri
   - `ci/main/<short_sha>/devbox-v1-cluster-main-<short_sha>-<arch>.tar`
   - `ci/main/<short_sha>/devbox-v2-cluster-main-<short_sha>-<arch>.tar`
   - `ci/main/<short_sha>/devbox-v1-cri-shim-patch-main-<short_sha>-<arch>.tar`
-  - `offline/sealos-apps/devbox/ci/main/<short_sha>/devbox-v2-containerd-patch-main-<short_sha>-<arch>.tar`
+  - `ci/main/<short_sha>/devbox-v2-containerd-patch-main-<short_sha>-<arch>.tar`
 - Release tags:
   - `release/<tag>/devbox-v1-cluster-<tag>-<arch>.tar`
   - `release/<tag>/devbox-v2-cluster-<tag>-<arch>.tar`
   - `release/<tag>/devbox-v1-cri-shim-patch-<tag>-<arch>.tar`
-  - `offline/sealos-apps/devbox/release/<tag>/devbox-v2-containerd-patch-<tag>-<arch>.tar`
+  - `release/<tag>/devbox-v2-containerd-patch-<tag>-<arch>.tar`
 
 Each package is uploaded with a matching `.md5` file.
 
@@ -92,4 +92,5 @@ OSS uploads require these repository settings:
 - `secrets.OSS_ENDPOINT`
 - `secrets.OSS_ACCESS_KEY_ID`
 - `secrets.OSS_ACCESS_KEY_SECRET`
-- `vars.OSS_BUCKET`
+- `vars.OSS_BUCKET` including the bucket and DevBox base prefix, for example
+  `sealos-io/offline/sealos-apps/devbox`
