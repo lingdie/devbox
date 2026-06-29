@@ -14,6 +14,26 @@ dayjs.extend(duration);
 const decodeJsonPointerToken = (token: string) => token.replace(/~1/g, '/').replace(/~0/g, '~');
 const isUnsafeProtoKey = (key: string) =>
   key === '__proto__' || key === 'prototype' || key === 'constructor';
+const DEVBOX_CONFIG_MERGE_PATCH_DELETE_PATHS = new Set([
+  '/spec/config/env',
+  '/spec/config/volumes',
+  '/spec/config/volumeMounts'
+]);
+
+const findMatchingYamlObject = (
+  yamlList: unknown[],
+  kind?: string,
+  name?: string
+): DevboxKindsType | undefined => {
+  return yamlList.find((item): item is DevboxKindsType => {
+    if (!item || typeof item !== 'object') {
+      return false;
+    }
+
+    const yamlObject = item as DevboxKindsType;
+    return yamlObject.kind === kind && yamlObject.metadata?.name === name;
+  });
+};
 
 export function downLoadBlob(content: BlobPart, type: string, fileName: string) {
   const blob = new Blob([content], { type });
@@ -133,11 +153,12 @@ export const patchYamlList = ({
       const actionsJson = (() => {
         try {
           /* find cr json */
-          let crOldYamlJson = originalYamlList.find(
-            (item) =>
-              item.kind === oldFormJson?.kind &&
-              item?.metadata?.name === oldFormJson?.metadata?.name
-          );
+          let crOldYamlJson =
+            findMatchingYamlObject(
+              originalYamlList,
+              oldFormJson?.kind,
+              oldFormJson?.metadata?.name
+            ) || oldFormJson;
 
           if (!crOldYamlJson) {
             return newYamlJson;
@@ -188,7 +209,8 @@ export const patchYamlList = ({
 
               if (
                 op.path.startsWith('/spec/resource/') ||
-                op.path.startsWith('/spec/config/annotations/')
+                op.path.startsWith('/spec/config/annotations/') ||
+                DEVBOX_CONFIG_MERGE_PATCH_DELETE_PATHS.has(op.path)
               ) {
                 const fieldPath = op.path
                   .split('/')

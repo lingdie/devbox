@@ -9,6 +9,7 @@
     "lint": "next lint",
     "test:brand": "node --test tests/brand.test.mjs",
     "test:custom-scripts": "node --test tests/customScripts.test.mjs",
+    "test:patch-yaml": "node --test tests/devboxPatchYamlList.test.mjs",
     "test:slider-marks": "node --test tests/sliderMarks.test.mjs",
     "test:storage-limit": "node --test tests/storageLimit.test.mjs",
     "test:update-order": "node --test tests/devboxUpdateOrder.test.mjs",
