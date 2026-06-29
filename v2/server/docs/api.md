@@ -70,6 +70,7 @@ JWT_SIGNING_KEY='replace-with-your-hs256-secret' \
 | GET | `/api/v1/devbox/{name}` | 是 | 查询 Devbox 信息（状态 + SSH 信息） |
 | POST | `/api/v1/devbox/{name}/pause/refresh` | 是 | 刷新自动暂停时间 |
 | POST | `/api/v1/devbox/{name}/pause` | 是 | 暂停 Devbox（设为 Paused） |
+| POST | `/api/v1/devbox/{name}/stop` | 是 | 停止 Devbox（设为 Stopped） |
 | POST | `/api/v1/devbox/{name}/resume` | 是 | 恢复 Devbox（设为 Running） |
 | DELETE | `/api/v1/devbox/{name}` | 是 | 销毁 Devbox |
 | POST | `/api/v1/devbox/{name}/exec` | 是 | 经 Pod 内 `devbox-sdk-server` 执行命令 |
@@ -368,7 +369,36 @@ curl -sS -X POST "${HOST}/api/v1/devbox/${DEVBOX_NAME}/pause" \
 }
 ```
 
-### 5.6 恢复 Devbox
+### 5.6 停止 Devbox
+
+- 方法：`POST`
+- 路径：`/api/v1/devbox/{name}/stop`
+- 鉴权：是
+
+该接口会把 Devbox CR 的 `spec.state` 设置为 `Stopped`。重复调用是幂等的。
+
+示例：
+
+```bash
+curl -sS -X POST "${HOST}/api/v1/devbox/${DEVBOX_NAME}/stop" \
+  -H "Authorization: Bearer ${TOKEN}"
+```
+
+成功响应（200）：
+
+```json
+{
+  "code": 200,
+  "message": "ok",
+  "data": {
+    "name": "demo-devbox",
+    "namespace": "ns-test",
+    "state": "Stopped"
+  }
+}
+```
+
+### 5.7 恢复 Devbox
 
 - 方法：`POST`
 - 路径：`/api/v1/devbox/{name}/resume`
@@ -395,7 +425,7 @@ curl -sS -X POST "${HOST}/api/v1/devbox/${DEVBOX_NAME}/resume" \
 }
 ```
 
-### 5.7 销毁 Devbox
+### 5.8 销毁 Devbox
 
 - 方法：`DELETE`
 - 路径：`/api/v1/devbox/{name}`
@@ -422,7 +452,7 @@ curl -sS -X DELETE "${HOST}/api/v1/devbox/${DEVBOX_NAME}" \
 }
 ```
 
-### 5.8 执行命令
+### 5.9 执行命令
 
 - 方法：`POST`
 - 路径：`/api/v1/devbox/{name}/exec`
@@ -474,7 +504,7 @@ curl -sS -X POST "${HOST}/api/v1/devbox/${DEVBOX_NAME}/exec" \
 }
 ```
 
-### 5.9 上传文件
+### 5.10 上传文件
 
 - 方法：`POST`
 - 路径：`/api/v1/devbox/{name}/files/upload`
@@ -521,7 +551,7 @@ curl -sS -X POST "${HOST}/api/v1/devbox/${DEVBOX_NAME}/files/upload?path=/home/d
 }
 ```
 
-### 5.10 下载文件
+### 5.11 下载文件
 
 - 方法：`GET`
 - 路径：`/api/v1/devbox/{name}/files/download`

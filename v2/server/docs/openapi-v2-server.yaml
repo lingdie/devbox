@@ -1686,6 +1686,87 @@ paths:
       summary: Resume a Devbox
       tags:
       - Devbox
+  /api/v1/devbox/{name}/stop:
+    post:
+      description: Sets the Devbox desired state to `Stopped`. The operation is idempotent.
+      operationId: stopDevbox
+      parameters:
+      - $ref: '#/components/parameters/DevboxName'
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                stopped:
+                  summary: Stopped
+                  value:
+                    code: 200
+                    data:
+                      name: demo-devbox
+                      namespace: ns-test
+                      state: Stopped
+                    message: ok
+              schema:
+                additionalProperties: false
+                properties:
+                  code:
+                    example: 200
+                    type: integer
+                  data:
+                    $ref: '#/components/schemas/StateMutationData'
+                  message:
+                    example: ok
+                    type: string
+                required:
+                - code
+                - message
+                - data
+                type: object
+          description: Devbox stopped.
+        "401":
+          content:
+            application/json:
+              examples:
+                invalidToken:
+                  summary: Invalid JWT
+                  value:
+                    code: 401
+                    message: invalid token
+                missingHeader:
+                  summary: Missing Authorization header
+                  value:
+                    code: 401
+                    message: missing Authorization header
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Missing or invalid bearer token.
+        "404":
+          content:
+            application/json:
+              examples:
+                notFound:
+                  summary: Missing Devbox
+                  value:
+                    code: 404
+                    message: devbox not found
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Devbox not found.
+        "500":
+          content:
+            application/json:
+              examples:
+                stopFailed:
+                  summary: Stop failure
+                  value:
+                    code: 500
+                    message: 'stop devbox failed: some backend error'
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Failed to stop Devbox.
+      summary: Stop a Devbox
+      tags:
+      - Devbox
   /healthz:
     get:
       description: Returns the API server health status. This endpoint is not authenticated.

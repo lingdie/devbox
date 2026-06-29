@@ -519,6 +519,75 @@ func TestHandleRefreshDevboxPauseAt(t *testing.T) {
 	}
 }
 
+func TestHandleStopDevbox(t *testing.T) {
+	srv := newTestAPIServer(
+		t,
+		&devboxv1alpha2.Devbox{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "db-stop",
+				Namespace: "ns-test",
+			},
+			Spec: devboxv1alpha2.DevboxSpec{
+				State: devboxv1alpha2.DevboxStateRunning,
+			},
+		},
+	)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/devbox/db-stop/stop", nil)
+	req.Header.Set("Authorization", issueBearerTokenForNamespace(t, "ns-test"))
+	resp := httptest.NewRecorder()
+	srv.routes().ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusOK {
+		t.Fatalf("expected status %d, got %d, body=%s", http.StatusOK, resp.Code, resp.Body.String())
+	}
+
+	latest := &devboxv1alpha2.Devbox{}
+	if err := srv.ctrlClient.Get(context.Background(), ctrlclient.ObjectKey{Namespace: "ns-test", Name: "db-stop"}, latest); err != nil {
+		t.Fatalf("get stopped devbox failed: %v", err)
+	}
+	if latest.Spec.State != devboxv1alpha2.DevboxStateStopped {
+		t.Fatalf("expected state Stopped, got %s", latest.Spec.State)
+	}
+}
+
+func TestHandleStopDevboxIsIdempotent(t *testing.T) {
+	srv := newTestAPIServer(
+		t,
+		&devboxv1alpha2.Devbox{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "db-stopped",
+				Namespace: "ns-test",
+			},
+			Spec: devboxv1alpha2.DevboxSpec{
+				State: devboxv1alpha2.DevboxStateStopped,
+			},
+		},
+	)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/devbox/db-stopped/stop", nil)
+	req.Header.Set("Authorization", issueBearerTokenForNamespace(t, "ns-test"))
+	resp := httptest.NewRecorder()
+	srv.routes().ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusOK {
+		t.Fatalf("expected status %d, got %d, body=%s", http.StatusOK, resp.Code, resp.Body.String())
+	}
+
+	var payload struct {
+		Code int `json:"code"`
+		Data struct {
+			State string `json:"state"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(resp.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode stop response failed: %v", err)
+	}
+	if payload.Data.State != string(devboxv1alpha2.DevboxStateStopped) {
+		t.Fatalf("expected response state Stopped, got %s", payload.Data.State)
+	}
+}
+
 func TestHandleGetDevboxInfoIncludesGateway(t *testing.T) {
 	srv := newTestAPIServer(
 		t,

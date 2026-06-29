@@ -108,6 +108,7 @@ go run ./cmd/devbox-loadtest \
 - `POST /api/v1/devbox` (create; only needs `name`)
 - `GET /api/v1/devbox/{name}` (info; returns devbox state and ssh info, including base64 private key)
 - `POST /api/v1/devbox/{name}/pause`
+- `POST /api/v1/devbox/{name}/stop`
 - `POST /api/v1/devbox/{name}/resume`
 - `DELETE /api/v1/devbox/{name}`
 - `POST /api/v1/devbox/{name}/exec`

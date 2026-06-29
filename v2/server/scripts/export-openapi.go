@@ -1150,6 +1150,54 @@ func buildSpec() map[string]any {
 					},
 				},
 			},
+			"/api/v1/devbox/{name}/stop": map[string]any{
+				"post": map[string]any{
+					"tags":        []any{"Devbox"},
+					"operationId": "stopDevbox",
+					"summary":     "Stop a Devbox",
+					"description": "Sets the Devbox desired state to `Stopped`. The operation is idempotent.",
+					"parameters": []any{
+						paramRef("DevboxName"),
+					},
+					"responses": map[string]any{
+						"200": jsonResponse(
+							"Devbox stopped.",
+							successEnvelopeSchema(schemaRef("StateMutationData")),
+							map[string]any{
+								"stopped": example("Stopped", map[string]any{
+									"code":    200,
+									"message": "ok",
+									"data": map[string]any{
+										"name":      "demo-devbox",
+										"namespace": "ns-test",
+										"state":     "Stopped",
+									},
+								}),
+							},
+							nil,
+						),
+						"401": unauthorizedResponse(),
+						"404": jsonErrorResponse(
+							"Devbox not found.",
+							map[string]any{
+								"notFound": example("Missing Devbox", map[string]any{
+									"code":    404,
+									"message": "devbox not found",
+								}),
+							},
+						),
+						"500": jsonErrorResponse(
+							"Failed to stop Devbox.",
+							map[string]any{
+								"stopFailed": example("Stop failure", map[string]any{
+									"code":    500,
+									"message": "stop devbox failed: some backend error",
+								}),
+							},
+						),
+					},
+				},
+			},
 			"/api/v1/devbox/{name}/resume": map[string]any{
 				"post": map[string]any{
 					"tags":        []any{"Devbox"},

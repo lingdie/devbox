@@ -209,6 +209,7 @@ func (s *apiServer) registerAPIRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/devbox/{name}", s.authMiddleware(http.HandlerFunc(s.handleGetDevboxInfo)))
 	mux.Handle("POST /api/v1/devbox/{name}/pause/refresh", s.authMiddleware(http.HandlerFunc(s.handleRefreshDevboxPauseAt)))
 	mux.Handle("POST /api/v1/devbox/{name}/pause", s.authMiddleware(http.HandlerFunc(s.handlePauseDevbox)))
+	mux.Handle("POST /api/v1/devbox/{name}/stop", s.authMiddleware(http.HandlerFunc(s.handleStopDevbox)))
 	mux.Handle("POST /api/v1/devbox/{name}/resume", s.authMiddleware(http.HandlerFunc(s.handleResumeDevbox)))
 	mux.Handle("DELETE /api/v1/devbox/{name}", s.authMiddleware(http.HandlerFunc(s.handleDestroyDevbox)))
 	mux.Handle("POST /api/v1/devbox/{name}/exec", s.authMiddleware(http.HandlerFunc(s.handleExecDevbox)))
@@ -765,52 +766,23 @@ func (s *apiServer) handleGetDevboxInfo(w http.ResponseWriter, r *http.Request) 
 }
 
 func (s *apiServer) handlePauseDevbox(w http.ResponseWriter, r *http.Request) {
-	namespace, err := s.resolveNamespace(r)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
-	}
+	s.handleSetDevboxState(w, r, devboxv1alpha2.DevboxStatePaused, "pause")
+}
 
-	name := strings.TrimSpace(r.PathValue("name"))
-	if name == "" {
-		writeError(w, http.StatusBadRequest, "missing devbox name")
-		return
-	}
-
-	key := ctrlclient.ObjectKey{Namespace: namespace, Name: name}
-	err = retry.RetryOnConflict(retry.DefaultRetry, func() error {
-		latest := &devboxv1alpha2.Devbox{}
-		if err := s.ctrlClient.Get(r.Context(), key, latest); err != nil {
-			return err
-		}
-
-		if latest.Spec.State == devboxv1alpha2.DevboxStatePaused {
-			return nil
-		}
-		latest.Spec.State = devboxv1alpha2.DevboxStatePaused
-		return s.ctrlClient.Update(r.Context(), latest)
-	})
-	if err != nil {
-		if apierrors.IsNotFound(err) {
-			s.logWarnError("pause devbox not found", err, "namespace", namespace, "name", name, "http_status", http.StatusNotFound)
-			writeError(w, http.StatusNotFound, "devbox not found")
-			return
-		}
-		s.logError("pause devbox failed", err, "namespace", namespace, "name", name)
-		writeError(w, http.StatusInternalServerError, fmt.Sprintf("pause devbox failed: %v", err))
-		return
-	}
-	s.logInfo("pause devbox succeeded", "namespace", namespace, "name", name)
-	s.notifyLifecycleRunnerForKey(namespace, name)
-
-	writeJSON(w, http.StatusOK, "ok", map[string]interface{}{
-		"name":      name,
-		"namespace": namespace,
-		"state":     devboxv1alpha2.DevboxStatePaused,
-	})
+func (s *apiServer) handleStopDevbox(w http.ResponseWriter, r *http.Request) {
+	s.handleSetDevboxState(w, r, devboxv1alpha2.DevboxStateStopped, "stop")
 }
 
 func (s *apiServer) handleResumeDevbox(w http.ResponseWriter, r *http.Request) {
+	s.handleSetDevboxState(w, r, devboxv1alpha2.DevboxStateRunning, "resume")
+}
+
+func (s *apiServer) handleSetDevboxState(
+	w http.ResponseWriter,
+	r *http.Request,
+	targetState devboxv1alpha2.DevboxState,
+	action string,
+) {
 	namespace, err := s.resolveNamespace(r)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -830,29 +802,29 @@ func (s *apiServer) handleResumeDevbox(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 
-		if latest.Spec.State == devboxv1alpha2.DevboxStateRunning {
+		if latest.Spec.State == targetState {
 			return nil
 		}
-		latest.Spec.State = devboxv1alpha2.DevboxStateRunning
+		latest.Spec.State = targetState
 		return s.ctrlClient.Update(r.Context(), latest)
 	})
 	if err != nil {
 		if apierrors.IsNotFound(err) {
-			s.logWarnError("resume devbox not found", err, "namespace", namespace, "name", name, "http_status", http.StatusNotFound)
+			s.logWarnError(action+" devbox not found", err, "namespace", namespace, "name", name, "http_status", http.StatusNotFound)
 			writeError(w, http.StatusNotFound, "devbox not found")
 			return
 		}
-		s.logError("resume devbox failed", err, "namespace", namespace, "name", name)
-		writeError(w, http.StatusInternalServerError, fmt.Sprintf("resume devbox failed: %v", err))
+		s.logError(action+" devbox failed", err, "namespace", namespace, "name", name)
+		writeError(w, http.StatusInternalServerError, fmt.Sprintf("%s devbox failed: %v", action, err))
 		return
 	}
-	s.logInfo("resume devbox succeeded", "namespace", namespace, "name", name)
+	s.logInfo(action+" devbox succeeded", "namespace", namespace, "name", name, "state", targetState)
 	s.notifyLifecycleRunnerForKey(namespace, name)
 
 	writeJSON(w, http.StatusOK, "ok", map[string]interface{}{
 		"name":      name,
 		"namespace": namespace,
-		"state":     devboxv1alpha2.DevboxStateRunning,
+		"state":     targetState,
 	})
 }
 
