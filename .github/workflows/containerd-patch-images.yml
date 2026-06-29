@@ -9,17 +9,18 @@ on:
       - .github/workflows/containerd-patch-images.yml
       - .github/workflows/ci.yml
       - .github/workflows/images.yml
+      - .github/workflows/release.yml
       - .github/README-ci.md
       - README.md
   push:
     branches:
       - main
-    tags:
-      - "*"
     paths:
       - v2/containerd/patch/**
       - .github/workflows/containerd-patch-images.yml
+      - .github/workflows/ci.yml
       - .github/workflows/images.yml
+      - .github/workflows/release.yml
       - .github/README-ci.md
       - README.md
   workflow_dispatch:
@@ -175,7 +176,7 @@ jobs:
           IMAGE_VERSION="${GITHUB_REF_NAME}-${SHORT_SHA}"
           SOURCE_IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/${IMAGE_NAME}:${IMAGE_VERSION}"
           PACKAGE_IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/${IMAGE_NAME}:${IMAGE_VERSION}-${{ matrix.arch }}"
-          TAR_BASENAME="devbox-containerd-patch-${SHORT_SHA}-${{ matrix.arch }}"
+          TAR_BASENAME="devbox-v2-containerd-patch-${IMAGE_VERSION}-${{ matrix.arch }}"
           docker pull --platform "linux/${{ matrix.arch }}" "${SOURCE_IMAGE}"
           docker tag "${SOURCE_IMAGE}" "${PACKAGE_IMAGE}"
           mkdir -p release-assets
@@ -200,12 +201,15 @@ jobs:
           : "${OSS_ACCESS_KEY_SECRET:?OSS_ACCESS_KEY_SECRET is required}"
           : "${OSS_BUCKET:?OSS_BUCKET is required}"
           SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
-          TAR_BASENAME="devbox-containerd-patch-${SHORT_SHA}-${{ matrix.arch }}"
+          IMAGE_VERSION="${GITHUB_REF_NAME}-${SHORT_SHA}"
+          TAR_BASENAME="devbox-v2-containerd-patch-${IMAGE_VERSION}-${{ matrix.arch }}"
           TAR_NAME="release-assets/${TAR_BASENAME}.tar.gz"
           md5sum "${TAR_NAME}" > "${TAR_NAME}.md5"
+          OSS_PREFIX="offline/sealos-apps/devbox/ci/${GITHUB_REF_NAME}/${SHORT_SHA}"
+          OSS_TAR_NAME="${TAR_BASENAME}.tar"
           ossutil64 cp -f -e "${OSS_ENDPOINT}" -i "${OSS_ACCESS_KEY_ID}" -k "${OSS_ACCESS_KEY_SECRET}" \
             "${TAR_NAME}" \
-            "oss://${OSS_BUCKET}/${TAR_BASENAME}.tar.gz"
+            "oss://${OSS_BUCKET}/${OSS_PREFIX}/${OSS_TAR_NAME}"
           ossutil64 cp -f -e "${OSS_ENDPOINT}" -i "${OSS_ACCESS_KEY_ID}" -k "${OSS_ACCESS_KEY_SECRET}" \
             "${TAR_NAME}.md5" \
-            "oss://${OSS_BUCKET}/${TAR_BASENAME}.tar.gz.md5"
+            "oss://${OSS_BUCKET}/${OSS_PREFIX}/${OSS_TAR_NAME}.md5"

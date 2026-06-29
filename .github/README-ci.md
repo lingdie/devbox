@@ -28,12 +28,14 @@ This repository publishes CI artifacts and container images from `github.com/sea
   Triggers on pushed tags, creates a GitHub Release, publishes release images,
   and uploads generated controller manifests, `v1-cri-shim` and `v2-server`
   binaries, plus the v2 deploy chart.
-  The release flow keeps large offline image packages out of GitHub Release assets and uploads them to OSS instead.
+  The release flow keeps large offline image packages out of GitHub Release
+  assets and uploads them to OSS instead, including the v2 containerd patch
+  image package.
 - `Containerd Patch Images`
   Builds the v2 containerd patch image on patch-scoped pull requests, publishes
-  `ghcr.io/sealos-apps/devbox-v2-containerd-patch` tags on `main` and release
-  tags, and uploads compressed patch image packages directly under
-  `oss://${OSS_BUCKET}`.
+  `ghcr.io/sealos-apps/devbox-v2-containerd-patch` tags on `main`, and uploads
+  main-branch patch image packages under
+  `oss://${OSS_BUCKET}/offline/sealos-apps/devbox/ci/<branch>/<short_sha>/`.
 
 ## Trigger Rules
 
@@ -43,8 +45,9 @@ This repository publishes CI artifacts and container images from `github.com/sea
 - Push to `main`: run `CI` and `Images`
 - Push to `main` with only v2 containerd patch changes skips `Images` and runs
   `Containerd Patch Images`
-- Push tag: run `Release`, including release image builds, and `Containerd Patch Images`
-- Manual dispatch: run `Images`
+- Push tag: run `Release`, including release image builds and v2 containerd
+  patch publication
+- Manual dispatch: run `Images`; `Containerd Patch Images` can also be run manually
 
 ## Image Tags
 
@@ -65,12 +68,12 @@ The workflows upload compressed `docker save` packages to OSS for offline distri
   - `ci/main/<short_sha>/devbox-v1-cluster-main-<short_sha>-<arch>.tar`
   - `ci/main/<short_sha>/devbox-v2-cluster-main-<short_sha>-<arch>.tar`
   - `ci/main/<short_sha>/devbox-v1-cri-shim-patch-main-<short_sha>-<arch>.tar`
-  - `devbox-containerd-patch-<short_sha>-<arch>.tar.gz`
+  - `offline/sealos-apps/devbox/ci/main/<short_sha>/devbox-v2-containerd-patch-main-<short_sha>-<arch>.tar`
 - Release tags:
   - `release/<tag>/devbox-v1-cluster-<tag>-<arch>.tar`
   - `release/<tag>/devbox-v2-cluster-<tag>-<arch>.tar`
   - `release/<tag>/devbox-v1-cri-shim-patch-<tag>-<arch>.tar`
-  - `devbox-containerd-patch-<short_sha>-<arch>.tar.gz`
+  - `offline/sealos-apps/devbox/release/<tag>/devbox-v2-containerd-patch-<tag>-<arch>.tar`
 
 Each package is uploaded with a matching `.md5` file.
 

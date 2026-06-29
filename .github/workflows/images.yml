@@ -7,6 +7,7 @@ on:
     paths-ignore:
       - v2/containerd/patch/**
       - .github/workflows/containerd-patch-images.yml
+      - .github/workflows/release.yml
       - .github/workflows/ci.yml
       - .github/workflows/images.yml
       - .github/README-ci.md

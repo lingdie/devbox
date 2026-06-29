@@ -51,8 +51,8 @@ jobs:
               runtime_only=true
             fi
 
-            containerd_patch_scope_files="$(printf '%s\n' "${changed_files}" | grep -E '^(v2/containerd/patch/|\.github/workflows/containerd-patch-images\.yml$)' || true)"
-            non_containerd_patch_files="$(printf '%s\n' "${changed_files}" | grep -Ev '^(v2/containerd/patch/|\.github/workflows/containerd-patch-images\.yml$|\.github/workflows/ci\.yml$|\.github/workflows/images\.yml$|\.github/README-ci\.md$|README\.md$)' || true)"
+            containerd_patch_scope_files="$(printf '%s\n' "${changed_files}" | grep -E '^(v2/containerd/patch/|\.github/workflows/containerd-patch-images\.yml$|\.github/workflows/release\.yml$)' || true)"
+            non_containerd_patch_files="$(printf '%s\n' "${changed_files}" | grep -Ev '^(v2/containerd/patch/|\.github/workflows/containerd-patch-images\.yml$|\.github/workflows/release\.yml$|\.github/workflows/ci\.yml$|\.github/workflows/images\.yml$|\.github/README-ci\.md$|README\.md$)' || true)"
             if [[ -n "${containerd_patch_scope_files}" && -z "${non_containerd_patch_files}" ]]; then
               containerd_patch_only=true
             fi

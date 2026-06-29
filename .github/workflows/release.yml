@@ -213,6 +213,18 @@ jobs:
             context: v2/sshgate
             arch: arm64
             runner: namespace-profile-sealos-apps-arm64
+          - name: v2-containerd-patch
+            image_name: devbox-v2-containerd-patch
+            dockerfile: v2/containerd/patch/Dockerfile
+            context: v2/containerd
+            arch: amd64
+            runner: namespace-profile-sealos-apps-amd64
+          - name: v2-containerd-patch
+            image_name: devbox-v2-containerd-patch
+            dockerfile: v2/containerd/patch/Dockerfile
+            context: v2/containerd
+            arch: arm64
+            runner: namespace-profile-sealos-apps-arm64
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -274,6 +286,7 @@ jobs:
           - image_name: devbox-v2-server
           - image_name: devbox-v2-httpgate
           - image_name: devbox-v2-sshgate
+          - image_name: devbox-v2-containerd-patch
     steps:
       - name: Log in to GHCR
         uses: docker/login-action@v3
@@ -642,6 +655,66 @@ jobs:
             "${TAR_NAME}.md5" \
             "oss://${OSS_BUCKET}/${OSS_PREFIX}/${OSS_TAR_NAME}.md5"
 
+  v2-containerd-patch-oss:
+    name: OSS / v2-containerd-patch / ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    needs:
+      - v2-image-manifests
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: namespace-profile-sealos-apps-amd64
+          - arch: arm64
+            runner: namespace-profile-sealos-apps-arm64
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Save patch image package
+        run: |
+          set -euo pipefail
+          SOURCE_IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-containerd-patch:${GITHUB_REF_NAME}"
+          PACKAGE_IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/devbox-v2-containerd-patch:${GITHUB_REF_NAME}-${{ matrix.arch }}"
+          docker pull --platform "linux/${{ matrix.arch }}" "${SOURCE_IMAGE}"
+          docker tag "${SOURCE_IMAGE}" "${PACKAGE_IMAGE}"
+          mkdir -p release-assets
+          docker save "${PACKAGE_IMAGE}" | gzip > "release-assets/devbox-v2-containerd-patch-${GITHUB_REF_NAME}-${{ matrix.arch }}.tar.gz"
+
+      - name: Install OSS tools
+        run: |
+          set -euo pipefail
+          sudo -v
+          curl -fsSL https://gosspublic.alicdn.com/ossutil/install.sh | sudo bash
+
+      - name: Upload patch image package to OSS
+        env:
+          OSS_ENDPOINT: ${{ secrets.OSS_ENDPOINT }}
+          OSS_ACCESS_KEY_ID: ${{ secrets.OSS_ACCESS_KEY_ID }}
+          OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
+          OSS_BUCKET: ${{ vars.OSS_BUCKET }}
+        run: |
+          set -euo pipefail
+          : "${OSS_ENDPOINT:?OSS_ENDPOINT is required}"
+          : "${OSS_ACCESS_KEY_ID:?OSS_ACCESS_KEY_ID is required}"
+          : "${OSS_ACCESS_KEY_SECRET:?OSS_ACCESS_KEY_SECRET is required}"
+          : "${OSS_BUCKET:?OSS_BUCKET is required}"
+          TAR_NAME="release-assets/devbox-v2-containerd-patch-${GITHUB_REF_NAME}-${{ matrix.arch }}.tar.gz"
+          md5sum "${TAR_NAME}" > "${TAR_NAME}.md5"
+          OSS_PREFIX="offline/sealos-apps/devbox/release/${GITHUB_REF_NAME}"
+          OSS_TAR_NAME="devbox-v2-containerd-patch-${GITHUB_REF_NAME}-${{ matrix.arch }}.tar"
+          ossutil64 cp -f -e "${OSS_ENDPOINT}" -i "${OSS_ACCESS_KEY_ID}" -k "${OSS_ACCESS_KEY_SECRET}" \
+            "${TAR_NAME}" \
+            "oss://${OSS_BUCKET}/${OSS_PREFIX}/${OSS_TAR_NAME}"
+          ossutil64 cp -f -e "${OSS_ENDPOINT}" -i "${OSS_ACCESS_KEY_ID}" -k "${OSS_ACCESS_KEY_SECRET}" \
+            "${TAR_NAME}.md5" \
+            "oss://${OSS_BUCKET}/${OSS_PREFIX}/${OSS_TAR_NAME}.md5"
+
   controller-manifests:
     name: Controller Manifest / ${{ matrix.target }}
     runs-on: namespace-profile-sealos-apps-amd64
@@ -797,6 +870,7 @@ jobs:
       - v2-image-manifests
       - v1-cluster-manifest
       - v1-cri-shim-patch-oss
+      - v2-containerd-patch-oss
       - v2-cluster-manifest
       - controller-manifests
       - v1-cri-shim-binaries
@@ -832,6 +906,7 @@ jobs:
             - `ghcr.io/${{ github.repository_owner }}/devbox-v2-httpgate:${{ github.ref_name }}`
             - `ghcr.io/${{ github.repository_owner }}/devbox-v2-sshgate:${{ github.ref_name }}`
             - `ghcr.io/${{ github.repository_owner }}/devbox-v2-cluster:${{ github.ref_name }}`
+            - `ghcr.io/${{ github.repository_owner }}/devbox-v2-containerd-patch:${{ github.ref_name }}`
 
             Binary artifacts attached to this release:
 
@@ -847,3 +922,5 @@ jobs:
             - `release/${{ github.ref_name }}/devbox-v2-cluster-${{ github.ref_name }}-arm64.tar`
             - `release/${{ github.ref_name }}/devbox-v1-cri-shim-patch-${{ github.ref_name }}-amd64.tar`
             - `release/${{ github.ref_name }}/devbox-v1-cri-shim-patch-${{ github.ref_name }}-arm64.tar`
+            - `offline/sealos-apps/devbox/release/${{ github.ref_name }}/devbox-v2-containerd-patch-${{ github.ref_name }}-amd64.tar`
+            - `offline/sealos-apps/devbox/release/${{ github.ref_name }}/devbox-v2-containerd-patch-${{ github.ref_name }}-arm64.tar`

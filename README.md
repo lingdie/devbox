@@ -126,8 +126,8 @@ GitHub Actions workflows live under [`.github/workflows`](./.github/workflows) a
 
 - `CI`: validates `v1/v2` controllers, frontends, gateways/services, and the VS Code extension on pull requests and pushes to `main`
 - `Images`: builds and pushes GHCR images on `main` or manual dispatch, and uploads `main` branch v1/v2 cluster plus v1 patch offline image packages to OSS
-- `Containerd Patch Images`: builds the v2 containerd patch image for PRs, publishes it on `main` or tags, and uploads its offline image packages to OSS
-- `Release`: builds release images on pushed tags, publishes a GitHub Release with manifests/binaries/charts, and uploads v1/v2 offline image packages to OSS
+- `Containerd Patch Images`: builds the v2 containerd patch image for PRs and `main`, and uploads main-branch offline image packages to OSS
+- `Release`: builds release images on pushed tags, publishes a GitHub Release with manifests/binaries/charts, and uploads v1/v2 plus v2 containerd patch offline image packages to OSS
 
 Main branch image builds publish immutable branch+commit tags such as
 `main-<short_sha>`. Cluster image packaging writes those tags into chart values
@@ -146,10 +146,6 @@ Tagging a release such as `v1.2.3` publishes the standard release images:
 - `ghcr.io/sealos-apps/devbox-v2-httpgate:v1.2.3`
 - `ghcr.io/sealos-apps/devbox-v2-sshgate:v1.2.3`
 - `ghcr.io/sealos-apps/devbox-v2-cluster:v1.2.3`
-
-The `Containerd Patch Images` workflow also publishes the independent patch
-image for the same tag:
-
 - `ghcr.io/sealos-apps/devbox-v2-containerd-patch:v1.2.3`
 
 The release workflow also uploads controller manifest bundles generated from:
@@ -162,10 +158,11 @@ Large offline image packages are not attached to GitHub Releases. They are uploa
 - `ci/main/<short_sha>/devbox-v1-cluster-main-<short_sha>-<arch>.tar`
 - `ci/main/<short_sha>/devbox-v2-cluster-main-<short_sha>-<arch>.tar`
 - `ci/main/<short_sha>/devbox-v1-cri-shim-patch-main-<short_sha>-<arch>.tar`
-- `devbox-containerd-patch-<short_sha>-<arch>.tar.gz`
+- `offline/sealos-apps/devbox/ci/main/<short_sha>/devbox-v2-containerd-patch-main-<short_sha>-<arch>.tar`
 - `release/<tag>/devbox-v1-cluster-<tag>-<arch>.tar`
 - `release/<tag>/devbox-v2-cluster-<tag>-<arch>.tar`
 - `release/<tag>/devbox-v1-cri-shim-patch-<tag>-<arch>.tar`
+- `offline/sealos-apps/devbox/release/<tag>/devbox-v2-containerd-patch-<tag>-<arch>.tar`
 
 If you need to publish manually, you can still run the local make targets:
 
