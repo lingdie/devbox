@@ -61,7 +61,6 @@ DEFAULT_VALUES_FILE="./charts/devbox-v1/devbox-v1-values.yaml"
 APP_VALUES_NAME="${APP_VALUES_NAME:-devbox-v1}"
 USER_VALUES_DIR="/root/.sealos/cloud/values/apps/${APP_VALUES_NAME}"
 USER_VALUES_FILE="${USER_VALUES_DIR}/devbox-v1-values.yaml"
-GLOBAL_VALUES_FILE="/root/.sealos/cloud/values/global.yaml"
 TOOLS_FILE="${TOOLS_FILE:-/root/.sealos/cloud/scripts/tools.sh}"
 app_values_files=()
 
@@ -294,9 +293,6 @@ helm_set_args=(
 )
 
 helm_values_args=(-f "${DEFAULT_VALUES_FILE}")
-if [ -f "${GLOBAL_VALUES_FILE}" ]; then
-  helm_values_args+=(-f "${GLOBAL_VALUES_FILE}")
-fi
 if [ -d "${USER_VALUES_DIR}" ]; then
   for values_file in "${app_values_files[@]}"; do
     helm_values_args+=(-f "${values_file}")
