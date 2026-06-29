@@ -125,14 +125,15 @@ You can override these at build or deploy time with `IMG=...` for controllers an
 GitHub Actions workflows live under [`.github/workflows`](./.github/workflows) and are split into three stages:
 
 - `CI`: validates `v1/v2` controllers, frontends, gateways/services, and the VS Code extension on pull requests and pushes to `main`
-- `Images`: builds and pushes GHCR images on `main` or manual dispatch, and uploads `main` branch v1/v2 cluster plus v1 patch offline image packages to OSS
-- `Containerd Patch Images`: builds the v2 containerd patch image for PRs and `main`, and uploads main-branch offline image packages to OSS
+- `Images`: builds and pushes GHCR images on `main` or manual dispatch, and uploads the full `main` branch offline package set to OSS
+- `Containerd Patch Images`: builds the v2 containerd patch image for PRs and manual validation; `main` branch package publication is handled by `Images`
 - `Release`: builds release images on pushed tags, publishes a GitHub Release with manifests/binaries/charts, and uploads v1/v2 plus v2 containerd patch offline image packages to OSS
 
 Main branch image builds publish immutable branch+commit tags such as
 `main-<short_sha>`. Cluster image packaging writes those tags into chart values
-before `sealos registry save`, so cached images are tied to the exact commit
-instead of the mutable `main` tag.
+before `sealos registry save`, and patch packages use the same commit tag, so
+offline packages under one `ci/main/<short_sha>/` directory are tied to the
+same commit instead of the mutable `main` tag.
 
 Tagging a release such as `v1.2.3` publishes the standard release images:
 

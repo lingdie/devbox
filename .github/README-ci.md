@@ -17,12 +17,14 @@ This repository publishes CI artifacts and container images from `github.com/sea
   - `ghcr.io/sealos-apps/devbox-v2-server`
   - `ghcr.io/sealos-apps/devbox-v2-httpgate`
   - `ghcr.io/sealos-apps/devbox-v2-sshgate`
+  - `ghcr.io/sealos-apps/devbox-v2-containerd-patch`
   The workflow keeps v1 and v2 image build jobs separate. `devbox-v1-cluster`
   and v1 patch OSS packaging depend only on the v1 image job, so unrelated v2
   image failures do not block v1 cluster image publication.
   On `main`, it also uploads offline image packages for `devbox-v1-cluster`,
-  `devbox-v2-cluster`, and `devbox-v1-cri-shim-patch` to OSS. Main branch
-  cluster builds cache images with branch+commit tags such as
+  `devbox-v2-cluster`, `devbox-v1-cri-shim-patch`, and
+  `devbox-v2-containerd-patch` to OSS. Main branch cluster builds cache images
+  with branch+commit tags such as
   `main-<short_sha>` instead of the mutable `main` tag.
 - `Release`
   Triggers on pushed tags, creates a GitHub Release, publishes release images,
@@ -32,22 +34,21 @@ This repository publishes CI artifacts and container images from `github.com/sea
   assets and uploads them to OSS instead, including the v2 containerd patch
   image package.
 - `Containerd Patch Images`
-  Builds the v2 containerd patch image on patch-scoped pull requests, publishes
-  `ghcr.io/sealos-apps/devbox-v2-containerd-patch` tags on `main`, and uploads
-  main-branch patch image packages under
-  `oss://${OSS_BUCKET}/ci/<branch>/<short_sha>/`.
+  Builds the v2 containerd patch image on patch-scoped pull requests and manual
+  dispatch for validation. Main branch package publication is owned by `Images`
+  so every main commit keeps the complete offline package set together.
 
 ## Trigger Rules
 
 - Pull requests: run `CI`
 - Pull requests that only change `v2/containerd/patch`, its workflow, CI/Image
   routing, or release docs skip business CI and run `Containerd Patch Images`
-- Push to `main`: run `CI` and `Images`
-- Push to `main` with only v2 containerd patch changes skips `Images` and runs
-  `Containerd Patch Images`
+- Push to `main`: run `CI` and `Images`; `Images` uploads the full offline
+  package set for that commit
 - Push tag: run `Release`, including release image builds and v2 containerd
   patch publication
-- Manual dispatch: run `Images`; `Containerd Patch Images` can also be run manually
+- Manual dispatch: run `Images`; `Containerd Patch Images` can also be run
+  manually for build validation
 
 ## Image Tags
 
