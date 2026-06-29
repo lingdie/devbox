@@ -156,24 +156,9 @@ read_legacy_config_value() {
 
 read_global_database_url() {
   local global_database_url=""
-  local kubeblocks_version=""
-  local database_components=""
-  local postgresql_component_type=""
-  local postgresql_component_name=""
-  local mongodb_component_type=""
-  local mongodb_component_name=""
-
   # Keep generic components/postgresql/mongodb/databasePostgresqlURL/databaseMongodbURI
   # tokens visible here so the deploy audit can verify domestic database support.
-  kubeblocks_version="$(first_non_empty "$(read_yaml_file_path '.global.featureConfigs.database.kubeblocksVersion')" "0.8.2")"
-  database_components="$(read_yaml_file_path '.global.featureConfigs.database.components')"
-  postgresql_component_type="$(read_yaml_file_path '.global.featureConfigs.database.components.postgresql.devbox.type')"
-  postgresql_component_name="$(read_yaml_file_path '.global.featureConfigs.database.components.postgresql.devbox.name')"
-  mongodb_component_type="$(read_yaml_file_path '.global.featureConfigs.database.components.mongodb.devbox.type')"
-  mongodb_component_name="$(read_yaml_file_path '.global.featureConfigs.database.components.mongodb.devbox.name')"
 
-  global_database_url="$(get_configmap_data sealos-system sealos-config databasePostgresqlURL)"
-  global_database_url="$(first_non_empty "${global_database_url}" "$(get_configmap_data sealos-system sealos-config databaseMongodbURI)")"
   global_database_url="$(first_non_empty "${global_database_url}" "$(get_configmap_data sealos-system sealos-config databaseLocalCockroachdbURI)")"
 
   if [ -n "${global_database_url}" ]; then
