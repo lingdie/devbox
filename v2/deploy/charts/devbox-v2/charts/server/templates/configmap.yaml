@@ -14,10 +14,10 @@ data:
     auth:
       jwtSigningKeyFile: {{ printf "/etc/devbox-server/secret/%s" .Values.auth.secretKey | quote }}
     ssh:
-      user: {{ .Values.config.ssh.user | quote }}
-      host: {{ .Values.config.ssh.host | quote }}
-      port: {{ .Values.config.ssh.port }}
-      privateKeySecretKey: {{ .Values.config.ssh.privateKeySecretKey | quote }}
+      user: {{ .Values.global.ssh.user | quote }}
+      host: {{ .Values.global.ssh.domain | quote }}
+      port: {{ .Values.global.ssh.port }}
+      privateKeySecretKey: {{ .Values.global.ssh.privateKeySecretKey | quote }}
     gateway:
       domain: {{ .Values.config.gateway.domain | quote }}
       pathPrefix: {{ .Values.config.gateway.pathPrefix | quote }}

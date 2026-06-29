@@ -37,20 +37,20 @@ The Sealos App CR is fixed in the shared `app-system` namespace as `app-system/d
 The install entrypoint uses the app values path:
 
 ```text
-/root/.sealos/cloud/values/apps/devbox/devbox-v2-values.yaml
+/root/.sealos/cloud/values/apps/devbox-v2/devbox-v2-values.yaml
 ```
 
-For migration compatibility, files matching `devbox-v2-*-values.yaml` in the same directory are also loaded in stable sort order. v1 values such as `devbox-v1-values.yaml` are intentionally not loaded.
+Set `APP_VALUES_NAME` to override the app values directory name. For migration compatibility, files matching `devbox-v2-*-values.yaml` in the same directory are also loaded in stable sort order. v1 values such as `devbox-v1-values.yaml` are intentionally not loaded.
 
 Helm value precedence is:
 
 1. install-fixed `--set-string` values, such as `app.namespace=app-system`
 2. extra `HELM_OPTS`
-3. runtime values written by `install.sh`
-4. app values from `/root/.sealos/cloud/values/apps/devbox`
+3. runtime values injected by `install.sh`
+4. app values from `/root/.sealos/cloud/values/apps/devbox-v2`
 5. global values and chart defaults
 
-`install.sh` resolves runtime values from explicit environment variables, app values, Sealos config, existing v2 resources, and built-in defaults, then writes the resolved result into a temporary Helm values file. This keeps cluster defaults automatic, preserves scalar overrides from app values, and prevents stale generated app values with empty fields from clearing discovered values. Values that exactly match the old generated defaults are treated as unset for runtime resolution. Install-fixed values such as the Sealos App namespace (`app-system`) and frontend runtime namespace are still passed after user values.
+`install.sh` keeps app values as plain Helm values files and no longer parses them to merge runtime fields. Runtime values come from explicit environment variables, Sealos config, existing DevBox resources, global values, and built-in defaults, then are injected as Helm arguments. Override those runtime values with environment variables or `HELM_OPTS`; use app values for ordinary chart configuration. Install-fixed values such as the Sealos App namespace (`app-system`) and frontend runtime namespace are still passed last.
 
 Platform-derived values are injected by `install.sh`, including:
 
@@ -83,7 +83,7 @@ The controller CRDs are applied before Helm install. Controller resource names a
 ```bash
 helm lint v2/deploy/charts/devbox-v2
 helm template devbox-v2 v2/deploy/charts/devbox-v2 -n devbox-system --include-crds >/tmp/devbox-v2-rendered.yaml
-python3 /Users/cuisongliu/.codex/skills/sealos-app-source-audit/scripts/audit_sealos_app_source.py \
+python3 /Users/cuisongliu/.codex/skills/sealos-apps-audit/scripts/audit_sealos_apps.py \
   /Users/cuisongliu/Workspaces/go/src/github.com/sealos-apps/devbox \
   --deploy-dir v2/deploy \
   --app-type app

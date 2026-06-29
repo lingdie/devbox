@@ -1,5 +1,9 @@
 platform:
   databaseProvider: "cockroachdb"
+global:
+  ssh:
+    port: 2233
+
 
 controller:
   enabled: true
@@ -81,16 +85,11 @@ frontend:
     privacyUrlZh: https://sealos.run/docs/msa/privacy-policy
     privacyUrlEn: https://sealos.io/docs/msa/privacy-policy
     enablePrivacyPolicy: "true"
-    sshDomain: ""
-    # Leave empty to follow sshgate.sshPort.
-    sshgatePort: ""
-    ingressSecret: ""
     devboxAffinityEnable: "true"
     runtimeClassName: devbox-runtime
 #    metricsUrl: http://vmselect-vm-stack-victoria-metrics-k8s-stack.vm.svc.cluster.local:8481/select/0/prometheus
 #    accountUrl: http://account-service.account-system.svc.cluster.local:2333
 #    appLaunchpadUrl: http://applaunchpad-frontend.applaunchpad-frontend.svc.cluster.local:3000/api/v1alpha
-    rootRuntimeNamespace: ""
     gpuEnable: "false"
     gpuSchedulerMode: native
     squashEnable: "false"

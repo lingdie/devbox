@@ -125,25 +125,25 @@ chart at `v2/deploy/charts/devbox-v2`.
 ```bash
 helm lint v2/deploy/charts/devbox-v2
 helm template devbox-v2 v2/deploy/charts/devbox-v2 --namespace devbox-system --include-crds
-python3 /Users/cuisongliu/.codex/skills/sealos-app-source-audit/scripts/audit_sealos_app_source.py \
+python3 /Users/cuisongliu/.codex/skills/sealos-apps-audit/scripts/audit_sealos_apps.py \
   /Users/cuisongliu/Workspaces/go/src/github.com/sealos-apps/devbox \
   --deploy-dir v2/deploy \
   --app-type app
 ```
 
 Cluster installs read app values from
-`/root/.sealos/cloud/values/apps/devbox/devbox-v2-values.yaml`. The default
+`/root/.sealos/cloud/values/apps/devbox-v2/devbox-v2-values.yaml`. The default
 release namespace is `devbox-system`; override `NAMESPACE` only when the cluster
 is intentionally merging all DevBox v2 components into another namespace. The
 Sealos App CR remains fixed at `app-system/devbox`.
 
-`install.sh` writes discovered runtime values into a temporary Helm values file,
-loads app values, then locks install-fixed values such as `app.namespace` and
-`frontend.env.rootRuntimeNamespace` with final `--set-string` arguments. Existing
-generated app values that still contain old default scalars are treated as unset
-for runtime resolution so they do not clear discovered cluster values.
+`install.sh` loads app values as plain Helm values files, then injects discovered
+runtime values as Helm arguments. Override runtime values with environment
+variables or `HELM_OPTS`; keep ordinary chart configuration in app values. The
+script still locks install-fixed values such as `app.namespace` and
+`frontend.env.rootRuntimeNamespace` with final `--set-string` arguments.
 
-For private-label deployments, set `frontend.env.appBrandName` in
+For private-label deployments, set `app.appBrandName` in
 `devbox-v2-values.yaml` or pass `APP_BRAND_NAME`/`appBrandName` into
 `install.sh`. The chart writes it to the frontend `APP_BRAND_NAME` environment
 variable and to the Sealos App CR display fields; the fallback remains `DevBox`.
@@ -216,7 +216,7 @@ make build
 - Frontend still shows `DevBox` in user-facing copy after private labeling:
   check `/api/getEnv` and confirm `appBrandName` is the expected value, then
   verify the Deployment has `APP_BRAND_NAME=<name>` and the Sealos App CR
-  display fields render from `frontend.env.appBrandName`.
+  display fields render from `app.appBrandName`.
 - ConfigMap edits do not appear in the workspace: restart the DevBox after update.
 - IDE options missing: check `ENABLED_IDES` and `components/IDEButton.tsx` grouping/filtering.
 - IDE or SSH connection opens with port `65535`: inspect the DevBox CR

@@ -42,20 +42,20 @@ spec:
         imagePullPolicy: {{ .Values.imagePullPolicy }}
         ports:
         - name: ssh
-          containerPort: {{ .Values.sshPort }}
-          hostPort: {{ .Values.sshPort }}
+          containerPort: {{ .Values.global.ssh.port }}
+          hostPort: {{ .Values.global.ssh.port }}
           protocol: TCP
         envFrom:
         - configMapRef:
             name: {{ include "sshgate.fullname" . }}
         livenessProbe:
           tcpSocket:
-            port: {{ .Values.sshPort }}
+            port: {{ .Values.global.ssh.port }}
           initialDelaySeconds: 10
           periodSeconds: 10
         readinessProbe:
           tcpSocket:
-            port: {{ .Values.sshPort }}
+            port: {{ .Values.global.ssh.port }}
           initialDelaySeconds: 5
           periodSeconds: 5
         resources:

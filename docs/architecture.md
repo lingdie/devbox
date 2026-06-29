@@ -89,7 +89,7 @@ v2 DevBox CRs carry `spec.runtimeClassName`, and the controller copies that valu
 The unified v2 Sealos app package lives under `v2/deploy`. Its main Helm chart
 renders controller and frontend resources, and vendors `server`, `httpgate`, and
 `sshgate` as subcharts. The install entrypoint reads app overrides from
-`/root/.sealos/cloud/values/apps/devbox/devbox-v2-values.yaml`, defaults the
+`/root/.sealos/cloud/values/apps/devbox-v2/devbox-v2-values.yaml`, defaults the
 release namespace to `devbox-system`, and keeps the Sealos App CR fixed at
 `app-system/devbox`. Helm does not own shared namespaces.
 

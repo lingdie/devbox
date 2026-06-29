@@ -7,10 +7,6 @@ imagePullSecrets: []
 nameOverride: ""
 fullnameOverride: ""
 
-# SSH port exposed on the host (hostPort)
-# The gateway listens on this port on each node
-sshPort: 2222
-
 # SSH Host Key Seed for deterministic key generation
 # All DaemonSet pods with the same seed will generate identical host keys
 # Warning: Keep this secure. Anyone with the seed can regenerate the private key.

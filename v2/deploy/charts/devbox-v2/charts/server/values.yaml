@@ -29,11 +29,6 @@ config:
     gatewayListenAddress: ":8091"
     logLevel: info
     lifecycleResyncInterval: 30m
-  ssh:
-    user: devbox
-    host: ""
-    port: 2233
-    privateKeySecretKey: SEALOS_DEVBOX_PRIVATE_KEY
   gateway:
     domain: ""
     pathPrefix: /codex

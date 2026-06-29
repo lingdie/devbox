@@ -104,7 +104,7 @@ helm template devbox-v2 charts/devbox-v2 --namespace devbox-system
 The cluster image entrypoint runs `install.sh`, which creates or reuses:
 
 - chart defaults from `charts/devbox-v2/devbox-v2-values.yaml`
-- user overrides from `/root/.sealos/cloud/values/apps/devbox/devbox-v2-values.yaml`
+- user overrides from `/root/.sealos/cloud/values/apps/devbox-v2/devbox-v2-values.yaml`
 - global overrides from `/root/.sealos/cloud/values/global.yaml`
 
 Runtime credentials are rendered into the `devbox-frontend-runtime` Secret and

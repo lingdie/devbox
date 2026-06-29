@@ -2,7 +2,7 @@
 {{- $sshHostKeySeed := coalesce .Values.sshHostKeySeed (dig "data" "SSH_HOST_KEY_SEED" "" $existingConfigMap) (randAlphaNum 32) -}}
 {{- $defaults := dict
   "SSH_HOST_KEY_SEED" $sshHostKeySeed
-  "SSH_LISTEN_ADDR" (printf ":%d" (int .Values.sshPort))
+  "SSH_LISTEN_ADDR" (printf ":%d" (int .Values.global.ssh.port))
   "ENABLE_PROXY_PROTOCOL" (.Values.proxyProtocol.enabled | toString)
 -}}
 {{- if .Values.proxyProtocol.trustedCIDRs -}}

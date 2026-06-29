@@ -43,7 +43,7 @@ pnpm build
   `SSHGATE_PORT`. In the v2 Helm chart, leave `frontend.env.sshgatePort` empty
   so the frontend follows `sshgate.sshPort`; override it only when the frontend
   must report a different externally reachable SSH port.
-- `APP_BRAND_NAME` / `frontend.env.appBrandName` only controls user-facing
+- `APP_BRAND_NAME` / `app.appBrandName` only controls user-facing
   v2 frontend display copy and Sealos App display metadata. Keep technical
   DevBox identifiers stable: CRD groups/kinds, API paths, labels, metrics,
   image names, resource names, routes, and SSH config filenames.
