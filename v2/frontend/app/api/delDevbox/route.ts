@@ -4,6 +4,7 @@ import { devboxKey } from '@/constants/devbox';
 import { jsonRes } from '@/services/backend/response';
 import { authSession } from '@/services/backend/auth';
 import { getK8s } from '@/services/backend/kubernetes';
+import { waitForDevboxDeletion } from '@/services/backend/devboxDeletion';
 import { RequestSchema } from './schema';
 
 export const dynamic = 'force-dynamic';
@@ -118,17 +119,15 @@ export async function DELETE(req: NextRequest) {
       }
     };
 
-    const deletePromises = [];
+    const deletePromises = [
+      safeDeleteCore(
+        () => k8sCore.deleteNamespacedService(devboxName, namespace),
+        'service',
+        devboxName
+      )
+    ];
 
     if (ingressList.length > 0) {
-      deletePromises.push(
-        safeDeleteCore(
-          () => k8sCore.deleteNamespacedService(devboxName, namespace),
-          'service',
-          devboxName
-        )
-      );
-
       ingressList.forEach((ingress: any) => {
         const networkName = ingress.metadata.name;
         deletePromises.push(
@@ -163,6 +162,15 @@ export async function DELETE(req: NextRequest) {
 
     if (deletePromises.length > 0) {
       await Promise.all(deletePromises);
+    }
+
+    const deleted = await waitForDevboxDeletion(k8sCustomObjects, namespace, devboxName);
+    if (!deleted) {
+      return jsonRes({
+        code: 408,
+        message:
+          'Devbox deletion is still in progress. Please refresh and try again in a few seconds.'
+      });
     }
 
     return jsonRes({

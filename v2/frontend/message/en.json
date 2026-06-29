@@ -118,6 +118,7 @@
   "day": "days",
   "delete": "Delete",
   "delete_failed": "Delete failed",
+  "deleting_devbox": "Deleting",
   "delete_lasted_template_version_prompt": "Deleting this version will eliminate the template's version history, rendering it unusable.",
   "delete_port": "Delete port",
   "delete_port_prompt": "Are you sure you want to delete this port? Click Change in the upper-right corner afterward to save it.",

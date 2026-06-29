@@ -1,5 +1,6 @@
 import * as yaml from 'js-yaml';
 import * as k8s from '@kubernetes/client-node';
+import { waitForDeletingDevboxBeforeCreate } from './devboxDeletion';
 
 // Load default kc
 export function K8sApiDefault(): k8s.KubeConfig {
@@ -75,12 +76,43 @@ export async function createYaml(
 ): Promise<k8s.KubernetesObject[]> {
   const client = k8s.KubernetesObjectApi.makeApiClient(kc);
   const created = [] as k8s.KubernetesObject[];
+  const k8sCustomObjects = kc.makeApiClient(k8s.CustomObjectsApi);
+  const kubeUser = kc.getCurrentUser();
 
   try {
     for (const spec of specs) {
       spec.metadata = spec.metadata || {};
-      const response = await client.create(spec);
-      created.push(response.body);
+      try {
+        const response = await client.create(spec);
+        created.push(response.body);
+      } catch (error: any) {
+        const isAlreadyExists =
+          error?.body?.reason === 'AlreadyExists' ||
+          error?.statusCode === 409 ||
+          error?.response?.statusCode === 409;
+        const isDevboxSpec =
+          spec.apiVersion === 'devbox.sealos.io/v1alpha2' && spec.kind === 'Devbox';
+        const namespace =
+          spec.metadata.namespace ||
+          kc.contexts[0]?.namespace ||
+          (kubeUser ? GetUserDefaultNameSpace(kubeUser.name) : '');
+
+        if (isAlreadyExists && isDevboxSpec && spec.metadata.name && namespace) {
+          const availability = await waitForDeletingDevboxBeforeCreate(
+            k8sCustomObjects,
+            namespace,
+            spec.metadata.name
+          );
+
+          if (availability === 'available') {
+            const response = await client.create(spec);
+            created.push(response.body);
+            continue;
+          }
+        }
+
+        throw error;
+      }
     }
   } catch (error: any) {
     console.log('create error');

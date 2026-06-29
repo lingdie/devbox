@@ -17,6 +17,7 @@ import { parseTemplateConfig } from '@/utils/tools';
 import { generateDevboxRbacAndJob } from '@/utils/rbacJobGenerator';
 import { cpuFormatToM, memoryFormatToMi } from '@labring/sealos-shared-sdk';
 import { CUSTOM_RUNTIME_ICON_ID, collectValidTemplateIDs } from '@/utils/devboxTemplate';
+import { waitForDeletingDevboxBeforeCreate } from '@/services/backend/devboxDeletion';
 
 export const dynamic = 'force-dynamic';
 
@@ -447,15 +448,31 @@ export async function POST(req: NextRequest) {
       };
     };
 
-    if (
-      !!devboxListBody &&
-      devboxListBody.items.length > 0 &&
-      devboxListBody.items.find((item) => item.metadata.name === devboxForm.name)
-    ) {
-      return jsonRes({
-        code: 409,
-        message: 'Devbox already exists'
-      });
+    const existingDevbox = devboxListBody?.items?.find(
+      (item) => item.metadata.name === devboxForm.name
+    );
+    if (existingDevbox) {
+      const availability = await waitForDeletingDevboxBeforeCreate(
+        k8sCustomObjects,
+        namespace,
+        devboxForm.name,
+        { existingDevbox }
+      );
+
+      if (availability === 'deleting-timeout') {
+        return jsonRes({
+          code: 408,
+          message:
+            'Devbox deletion is still in progress. Please refresh and try again in a few seconds.'
+        });
+      }
+
+      if (availability !== 'available') {
+        return jsonRes({
+          code: 409,
+          message: 'Devbox already exists'
+        });
+      }
     }
 
     const regionUid = getRegionUid();

@@ -107,6 +107,15 @@ ConfigMap files are represented as form entries and rendered into ConfigMap volu
 
 Backend route handlers return structured JSON through `services/backend/response.ts`. Kubernetes quota errors are normalized to i18n keys before generic 403 permission mapping so users see resource-specific guidance.
 
+DevBox delete/recreate flows preserve name reuse semantics across internal,
+v1-compatible, and v2alpha APIs. Delete handlers wait until the DevBox CR is
+gone before reporting success, and create handlers wait when an existing
+same-name DevBox has `metadata.deletionTimestamp` before deciding whether the
+name is truly available. A live same-name DevBox still returns the normal 409
+conflict. Delete handlers also remove the same-name Service independently from
+Ingress cleanup so non-public-port DevBoxes do not leave a Service that blocks a
+same-name recreate.
+
 The DevBox status adapter also preserves backend runtime diagnostics from
 `status.conditions` and `status.lastContainerStatus`. A `PodReady=False` condition
 with reason `StorageFull`, or a matching container message such as

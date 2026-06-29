@@ -9,7 +9,7 @@ import { Button } from '@labring/sealos-ui/button';
 const confirmDialogContentStyle: React.CSSProperties = {
   top: '20%',
   left: '50%',
-  translate: '-50% 0',
+  transform: 'translate(-50%, 0)',
   animation: 'none',
   transitionDuration: '0ms'
 };

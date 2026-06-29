@@ -54,7 +54,9 @@ routes under `app/api`.
   It adds the `tailwindcss-animate` 50% slide variables needed to preserve the
   centered `translate(-50%, -50%)` transform. Keep direct `DialogContent` usage
   for top-positioned or custom-positioned dialogs that should not receive center
-  slide variables.
+  slide variables. For custom-positioned `DialogContent`, do not add CSS
+  individual `translate` properties for centering because they stack with the
+  component's built-in Tailwind transform; override `transform` instead.
 
 ## Verification
 

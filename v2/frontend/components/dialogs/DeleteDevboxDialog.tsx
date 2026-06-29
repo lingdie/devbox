@@ -1,7 +1,7 @@
 import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
-import { Loader2, TriangleAlert } from 'lucide-react';
+import { TriangleAlert } from 'lucide-react';
 
 import { delDevbox } from '@/api/devbox';
 import { useIDEStore } from '@/stores/ide';
@@ -16,8 +16,6 @@ import {
 import { Input } from '@labring/sealos-ui/input';
 import { Button } from '@labring/sealos-ui/button';
 import { track } from '@labring/sealos-gtm-sdk';
-import { useDevboxOperation } from '@/hooks/useDevboxOperation';
-import ErrorModal from '@/components/ErrorModal';
 import { CenteredDialogContent } from '@/components/CenteredDialogContent';
 
 interface DeleteDevboxDialogProps {
@@ -35,13 +33,15 @@ const DeleteDevboxDialog = ({
 }: DeleteDevboxDialogProps) => {
   const t = useTranslations();
   const { removeDevboxIDE } = useIDEStore();
-  const { executeOperation, errorModalState, closeErrorModal } = useDevboxOperation();
 
   const [inputValue, setInputValue] = useState('');
 
-  const handleDelDevbox = useCallback(async () => {
-    await executeOperation(() => delDevbox(devbox.name), {
-      onSuccess: () => {
+  const handleDelDevbox = useCallback(() => {
+    onClose();
+    const toastId = toast.loading(t('deleting_devbox'));
+
+    void delDevbox(devbox.name)
+      .then(() => {
         removeDevboxIDE(devbox.name);
         track({
           event: 'deployment_delete',
@@ -49,7 +49,7 @@ const DeleteDevboxDialog = ({
           context: 'app'
         });
         onSuccess();
-        onClose();
+        toast.success(t('delete_successful'), { id: toastId });
 
         let retryCount = 0;
         const maxRetries = 3;
@@ -62,11 +62,13 @@ const DeleteDevboxDialog = ({
             retryCount++;
           }
         };
-        retry();
-      },
-      successMessage: t('delete_successful')
-    });
-  }, [devbox.name, removeDevboxIDE, t, onSuccess, onClose, refetchDevboxList, executeOperation]);
+        void retry();
+      })
+      .catch((error: any) => {
+        const errorMessage = error?.message || t('delete_failed');
+        toast.error(errorMessage, { id: toastId });
+      });
+  }, [devbox.name, removeDevboxIDE, t, onSuccess, onClose, refetchDevboxList]);
 
   // TODO：refactor this component to alert dialog
   return (
@@ -113,12 +115,6 @@ const DeleteDevboxDialog = ({
           </Button>
         </DialogFooter>
       </CenteredDialogContent>
-      <ErrorModal
-        isOpen={errorModalState.isOpen}
-        onClose={closeErrorModal}
-        errorCode={errorModalState.errorCode}
-        errorMessage={errorModalState.errorMessage}
-      />
     </Dialog>
   );
 };

@@ -18,6 +18,12 @@ pnpm -C v2/frontend build
 git diff --check
 ```
 
+Targeted v2 frontend regression checks:
+
+```bash
+pnpm -C v2/frontend test:devbox-deletion
+```
+
 Verify v1 frontend when touching the legacy line:
 
 ```bash

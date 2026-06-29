@@ -4,6 +4,10 @@ import { V1Ingress, V1Service } from '@kubernetes/client-node';
 
 import { authSession } from '@/services/backend/auth';
 import { getK8s } from '@/services/backend/kubernetes';
+import {
+  isKubernetesNotFoundError,
+  waitForDevboxDeletion
+} from '@/services/backend/devboxDeletion';
 import { devboxKey, ingressProtocolKey, publicDomainKey } from '@/constants/devbox';
 import { sendError, sendValidationError, ErrorType, ErrorCode } from '@/app/api/v2alpha/api-error';
 import { json2Service, json2Ingress } from '@/utils/json2Yaml';
@@ -933,7 +937,7 @@ export async function DELETE(req: NextRequest, { params }: { params: { name: str
         devboxName
       );
     } catch (err: any) {
-      if (err.statusCode === 404 || err.response?.statusCode === 404) {
+      if (isKubernetesNotFoundError(err)) {
         return new NextResponse(null, { status: 204 });
       }
       throw err;
@@ -957,36 +961,61 @@ export async function DELETE(req: NextRequest, { params }: { params: { name: str
 
     const ingressList = ingressResponse.body.items;
 
-    // delete service and ingress at the same time
-    if (ingressList.length > 0) {
-      const deleteServicePromise = k8sCore.deleteNamespacedService(devboxName, namespace);
+    const safeDelete = async (group: string, version: string, plural: string, name: string) => {
+      try {
+        await k8sCustomObjects.deleteNamespacedCustomObject(
+          group,
+          version,
+          namespace,
+          plural,
+          name
+        );
+      } catch (err) {
+        console.warn('Failed to delete an item, ignoring:', plural, name, err);
+      }
+    };
 
-      const deletePromises = ingressList.map(async (ingress: any) => {
-        const networkName = ingress.metadata.name;
+    const safeDeleteCore = async (
+      deleteFunc: () => Promise<any>,
+      resourceType: string,
+      name: string
+    ) => {
+      try {
+        await deleteFunc();
+      } catch (err) {
+        console.warn('Failed to delete an item, ignoring:', resourceType, name, err);
+      }
+    };
 
-        const safeDelete = async (group: string, version: string, plural: string, name: string) => {
-          try {
-            await k8sCustomObjects.deleteNamespacedCustomObject(
-              group,
-              version,
-              namespace,
-              plural,
-              name
-            );
-          } catch (err) {
-            console.warn('Failed to delete an item, ignoring:', plural, name, err);
-          }
-        };
+    const deletePromises = [
+      safeDeleteCore(
+        () => k8sCore.deleteNamespacedService(devboxName, namespace),
+        'service',
+        devboxName
+      )
+    ];
 
-        return Promise.all([
-          safeDelete('networking.k8s.io', 'v1', 'ingresses', networkName),
-          // this two muse have customDomain
-          safeDelete('cert-manager.io', 'v1', 'issuers', networkName),
-          safeDelete('cert-manager.io', 'v1', 'certificates', networkName)
-        ]);
+    ingressList.forEach((ingress: any) => {
+      const networkName = ingress.metadata.name;
+      deletePromises.push(
+        safeDelete('networking.k8s.io', 'v1', 'ingresses', networkName),
+        // this two muse have customDomain
+        safeDelete('cert-manager.io', 'v1', 'issuers', networkName),
+        safeDelete('cert-manager.io', 'v1', 'certificates', networkName)
+      );
+    });
+
+    await Promise.all(deletePromises);
+
+    const deleted = await waitForDevboxDeletion(k8sCustomObjects, namespace, devboxName);
+    if (!deleted) {
+      return sendError({
+        status: 500,
+        type: ErrorType.OPERATION_ERROR,
+        code: ErrorCode.OPERATION_FAILED,
+        message:
+          'Devbox deletion is still in progress. Please refresh and try again in a few seconds.'
       });
-
-      await Promise.all([deleteServicePromise, ...deletePromises]);
     }
 
     // Success: return 204 No Content

@@ -14,6 +14,7 @@ import {
 import { getRuntimeTemplateConfig, getTemplateDefaults } from '@/utils/templateConfig';
 import { RequestSchema } from './schema';
 import { KBDevboxTypeV2 } from '@/types/k8s';
+import { waitForDeletingDevboxBeforeCreate } from '@/services/backend/devboxDeletion';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,9 +36,30 @@ export async function POST(req: NextRequest) {
     const hasExplicitConfigMaps = Object.prototype.hasOwnProperty.call(body, 'configMaps');
     const headerList = req.headers;
 
-    const { applyYamlList } = await getK8s({
+    const { applyYamlList, k8sCustomObjects, namespace } = await getK8s({
       kubeconfig: await authSession(headerList)
     });
+
+    const availability = await waitForDeletingDevboxBeforeCreate(
+      k8sCustomObjects,
+      namespace,
+      devboxForm.name
+    );
+
+    if (availability === 'deleting-timeout') {
+      return jsonRes({
+        code: 408,
+        message:
+          'Devbox deletion is still in progress. Please refresh and try again in a few seconds.'
+      });
+    }
+
+    if (availability !== 'available') {
+      return jsonRes({
+        code: 409,
+        message: 'Devbox already exists'
+      });
+    }
 
     const template = await devboxDB.template.findUnique({
       where: {

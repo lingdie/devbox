@@ -14,6 +14,7 @@ import { parseTemplateConfig } from '@/utils/tools';
 import { generateDevboxRbacAndJob } from '@/utils/rbacJobGenerator';
 import { cpuFormatToM, memoryFormatToMi } from '@labring/sealos-shared-sdk';
 import { CUSTOM_RUNTIME_ICON_ID, collectValidTemplateIDs } from '@/utils/devboxTemplate';
+import { waitForDeletingDevboxBeforeCreate } from '@/services/backend/devboxDeletion';
 
 export const dynamic = 'force-dynamic';
 
@@ -483,13 +484,35 @@ export async function POST(req: NextRequest) {
       'devboxes'
     )) as { body: { items: KBDevboxTypeV2[] } };
 
-    if (devboxListBody?.items?.find((item) => item.metadata.name === devboxForm.name)) {
-      return sendError({
-        status: 409,
-        type: ErrorType.RESOURCE_ERROR,
-        code: ErrorCode.ALREADY_EXISTS,
-        message: 'Devbox already exists'
-      });
+    const existingDevbox = devboxListBody?.items?.find(
+      (item) => item.metadata.name === devboxForm.name
+    );
+    if (existingDevbox) {
+      const availability = await waitForDeletingDevboxBeforeCreate(
+        k8sCustomObjects,
+        namespace,
+        devboxForm.name,
+        { existingDevbox }
+      );
+
+      if (availability === 'deleting-timeout') {
+        return sendError({
+          status: 500,
+          type: ErrorType.OPERATION_ERROR,
+          code: ErrorCode.OPERATION_FAILED,
+          message:
+            'Devbox deletion is still in progress. Please refresh and try again in a few seconds.'
+        });
+      }
+
+      if (availability !== 'available') {
+        return sendError({
+          status: 409,
+          type: ErrorType.RESOURCE_ERROR,
+          code: ErrorCode.ALREADY_EXISTS,
+          message: 'Devbox already exists'
+        });
+      }
     }
 
     const regionUid = getRegionUid();
