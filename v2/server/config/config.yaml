@@ -68,7 +68,7 @@ devbox:
     image: "ghcr.io/labring-actions/devbox-runtime-expt/python-3.12:v2.5.0-zh-cn"
 
     # Storage limit for newly created devbox.
-    storageLimit: "10Gi"
+    storageLimit: "1G"
 
     # RuntimeClass name for newly created devbox.
     runtimeClassName: "devbox-runtime"

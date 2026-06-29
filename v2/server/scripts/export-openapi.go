@@ -270,6 +270,11 @@ func buildSpec() map[string]any {
 							"type":    "string",
 							"example": "registry.example.com/devbox/runtime:custom-v2",
 						},
+						"storageLimit": map[string]any{
+							"type":        "string",
+							"description": "Devbox writable layer storage limit as a Kubernetes quantity. Defaults to devbox.createDefaults.storageLimit when omitted or blank. Maximum is 20G.",
+							"example":     "1G",
+						},
 						"labels": map[string]any{
 							"type":  "array",
 							"items": schemaRef("CreateDevboxLabel"),
@@ -776,6 +781,7 @@ func buildSpec() map[string]any {
 							"basic": example("Create with lifecycle and kube access", map[string]any{
 								"name":                  "demo-devbox",
 								"image":                 "registry.example.com/devbox/runtime:custom-v2",
+								"storageLimit":          "1G",
 								"upstreamID":            "session-123",
 								"pauseAt":               "2026-03-03T09:00:00Z",
 								"archiveAfterPauseTime": "24h",
@@ -823,6 +829,10 @@ func buildSpec() map[string]any {
 								"invalidRoleTemplate": example("Invalid kube access role", map[string]any{
 									"code":    400,
 									"message": "invalid kubeAccess.roleTemplate: must be one of view, edit, admin",
+								}),
+								"invalidStorageLimit": example("Invalid storage limit", map[string]any{
+									"code":    400,
+									"message": "invalid storageLimit \"21G\": must be less than or equal to 20G",
 								}),
 							},
 						),

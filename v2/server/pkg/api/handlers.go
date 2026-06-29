@@ -23,6 +23,7 @@ import (
 	"github.com/sealos-apps/devbox/v2/controller/label"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/util/validation"
@@ -81,6 +82,7 @@ type createDevboxKubeAccessRequest struct {
 type createDevboxRequest struct {
 	Name                  string                         `json:"name"`
 	Image                 string                         `json:"image,omitempty"`
+	StorageLimit          string                         `json:"storageLimit,omitempty"`
 	Labels                []createDevboxLabel            `json:"labels,omitempty"`
 	Env                   map[string]string              `json:"env,omitempty"`
 	KubeAccess            *createDevboxKubeAccessRequest `json:"kubeAccess,omitempty"`
@@ -255,6 +257,11 @@ func (s *apiServer) handleCreateDevbox(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	storageLimit, storageLimitQuantity, err := parseCreateDevboxStorageLimit(req.StorageLimit)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	kubeAccess, err := parseCreateDevboxKubeAccess(req.KubeAccess)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -298,6 +305,13 @@ func (s *apiServer) handleCreateDevbox(w http.ResponseWriter, r *http.Request) {
 	spec := defaultCreateDevboxSpec(s.cfg.CreateResource)
 	if image != "" {
 		spec.Image = image
+	}
+	if storageLimit != "" {
+		spec.StorageLimit = storageLimit
+		if spec.Resource == nil {
+			spec.Resource = corev1.ResourceList{}
+		}
+		spec.Resource[corev1.ResourceEphemeralStorage] = storageLimitQuantity
 	}
 	spec.Config.Env = mergeCreateDevboxEnv(spec.Config.Env, env)
 	spec.KubeAccess = kubeAccess
@@ -510,6 +524,36 @@ func parseCreateDevboxImage(raw string) (string, error) {
 		return "", fmt.Errorf("image must not be blank")
 	}
 	return image, nil
+}
+
+func parseCreateDevboxStorageLimit(raw string) (string, resource.Quantity, error) {
+	if raw == "" {
+		return "", resource.Quantity{}, nil
+	}
+	storageLimit := strings.TrimSpace(raw)
+	if storageLimit == "" {
+		return "", resource.Quantity{}, nil
+	}
+	quantity, err := parseStorageLimitQuantity(storageLimit)
+	if err != nil {
+		return "", resource.Quantity{}, fmt.Errorf("invalid storageLimit %q: %w", storageLimit, err)
+	}
+	return storageLimit, quantity, nil
+}
+
+func parseStorageLimitQuantity(storageLimit string) (resource.Quantity, error) {
+	quantity, err := resource.ParseQuantity(storageLimit)
+	if err != nil {
+		return resource.Quantity{}, err
+	}
+	if quantity.Sign() <= 0 {
+		return resource.Quantity{}, fmt.Errorf("must be greater than 0")
+	}
+	maxQuantity := resource.MustParse(maxCreateStorageSize)
+	if quantity.Cmp(maxQuantity) > 0 {
+		return resource.Quantity{}, fmt.Errorf("must be less than or equal to %s", maxCreateStorageSize)
+	}
+	return quantity, nil
 }
 
 func parseCreateDevboxKubeAccess(raw *createDevboxKubeAccessRequest) (*devboxv1alpha2.KubeAccessSpec, error) {

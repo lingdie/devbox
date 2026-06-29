@@ -133,6 +133,7 @@ Create request example:
 {
   "name": "demo-devbox",
   "image": "registry.example.com/devbox/runtime:custom-v2",
+  "storageLimit": "1G",
   "kubeAccess": {
     "enabled": true,
     "roleTemplate": "edit"

@@ -17,6 +17,7 @@ import (
 	devboxv1alpha2 "github.com/sealos-apps/devbox/v2/controller/api/v1alpha2"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -162,6 +163,66 @@ func TestHandleCreateDevboxWithImage(t *testing.T) {
 	}
 }
 
+func TestHandleCreateDevboxWithStorageLimit(t *testing.T) {
+	srv := newTestAPIServer(t)
+	req := httptest.NewRequest(
+		http.MethodPost,
+		"/api/v1/devbox",
+		bytes.NewBufferString(`{"name":"demo-devbox","storageLimit":"20G"}`),
+	)
+	req.Header.Set("Authorization", issueBearerTokenForNamespace(t, "ns-test"))
+	req.Header.Set("Content-Type", "application/json")
+
+	resp := httptest.NewRecorder()
+	srv.routes().ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusCreated {
+		t.Fatalf("expected status %d, got %d, body=%s", http.StatusCreated, resp.Code, resp.Body.String())
+	}
+
+	obj := &devboxv1alpha2.Devbox{}
+	if err := srv.ctrlClient.Get(context.Background(), ctrlclient.ObjectKey{Namespace: "ns-test", Name: "demo-devbox"}, obj); err != nil {
+		t.Fatalf("get created devbox failed: %v", err)
+	}
+	if got := obj.Spec.StorageLimit; got != "20G" {
+		t.Fatalf("unexpected storageLimit value: %q", got)
+	}
+	storageQuantity := obj.Spec.Resource[corev1.ResourceEphemeralStorage]
+	if storageQuantity.Cmp(resource.MustParse("20G")) != 0 {
+		t.Fatalf("unexpected ephemeral-storage quantity: %s", storageQuantity.String())
+	}
+}
+
+func TestHandleCreateDevboxWithBlankStorageLimitUsesDefault(t *testing.T) {
+	srv := newTestAPIServer(t)
+	req := httptest.NewRequest(
+		http.MethodPost,
+		"/api/v1/devbox",
+		bytes.NewBufferString(`{"name":"demo-devbox","storageLimit":"   "}`),
+	)
+	req.Header.Set("Authorization", issueBearerTokenForNamespace(t, "ns-test"))
+	req.Header.Set("Content-Type", "application/json")
+
+	resp := httptest.NewRecorder()
+	srv.routes().ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusCreated {
+		t.Fatalf("expected status %d, got %d, body=%s", http.StatusCreated, resp.Code, resp.Body.String())
+	}
+
+	obj := &devboxv1alpha2.Devbox{}
+	if err := srv.ctrlClient.Get(context.Background(), ctrlclient.ObjectKey{Namespace: "ns-test", Name: "demo-devbox"}, obj); err != nil {
+		t.Fatalf("get created devbox failed: %v", err)
+	}
+	if got := obj.Spec.StorageLimit; got != defaultCreateStorageSize {
+		t.Fatalf("unexpected storageLimit value: %q", got)
+	}
+	storageQuantity := obj.Spec.Resource[corev1.ResourceEphemeralStorage]
+	if storageQuantity.Cmp(resource.MustParse(defaultCreateStorageSize)) != 0 {
+		t.Fatalf("unexpected ephemeral-storage quantity: %s", storageQuantity.String())
+	}
+}
+
 func TestHandleCreateDevboxWithKubeAccess(t *testing.T) {
 	srv := newTestAPIServer(t)
 	req := httptest.NewRequest(
@@ -209,6 +270,46 @@ func TestHandleCreateDevboxRejectsBlankImage(t *testing.T) {
 
 	if resp.Code != http.StatusBadRequest {
 		t.Fatalf("expected status %d, got %d, body=%s", http.StatusBadRequest, resp.Code, resp.Body.String())
+	}
+}
+
+func TestHandleCreateDevboxRejectsInvalidStorageLimit(t *testing.T) {
+	tests := []struct {
+		name    string
+		payload string
+	}{
+		{
+			name:    "invalid quantity",
+			payload: `{"name":"demo-devbox","storageLimit":"large"}`,
+		},
+		{
+			name:    "zero",
+			payload: `{"name":"demo-devbox","storageLimit":"0"}`,
+		},
+		{
+			name:    "exceeds maximum",
+			payload: `{"name":"demo-devbox","storageLimit":"21G"}`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := newTestAPIServer(t)
+			req := httptest.NewRequest(
+				http.MethodPost,
+				"/api/v1/devbox",
+				bytes.NewBufferString(tt.payload),
+			)
+			req.Header.Set("Authorization", issueBearerTokenForNamespace(t, "ns-test"))
+			req.Header.Set("Content-Type", "application/json")
+
+			resp := httptest.NewRecorder()
+			srv.routes().ServeHTTP(resp, req)
+
+			if resp.Code != http.StatusBadRequest {
+				t.Fatalf("expected status %d, got %d, body=%s", http.StatusBadRequest, resp.Code, resp.Body.String())
+			}
+		})
 	}
 }
 
@@ -733,7 +834,7 @@ func newTestAPIServer(t *testing.T, objs ...ctrlclient.Object) *apiServer {
 			CreateResource: CreateDevboxResourceConfig{
 				CPU:          "1000m",
 				Memory:       "1Gi",
-				StorageLimit: "10Gi",
+				StorageLimit: defaultCreateStorageSize,
 				Image:        "registry.example.com/devbox/runtime:latest",
 			},
 		},

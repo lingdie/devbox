@@ -33,7 +33,7 @@ gateway:
 devbox:
   createDefaults:
     image: "registry.example.com/devbox/runtime:latest"
-    storageLimit: "20Gi"
+    storageLimit: "20G"
     runtimeClassName: "devbox-stargz-runtime"
     resource:
       cpu: "2500m"
@@ -90,7 +90,7 @@ devbox:
 	if cfg.CreateResource.Memory != "6144Mi" {
 		t.Fatalf("unexpected memory: %s", cfg.CreateResource.Memory)
 	}
-	if cfg.CreateResource.StorageLimit != "20Gi" {
+	if cfg.CreateResource.StorageLimit != "20G" {
 		t.Fatalf("unexpected storageLimit: %s", cfg.CreateResource.StorageLimit)
 	}
 	if cfg.CreateResource.RuntimeClassName != "devbox-stargz-runtime" {
@@ -166,8 +166,34 @@ devbox:
 	if cfg.CreateResource.RuntimeClassName != defaultCreateRuntimeClassName {
 		t.Fatalf("unexpected default runtimeClassName: %s", cfg.CreateResource.RuntimeClassName)
 	}
+	if cfg.CreateResource.StorageLimit != defaultCreateStorageSize {
+		t.Fatalf("unexpected default storageLimit: %s", cfg.CreateResource.StorageLimit)
+	}
 	if cfg.LifecycleResyncInterval != 10*time.Minute {
 		t.Fatalf("unexpected lifecycleResyncInterval: %s", cfg.LifecycleResyncInterval)
+	}
+}
+
+func TestLoadServerConfigRejectsStorageLimitAboveMaximum(t *testing.T) {
+	tmpDir := t.TempDir()
+	configPath := filepath.Join(tmpDir, "config.yaml")
+
+	configContent := `
+auth:
+  jwtSigningKey: "jwt-secret"
+ssh:
+  host: "staging-usw-1.sealos.io"
+  port: 2233
+devbox:
+  createDefaults:
+    storageLimit: "21G"
+`
+	if err := os.WriteFile(configPath, []byte(configContent), 0o600); err != nil {
+		t.Fatalf("write config file failed: %v", err)
+	}
+
+	if _, err := loadServerConfig(configPath); err == nil {
+		t.Fatalf("expected error for storageLimit above maximum")
 	}
 }
 

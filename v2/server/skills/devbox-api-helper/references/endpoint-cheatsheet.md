@@ -125,7 +125,7 @@ Create (generic):
 curl -sS -X POST "${DEVBOX_SERVER_HOST}/api/v1/devbox" \
   -H "Authorization: Bearer ${DEVBOX_SERVER_TOKEN}" \
   -H "Content-Type: application/json" \
-  --data "{\"name\":\"${DEVBOX_NAME}\",\"image\":\"registry.example.com/devbox/runtime:custom-v2\",\"upstreamID\":\"session-123\",\"kubeAccess\":{\"enabled\":true,\"roleTemplate\":\"edit\"},\"env\":{\"FOO\":\"bar\",\"NODE_ENV\":\"production\"},\"pauseAt\":\"2026-03-03T09:00:00Z\",\"archiveAfterPauseTime\":\"24h\"}"
+  --data "{\"name\":\"${DEVBOX_NAME}\",\"image\":\"registry.example.com/devbox/runtime:custom-v2\",\"storageLimit\":\"1G\",\"upstreamID\":\"session-123\",\"kubeAccess\":{\"enabled\":true,\"roleTemplate\":\"edit\"},\"env\":{\"FOO\":\"bar\",\"NODE_ENV\":\"production\"},\"pauseAt\":\"2026-03-03T09:00:00Z\",\"archiveAfterPauseTime\":\"24h\"}"
 ```
 
 List all in namespace:
@@ -220,7 +220,7 @@ When the user is creating a Devbox that should run codex-gateway, prefer a creat
 curl -sS -X POST "${DEVBOX_SERVER_HOST}/api/v1/devbox" \
   -H "Authorization: Bearer ${DEVBOX_SERVER_TOKEN}" \
   -H "Content-Type: application/json" \
-  --data "{\"name\":\"${DEVBOX_NAME}\",\"image\":\"registry.example.com/devbox/runtime:custom-v2\",\"upstreamID\":\"session-123\",\"env\":{\"CODEX_GATEWAY_OPENAI_API_KEY\":\"${CODEX_GATEWAY_OPENAI_API_KEY}\",\"CODEX_GATEWAY_OPENAI_BASE_URL\":\"${CODEX_GATEWAY_OPENAI_BASE_URL}\",\"CODEX_GATEWAY_MODEL\":\"${CODEX_GATEWAY_MODEL}\",\"CODEX_GATEWAY_JWT_SECRET\":\"${CODEX_GATEWAY_JWT_SECRET}\"},\"pauseAt\":\"2026-03-03T09:00:00Z\",\"archiveAfterPauseTime\":\"24h\"}"
+  --data "{\"name\":\"${DEVBOX_NAME}\",\"image\":\"registry.example.com/devbox/runtime:custom-v2\",\"storageLimit\":\"1G\",\"upstreamID\":\"session-123\",\"env\":{\"CODEX_GATEWAY_OPENAI_API_KEY\":\"${CODEX_GATEWAY_OPENAI_API_KEY}\",\"CODEX_GATEWAY_OPENAI_BASE_URL\":\"${CODEX_GATEWAY_OPENAI_BASE_URL}\",\"CODEX_GATEWAY_MODEL\":\"${CODEX_GATEWAY_MODEL}\",\"CODEX_GATEWAY_JWT_SECRET\":\"${CODEX_GATEWAY_JWT_SECRET}\"},\"pauseAt\":\"2026-03-03T09:00:00Z\",\"archiveAfterPauseTime\":\"24h\"}"
 ```
 
 If the optional values are not needed, omit them from `env` instead of sending empty strings.

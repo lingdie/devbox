@@ -12,7 +12,7 @@ func TestDefaultCreateDevboxSpec(t *testing.T) {
 	spec := defaultCreateDevboxSpec(CreateDevboxResourceConfig{
 		CPU:              "2000m",
 		Memory:           "4096Mi",
-		StorageLimit:     "20Gi",
+		StorageLimit:     "20G",
 		RuntimeClassName: "devbox-stargz-runtime",
 		Image:            "registry.example.com/devbox/runtime:stable",
 	})
@@ -40,7 +40,7 @@ func TestDefaultCreateDevboxSpec(t *testing.T) {
 	if spec.Image != "registry.example.com/devbox/runtime:stable" {
 		t.Fatalf("unexpected image: %s", spec.Image)
 	}
-	if spec.StorageLimit != "20Gi" {
+	if spec.StorageLimit != "20G" {
 		t.Fatalf("unexpected storageLimit: %s", spec.StorageLimit)
 	}
 	if len(spec.Config.AppPorts) != 1 || spec.Config.AppPorts[0].Name != "app-port" {
@@ -55,7 +55,7 @@ func TestDefaultCreateDevboxSpecDefaultsRuntimeClassName(t *testing.T) {
 	spec := defaultCreateDevboxSpec(CreateDevboxResourceConfig{
 		CPU:          "2000m",
 		Memory:       "4096Mi",
-		StorageLimit: "20Gi",
+		StorageLimit: "20G",
 		Image:        "registry.example.com/devbox/runtime:stable",
 	})
 

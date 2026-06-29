@@ -210,6 +210,11 @@
             "format": "date-time",
             "type": "string"
           },
+          "storageLimit": {
+            "description": "Devbox writable layer storage limit as a Kubernetes quantity. Defaults to devbox.createDefaults.storageLimit when omitted or blank. Maximum is 20G.",
+            "example": "1G",
+            "type": "string"
+          },
           "upstreamID": {
             "example": "session-123",
             "type": "string"
@@ -903,6 +908,7 @@
                     ],
                     "name": "demo-devbox",
                     "pauseAt": "2026-03-03T09:00:00Z",
+                    "storageLimit": "1G",
                     "upstreamID": "session-123"
                   }
                 }
@@ -975,6 +981,13 @@
                     "value": {
                       "code": 400,
                       "message": "invalid kubeAccess.roleTemplate: must be one of view, edit, admin"
+                    }
+                  },
+                  "invalidStorageLimit": {
+                    "summary": "Invalid storage limit",
+                    "value": {
+                      "code": 400,
+                      "message": "invalid storageLimit \"21G\": must be less than or equal to 20G"
                     }
                   }
                 },

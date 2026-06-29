@@ -21,7 +21,8 @@ const (
 	defaultLifecycleResync             = 30 * time.Minute
 	defaultCreateCPU                   = "2000m"
 	defaultCreateMemory                = "4096Mi"
-	defaultCreateStorageSize           = "10Gi"
+	defaultCreateStorageSize           = "1G"
+	maxCreateStorageSize               = "20G"
 	defaultCreateRuntimeClassName      = "devbox-runtime"
 	defaultCreateImage                 = "ghcr.io/labring-actions/devbox-runtime-expt/python-3.12:v2.5.0-zh-cn"
 	defaultGatewayPathPrefix           = "/codex"
@@ -183,7 +184,7 @@ func loadServerConfig(configPath string) (ServerConfig, error) {
 	if storageLimit == "" {
 		storageLimit = defaultCreateStorageSize
 	}
-	if _, err := resource.ParseQuantity(storageLimit); err != nil {
+	if _, err := parseStorageLimitQuantity(storageLimit); err != nil {
 		return ServerConfig{}, fmt.Errorf("invalid devbox.createDefaults.storageLimit %q: %w", storageLimit, err)
 	}
 
