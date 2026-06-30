@@ -18,8 +18,10 @@ routes under `app/api`.
 - The image build path in this repository uses `v2/frontend/Dockerfile` with
   build context `v2/frontend`; do not use the old Sealos monorepo provider
   build arguments here.
-- The deployment has both `devbox-frontend-init` and `devbox-frontend`
-  containers. Inspect both image tags when verifying a rollout.
+- The deployment runs `devbox-frontend-init` and `devbox-frontend` from the
+  same frontend image tag. Inspect both containers when verifying a rollout,
+  but keep the image repository/tag unified; the image carries the Next.js
+  standalone runtime plus `psql`, the pinned Prisma CLI, and migration files.
 - The Sealos deployment package now lives in `v2/deploy` and installs the
   unified `charts/devbox-v2` Helm chart through `install.sh`; do not use removed
   per-component deploy directories as source of truth.

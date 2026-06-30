@@ -161,12 +161,15 @@ reuse platform helpers for cluster-derived settings. For Node TLS behavior, use
 `read_cert_tls_reject_unauthorized` rather than reimplementing `CERT_MODE`
 parsing in the app script.
 
-The v2 frontend runner image also serves `devbox-frontend-init`. The final image
-must include `/app/node_modules/.bin/prisma`, `prisma/cockroach`, and
-`prisma/postgresql`; `v2/frontend/Dockerfile` checks these during image build.
-The init container selects the Prisma schema from `DATABASE_PROVIDER`, performs
-the provider-specific migration compatibility checks, and then runs
-`prisma migrate deploy --schema "$SCHEMA_PATH"`.
+The v2 frontend publishes one image from the `runner` target in
+`v2/frontend/Dockerfile`. The same image is used by `devbox-frontend` and
+`devbox-frontend-init`, so image tags stay aligned across runtime and migration
+startup. The final image must include the Next.js standalone server, `psql`, the
+pinned Prisma CLI, `prisma/cockroach`, and `prisma/postgresql`; the Dockerfile
+checks these during image build. Do not copy the full app `node_modules` tree
+solely for migrations. The init container selects the Prisma schema from
+`DATABASE_PROVIDER`, performs the provider-specific migration compatibility
+checks, and then runs `prisma migrate deploy --schema "$SCHEMA_PATH"`.
 
 When `frontend.env.enableWebideFeature` is enabled, the chart renders the
 `devbox-startup` ConfigMap. The startup script uses `wget`, and the controller

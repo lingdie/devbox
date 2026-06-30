@@ -112,6 +112,12 @@ The cluster image entrypoint runs `install.sh`, which creates or reuses:
 - user overrides from `/root/.sealos/cloud/values/apps/devbox-v2/devbox-v2-values.yaml`
 - global overrides from `/root/.sealos/cloud/values/global.yaml`
 
+The chart uses one frontend image tag for both `devbox-frontend` and
+`devbox-frontend-init`. The image carries the Next.js standalone runtime plus
+`psql`, the pinned Prisma CLI, `prisma/cockroach`, and `prisma/postgresql`.
+This keeps runtime and init startup on the same image version without copying
+the full app `node_modules` tree solely for migrations.
+
 Runtime credentials are rendered into the `devbox-frontend-runtime` Secret and
 loaded by the Deployment through `envFrom`. This Secret carries
 `REGISTRY_USER`, `REGISTRY_PASSWORD`, and `DEVBOX_DOMAIN_CHALLENGE_SECRET`.

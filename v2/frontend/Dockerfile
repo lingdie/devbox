@@ -1,6 +1,7 @@
 # Install dependencies only when needed
 ARG NODE_IMAGE=node:20.4.0-alpine
 ARG PNPM_VERSION=10.32.1
+ARG PRISMA_CLI_VERSION=5.22.0
 
 FROM ${NODE_IMAGE} AS deps
 ARG PNPM_VERSION
@@ -30,31 +31,31 @@ COPY --from=deps /app/prisma/generated ./prisma/generated
 # Next.js collects completely anonymous telemetry data about general usage.
 # Learn more here: https://nextjs.org/telemetry
 # Uncomment the following line in case you want to disable telemetry during the build.
-ENV NEXT_TELEMETRY_DISABLED 1
-ENV NEXT_PUBLIC_MOCK_USER ''
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV NEXT_PUBLIC_MOCK_USER=''
 
 RUN npm install -g pnpm@${PNPM_VERSION} && pnpm run build
 
-# Production image, copy all the files and run next
 FROM ${NODE_IMAGE} AS runner
+ARG PRISMA_CLI_VERSION
 WORKDIR /app
 
-ENV NODE_ENV production
+ENV NODE_ENV=production
 # Uncomment the following line in case you want to disable telemetry during runtime.
-ENV NEXT_TELEMETRY_DISABLED 1
-ENV PATH="/app/node_modules/.bin:${PATH}"
+ENV NEXT_TELEMETRY_DISABLED=1
 
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs
 
-RUN sed -i 's/https/http/' /etc/apk/repositories
-RUN apk add --no-cache curl ca-certificates openssl \
-  && (apk add --no-cache postgresql18-client \
+RUN sed -i 's/https/http/' /etc/apk/repositories && \
+  apk add --no-cache curl ca-certificates openssl && \
+  (apk add --no-cache postgresql18-client \
     || apk add --no-cache postgresql17-client \
     || apk add --no-cache postgresql16-client \
     || apk add --no-cache postgresql15-client \
-    || apk add --no-cache postgresql-client) \
-  && update-ca-certificates
+    || apk add --no-cache postgresql-client) && \
+  npm install -g prisma@${PRISMA_CLI_VERSION} && \
+  update-ca-certificates
 
 # You only need to copy next.config.js if you are NOT using the default configuration
 # COPY --from=builder /app/next.config.js ./
@@ -66,13 +67,18 @@ COPY --from=builder /app/package.json ./package.json
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone/app ./
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules ./node_modules
-COPY --from=builder --chown=nextjs:nodejs /app/prisma/cockroach/schema.prisma ./prisma/cockroach/schema.prisma
-COPY --from=builder --chown=nextjs:nodejs /app/prisma/cockroach/migrations ./prisma/cockroach/migrations
-COPY --from=builder --chown=nextjs:nodejs /app/prisma/postgresql/schema.prisma ./prisma/postgresql/schema.prisma
-COPY --from=builder --chown=nextjs:nodejs /app/prisma/postgresql/migrations ./prisma/postgresql/migrations
+COPY --from=deps --chown=nextjs:nodejs /app/prisma/generated ./prisma/generated
+COPY --from=deps --chown=nextjs:nodejs /app/prisma/cockroach/schema.prisma ./prisma/cockroach/schema.prisma
+COPY --from=deps --chown=nextjs:nodejs /app/prisma/cockroach/migrations ./prisma/cockroach/migrations
+COPY --from=deps --chown=nextjs:nodejs /app/prisma/postgresql/schema.prisma ./prisma/postgresql/schema.prisma
+COPY --from=deps --chown=nextjs:nodejs /app/prisma/postgresql/migrations ./prisma/postgresql/migrations
 
-RUN test -x /app/node_modules/.bin/prisma && \
+RUN command -v prisma && \
+  command -v psql && \
+  test -f /app/prisma/generated/client/index.js && \
+  test -f /app/prisma/generated/client/runtime/library.js && \
+  test -f /app/prisma/generated/postgresql-client/index.js && \
+  test -f /app/prisma/generated/postgresql-client/runtime/library.js && \
   test -f /app/prisma/cockroach/schema.prisma && \
   test -d /app/prisma/cockroach/migrations && \
   test -f /app/prisma/postgresql/schema.prisma && \

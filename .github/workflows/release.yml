@@ -165,12 +165,14 @@ jobs:
             image_name: devbox-v2-frontend
             dockerfile: v2/frontend/Dockerfile
             context: v2/frontend
+            target: runner
             arch: amd64
             runner: namespace-profile-sealos-apps-amd64
           - name: v2-frontend
             image_name: devbox-v2-frontend
             dockerfile: v2/frontend/Dockerfile
             context: v2/frontend
+            target: runner
             arch: arm64
             runner: namespace-profile-sealos-apps-arm64
           - name: v2-server
@@ -258,6 +260,9 @@ jobs:
             --label "org.opencontainers.image.architecture=${{ matrix.arch }}"
             --label "runnumber=${GITHUB_RUN_ID}"
           )
+          if [ -n "${{ matrix.target || '' }}" ]; then
+            BUILD_ARGS+=(--target "${{ matrix.target }}")
+          fi
           while IFS= read -r build_context; do
             if [ -n "${build_context}" ]; then
               BUILD_ARGS+=(--build-context "${build_context}")

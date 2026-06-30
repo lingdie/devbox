@@ -20,12 +20,14 @@ This repository publishes CI artifacts and container images from `github.com/sea
   - `ghcr.io/sealos-apps/devbox-v2-containerd-patch`
   The workflow keeps v1 and v2 image build jobs separate. `devbox-v1-cluster`
   and v1 patch OSS packaging depend only on the v1 image job, so unrelated v2
-  image failures do not block v1 cluster image publication.
-  On `main`, it also uploads offline image packages for `devbox-v1-cluster`,
-  `devbox-v2-cluster`, `devbox-v1-cri-shim-patch`, and
-  `devbox-v2-containerd-patch` to OSS. Main branch cluster builds cache images
-  with branch+commit tags such as
-  `main-<short_sha>` instead of the mutable `main` tag.
+  image failures do not block v1 cluster image publication. On `main`, it also
+  uploads offline image packages for `devbox-v1-cluster`, `devbox-v2-cluster`,
+  `devbox-v1-cri-shim-patch`, and `devbox-v2-containerd-patch` to OSS. Main
+  branch cluster builds cache images with branch+commit tags such as
+  `main-<short_sha>` instead of the mutable `main` tag. The v2 frontend image
+  is a single image used by both `devbox-frontend` and
+  `devbox-frontend-init`; it carries the Next.js standalone runtime plus the
+  minimal Prisma CLI and migration files required by the init container.
 - `Release`
   Triggers on pushed tags, creates a GitHub Release, publishes release images,
   and uploads generated controller manifests, `v1-cri-shim` and `v2-server`

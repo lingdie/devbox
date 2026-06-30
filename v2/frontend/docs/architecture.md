@@ -94,8 +94,10 @@ and `sshgate` as subcharts. The frontend portion renders:
 - runtime Secret `devbox-frontend-runtime` for `REGISTRY_USER`,
   `REGISTRY_PASSWORD`, and `DEVBOX_DOMAIN_CHALLENGE_SECRET`.
 - ConfigMap `devbox-frontend-config`.
-- init container `devbox-frontend-init` for migration deployment.
-- main container `devbox-frontend` for the Next.js app.
+- init container `devbox-frontend-init` for migration deployment, using the
+  same frontend image tag with `psql`, the pinned Prisma CLI, and migrations.
+- main container `devbox-frontend` for the Next.js app, using the same frontend
+  image tag and its Next.js standalone runtime.
 - service `devbox-frontend`.
 - ingress `devbox.<cloudDomain>`.
 - challenge ingress for `/.well-known/devbox-domain-challenge`.
