@@ -38,6 +38,11 @@ The template also documents deployment compatibility and optional UI switches:
 `ENABLE_ADVANCED_NFS`, `ENABLE_ADVANCED_SHARED_MEMORY`, `GUIDE_ENABLED`, and
 `FORCED_LANGUAGE`.
 
+`DATABASE_PROVIDER` controls the Prisma client and migration schema used for
+template storage. Supported values are `cockroachdb` (default) and
+`postgresql`. It is not inferred from `DATABASE_URL`; set it explicitly for
+PostgreSQL.
+
 Set `ENABLE_PRIVACY_POLICY=false` in private deployments to hide the template
 privacy agreement copy and skip its required checkbox validation. The default is
 `true`.

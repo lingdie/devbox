@@ -1,5 +1,9 @@
 {{- if .Values.frontend.enabled }}
 {{- $runtimeSecretName := default "devbox-frontend-runtime" .Values.frontend.runtimeSecret.name }}
+{{- $databaseProvider := lower (toString (default "cockroachdb" .Values.platform.databaseProvider)) }}
+{{- if not (or (eq $databaseProvider "cockroachdb") (eq $databaseProvider "postgresql")) }}
+{{- fail "platform.databaseProvider must be one of cockroachdb or postgresql" }}
+{{- end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -54,25 +58,51 @@ spec:
         - name: DATABASE_URL
           value: {{ .Values.platform.databaseUrl | quote }}
         - name: DATABASE_PROVIDER
-          value: {{ .Values.platform.databaseProvider | quote }}
+          value: {{ $databaseProvider | quote }}
         command:
         - sh
         - -c
         args:
         - |-
+          set -eu
           cd /app
           export PATH="/app/node_modules/.bin:$PATH"
+          command -v prisma >/dev/null 2>&1 || { echo "prisma command is required in devbox-frontend-init." >&2; exit 1; }
+          if [ -z "${DATABASE_URL:-}" ]; then
+            echo "DATABASE_URL is required for devbox-frontend-init migrations." >&2
+            exit 1
+          fi
+          DB_PROVIDER="$(printf '%s' "${DATABASE_PROVIDER:-cockroachdb}" | tr '[:upper:]' '[:lower:]')"
+          SCHEMA_PATH="./prisma/cockroach/schema.prisma"
           MIGRATION="20260125094114_add_template_repository_kind"
-          HAS_MIGRATION=$(psql "$DATABASE_URL" -tAc "SELECT 1 FROM _prisma_migrations WHERE migration_name='${MIGRATION}' AND rolled_back_at IS NULL LIMIT 1;")
-          if [ "$HAS_MIGRATION" = "1" ]; then
-            prisma migrate deploy
-            exit 0
-          fi
-          HAS_ENUM=$(psql "$DATABASE_URL" -tAc "SELECT 1 FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid WHERE t.typname IN ('TemplateRepositoryKind','template_repository_kind') AND e.enumlabel = 'SERVICE' LIMIT 1;")
-          if [ "$HAS_ENUM" = "1" ]; then
-            prisma migrate resolve --applied "$MIGRATION"
-          fi
-          prisma migrate deploy
+          case "$DB_PROVIDER" in
+            postgresql)
+              SCHEMA_PATH="./prisma/postgresql/schema.prisma"
+              command -v psql >/dev/null 2>&1 || { echo "psql command is required for PostgreSQL database migrations." >&2; exit 1; }
+              HAS_UUID_FN="$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tAc "SELECT 1 FROM pg_proc WHERE proname='gen_random_uuid' LIMIT 1;")" || { echo "Failed to check PostgreSQL gen_random_uuid compatibility function." >&2; exit 1; }
+              if [ "$HAS_UUID_FN" != "1" ]; then
+                psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'CREATE OR REPLACE FUNCTION public.gen_random_uuid() RETURNS uuid LANGUAGE SQL VOLATILE AS $func$ SELECT md5(random()::text || clock_timestamp()::text || txid_current()::text)::uuid; $func$;' || { echo "Failed to create PostgreSQL gen_random_uuid compatibility function." >&2; exit 1; }
+              fi
+              HAS_MIGRATION_TABLE="$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tAc "SELECT to_regclass('_prisma_migrations') IS NOT NULL;")" || { echo "Failed to check Prisma migration table state." >&2; exit 1; }
+              if [ "$HAS_MIGRATION_TABLE" = "t" ]; then
+                HAS_MIGRATION="$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tAc "SELECT 1 FROM _prisma_migrations WHERE migration_name='${MIGRATION}' AND rolled_back_at IS NULL LIMIT 1;")" || { echo "Failed to check Prisma migration history." >&2; exit 1; }
+                if [ "$HAS_MIGRATION" = "1" ]; then
+                  exec prisma migrate deploy --schema "$SCHEMA_PATH"
+                fi
+              fi
+              HAS_ENUM="$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tAc "SELECT 1 FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid WHERE t.typname IN ('TemplateRepositoryKind','template_repository_kind') AND e.enumlabel = 'SERVICE' LIMIT 1;")" || { echo "Failed to check PostgreSQL TemplateRepositoryKind enum compatibility state." >&2; exit 1; }
+              if [ "$HAS_ENUM" = "1" ]; then
+                prisma migrate resolve --schema "$SCHEMA_PATH" --applied "$MIGRATION"
+              fi
+              ;;
+            cockroachdb)
+              ;;
+            *)
+              echo "Unsupported DATABASE_PROVIDER '${DB_PROVIDER}'. Supported values are cockroachdb and postgresql." >&2
+              exit 1
+              ;;
+          esac
+          exec prisma migrate deploy --schema "$SCHEMA_PATH"
       containers:
       - name: devbox-frontend
         {{- if .Values.frontend.runtimeSecret.enabled }}
@@ -144,7 +174,7 @@ spec:
         - name: DATABASE_URL
           value: {{ .Values.platform.databaseUrl | quote }}
         - name: DATABASE_PROVIDER
-          value: {{ .Values.platform.databaseProvider | quote }}
+          value: {{ $databaseProvider | quote }}
         - name: ENABLE_IMPORT_FEATURE
           value: {{ .Values.frontend.env.enableImportFeature | quote }}
         - name: ENABLE_WEBIDE_FEATURE

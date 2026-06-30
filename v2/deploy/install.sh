@@ -168,6 +168,26 @@ read_global_database_url() {
   return 0
 }
 
+normalize_database_provider() {
+  local provider=$1
+
+  provider="$(printf '%s' "${provider}" | tr '[:upper:]' '[:lower:]')"
+  case "${provider}" in
+    postgresql)
+      printf 'postgresql'
+      ;;
+    cockroachdb)
+      printf 'cockroachdb'
+      ;;
+    "")
+      return 0
+      ;;
+    *)
+      die "Unsupported DATABASE_PROVIDER '${provider}'. Supported values are cockroachdb and postgresql."
+      ;;
+  esac
+}
+
 append_helm_set_string() {
   local key=$1
   local value=$2
@@ -353,9 +373,17 @@ resolve_platform_values() {
     die "registry user or password was not detected. Export REGISTRY_USER/REGISTRY_PASSWORD or ensure sealos-system/registry-config contains ADMIN_USER and ADMIN_PASSWORD."
   fi
 
-  database_url="$(first_non_empty "${databaseUrl:-${DATABASE_URL:-}}" "$(read_global_database_url)")"
+  explicit_database_url="$(first_non_empty "${databaseUrl:-${DATABASE_URL:-}}" "")"
+  global_database_url="$(read_global_database_url)"
+  database_url="$(first_non_empty "${explicit_database_url}" "${global_database_url}")"
   if [ -z "${database_url}" ]; then
     warn "databaseUrl was not detected. Set DATABASE_URL, databaseUrl, or platform.databaseUrl via HELM_OPTS before relying on the frontend."
+  fi
+  explicit_database_provider="$(first_non_empty "${databaseProvider:-${DATABASE_PROVIDER:-}}" "")"
+  if [ -n "${explicit_database_provider}" ]; then
+    database_provider="$(normalize_database_provider "${explicit_database_provider}")"
+  else
+    database_provider=""
   fi
 
   region_uid="$(first_non_empty "${regionUid:-${REGION_UID:-}}" "$(get_configmap_data sealos-system sealos-config regionUID)")"
@@ -446,6 +474,7 @@ build_helm_args() {
   append_helm_set_string "registry.user" "${registry_user}"
   append_helm_set_string "registry.password" "${registry_password}"
   append_helm_set_string "platform.databaseUrl" "${database_url}"
+  append_helm_set_string "platform.databaseProvider" "${database_provider}"
   append_helm_set_string "platform.jwtSecret" "${jwt_secret}"
   append_helm_set_string "platform.regionUid" "${region_uid}"
   append_helm_set_string "frontend.env.currencySymbol" "${billing_currency}"

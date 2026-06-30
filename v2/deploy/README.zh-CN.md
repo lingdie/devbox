@@ -52,7 +52,7 @@ Helm values 优先级是：
 
 `install.sh` 现在把 app values 作为普通 Helm values 文件加载，不再反向解析 app values 合并 runtime 字段。runtime values 来自显式环境变量、Sealos 配置、已有 DevBox 资源、global values 和内置默认值，然后作为 Helm 参数注入。需要覆盖这些 runtime values 时使用环境变量或 `HELM_OPTS`；普通 chart 配置仍写在 app values 中。Sealos App namespace（`app-system`）和 frontend runtime namespace 这类安装固定值仍会最后传入。
 
-`install.sh` 会注入平台派生值，包括：
+`install.sh` 会注入 runtime values，包括：
 
 - `cloudDomain`、`cloudPort`、`httpPort`、`disableHttps`、`certSecretName`
 - `registry.addr`、`registry.user`、`registry.password`
@@ -61,6 +61,8 @@ Helm values 优先级是：
 - frontend 功能开关和资源默认值
 - server SSH/gateway/默认 DevBox 配置
 - sshgate host key seed
+
+`platform.databaseProvider` 不会从 `platform.databaseUrl` 或平台状态推断。支持值只包含完整 provider 名称 `cockroachdb` 和 `postgresql`。Chart 默认值是 `cockroachdb`；元数据数据库是 PostgreSQL 时，通过 `DATABASE_PROVIDER=postgresql`、`databaseProvider=postgresql`、`HELM_OPTS='--set-string platform.databaseProvider=postgresql'` 或 app values 显式配置。
 
 Chart 管理的配置和 Secret 数据会写入消费它的 workload pod template checksum，因此变更会自动滚动正确的 Pod。`devbox-frontend-config` 和 `devbox-frontend-runtime` 会滚动 `devbox-frontend`；server 子 chart 的 config 和自管理 JWT Secret 会滚动 `devbox-server`；httpgate 和 sshgate ConfigMap 会滚动各自 DaemonSet。当 `frontend.env.enableWebideFeature` 为 `"true"` 时，chart 会在 release namespace 创建 `devbox-startup` ConfigMap，并配置 controller 将该脚本同步到 DevBox runtime namespace。startup ConfigMap 数据会写入 controller pod template checksum，因此 startup 脚本变更会自动滚动更新 controller。startup 脚本会启动 SSH、安装 VS Code Web，并为在线 IDE 流程关闭 wget 证书校验。需要在线 IDE 时，请在用户 values 文件中显式开启该功能。
 

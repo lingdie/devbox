@@ -21,7 +21,9 @@ and shared Sealos packages.
   account, monitor, platform, and registry services.
 - `services/backend/kubernetes.ts` prepares Kubernetes clients from the current
   session.
-- `services/db/init.ts` prepares the Prisma client.
+- `services/db/init.ts` selects the Prisma client from `DATABASE_PROVIDER`.
+- `prisma/cockroach` and `prisma/postgresql` hold provider-specific schemas and
+  migrations for template storage.
 - `services/backend/registry-retag.ts` copies registry manifests and blobs for
   template repository create/update flows.
 

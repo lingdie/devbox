@@ -52,7 +52,7 @@ Helm value precedence is:
 
 `install.sh` keeps app values as plain Helm values files and no longer parses them to merge runtime fields. Runtime values come from explicit environment variables, Sealos config, existing DevBox resources, global values, and built-in defaults, then are injected as Helm arguments. Override those runtime values with environment variables or `HELM_OPTS`; use app values for ordinary chart configuration. Install-fixed values such as the Sealos App namespace (`app-system`) and frontend runtime namespace are still passed last.
 
-Platform-derived values are injected by `install.sh`, including:
+Runtime values injected by `install.sh` include:
 
 - `cloudDomain`, `cloudPort`, `httpPort`, `disableHttps`, `certSecretName`
 - `registry.addr`, `registry.user`, `registry.password`
@@ -61,6 +61,8 @@ Platform-derived values are injected by `install.sh`, including:
 - frontend feature flags and sizing defaults
 - server SSH/gateway/default DevBox settings
 - sshgate host key seed
+
+`platform.databaseProvider` is not inferred from `platform.databaseUrl` or platform state. Supported values are the full provider names `cockroachdb` and `postgresql` only. The chart default is `cockroachdb`; set `DATABASE_PROVIDER=postgresql`, `databaseProvider=postgresql`, `HELM_OPTS='--set-string platform.databaseProvider=postgresql'`, or app values when the metadata database is PostgreSQL.
 
 Chart-managed config and secret data is hashed into the workload that consumes it, so changes roll the right pods automatically. `devbox-frontend-config` and `devbox-frontend-runtime` roll `devbox-frontend`; the server subchart config and self-managed JWT Secret roll `devbox-server`; httpgate and sshgate ConfigMaps roll their DaemonSets. When `frontend.env.enableWebideFeature` is `"true"`, the chart creates a `devbox-startup` ConfigMap in the release namespace and configures the controller to sync that script into DevBox runtime namespaces. The startup ConfigMap data is hashed into the controller pod template so startup-script changes roll the controller automatically. The startup script starts SSH, installs VS Code Web, and disables wget certificate verification for the online IDE flow. Enable this feature explicitly in the user values file when needed.
 

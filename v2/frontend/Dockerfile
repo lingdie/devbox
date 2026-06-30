@@ -67,12 +67,16 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone/app ./
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/node_modules ./node_modules
-COPY --from=builder --chown=nextjs:nodejs /app/prisma/schema.prisma ./prisma/schema.prisma
-COPY --from=builder --chown=nextjs:nodejs /app/prisma/migrations ./prisma/migrations
+COPY --from=builder --chown=nextjs:nodejs /app/prisma/cockroach/schema.prisma ./prisma/cockroach/schema.prisma
+COPY --from=builder --chown=nextjs:nodejs /app/prisma/cockroach/migrations ./prisma/cockroach/migrations
+COPY --from=builder --chown=nextjs:nodejs /app/prisma/postgresql/schema.prisma ./prisma/postgresql/schema.prisma
+COPY --from=builder --chown=nextjs:nodejs /app/prisma/postgresql/migrations ./prisma/postgresql/migrations
 
 RUN test -x /app/node_modules/.bin/prisma && \
-  test -f /app/prisma/schema.prisma && \
-  test -d /app/prisma/migrations && \
+  test -f /app/prisma/cockroach/schema.prisma && \
+  test -d /app/prisma/cockroach/migrations && \
+  test -f /app/prisma/postgresql/schema.prisma && \
+  test -d /app/prisma/postgresql/migrations && \
   prisma --version
 
 USER nextjs

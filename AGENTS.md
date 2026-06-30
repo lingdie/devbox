@@ -49,7 +49,9 @@ pnpm build
   image names, resource names, routes, and SSH config filenames.
 - v1/v2 deploy install scripts rely on `/root/.sealos/cloud/scripts/tools.sh`; reuse platform helpers such as `read_cert_tls_reject_unauthorized` instead of copying `CERT_MODE` logic into the app script.
 - v1/v2 frontends load optional `CUSTOM_SCRIPTS`; keep chart defaults at `[]` and preserve the parser behavior that treats blank or malformed values as no custom scripts.
-- The v2 frontend runner image is also used by `devbox-frontend-init`; keep `prisma`, `prisma/schema.prisma`, and `prisma/migrations` in the final image so the init container can run `prisma migrate deploy`.
+- The v2 frontend runner image is also used by `devbox-frontend-init`; keep both
+  `prisma/cockroach` and `prisma/postgresql` schemas and migrations in the final
+  image so the init container can run provider-specific `prisma migrate deploy`.
 - When the online WebIDE feature is enabled, the chart renders `devbox-startup` and hashes its data into the controller pod template annotation so startup script changes roll the controller.
 - Every chart-managed ConfigMap or Secret consumed by a v2 deploy workload must be hashed into that workload's pod template annotations. `devbox-frontend-config` and `devbox-frontend-runtime` roll `devbox-frontend`; `devbox-startup` rolls the controller; `server` chart config and self-managed JWT Secret roll `devbox-server`.
 - ConfigMap-mounted file updates require a DevBox restart from the frontend flow so changes take effect inside the workspace.

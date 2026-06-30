@@ -75,7 +75,9 @@ Common frontend settings include:
 - `METRICS_URL`; the metrics SDK expects a Prometheus-compatible query endpoint, for example the VictoriaMetrics select service at `http://vmselect-vm-stack-victoria-metrics-k8s-stack.vm.svc.cluster.local:8481/select/0/prometheus`
 - `MONITOR_URL` is v1-only; v2 monitoring uses `METRICS_URL`.
 - `DATABASE_URL`
-- `DATABASE_PROVIDER`
+- `DATABASE_PROVIDER`; v2 frontend template storage supports `cockroachdb`
+  (default) and `postgresql`. It is not inferred from `DATABASE_URL`; set it
+  explicitly for PostgreSQL.
 - `REGISTRY_ADDR`, `REGISTRY_USER`, `REGISTRY_PASSWORD`
 - `GPU_ENABLE`
 - `GPU_SCHEDULER_MODE`, with `native` and `hami` supported
@@ -160,11 +162,11 @@ reuse platform helpers for cluster-derived settings. For Node TLS behavior, use
 parsing in the app script.
 
 The v2 frontend runner image also serves `devbox-frontend-init`. The final image
-must include `/app/node_modules/.bin/prisma`, `prisma/schema.prisma`, and
-`prisma/migrations`; `v2/frontend/Dockerfile` checks these during image build.
-The init container first runs a `psql "$DATABASE_URL" ... "SELECT 1;"` probe so
-missing databases or broken connection strings fail before Prisma migration
-commands run.
+must include `/app/node_modules/.bin/prisma`, `prisma/cockroach`, and
+`prisma/postgresql`; `v2/frontend/Dockerfile` checks these during image build.
+The init container selects the Prisma schema from `DATABASE_PROVIDER`, performs
+the provider-specific migration compatibility checks, and then runs
+`prisma migrate deploy --schema "$SCHEMA_PATH"`.
 
 When `frontend.env.enableWebideFeature` is enabled, the chart renders the
 `devbox-startup` ConfigMap. The startup script uses `wget`, and the controller
