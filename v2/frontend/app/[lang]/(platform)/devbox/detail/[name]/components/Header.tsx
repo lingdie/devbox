@@ -54,7 +54,8 @@ const Header = ({ refetchDevboxDetail }: HeaderProps) => {
   const isStopped =
     devboxDetail.status.value === DevboxStatusEnum.Stopped ||
     devboxDetail.status.value === DevboxStatusEnum.Shutdown;
-  const isDisabled = isStopping || isPending;
+  const isLifecycleActionDisabled = isStopping || isPending;
+  const isUpdateDisabled = isStopping;
   const storageDiagnosticTooltip = devboxDetail.storageDiagnostic
     ? [
         t(devboxDetail.storageDiagnostic.messageKey),
@@ -109,7 +110,7 @@ const Header = ({ refetchDevboxDetail }: HeaderProps) => {
               variant="outline"
               size="lg"
               onClick={() => handleStartDevbox(devboxDetail)}
-              disabled={isDisabled}
+              disabled={isLifecycleActionDisabled}
             >
               {t('start')}
             </Button>
@@ -119,7 +120,7 @@ const Header = ({ refetchDevboxDetail }: HeaderProps) => {
               size="lg"
               className="guide-close-button"
               onClick={() => setOnOpenShutdown(true)}
-              disabled={isDisabled}
+              disabled={isLifecycleActionDisabled}
             >
               {t('pause')}
             </Button>
@@ -128,7 +129,7 @@ const Header = ({ refetchDevboxDetail }: HeaderProps) => {
             variant="outline"
             size="lg"
             onClick={() => router.push(`/devbox/create?name=${devboxDetail.name}&from=detail`)}
-            disabled={isDisabled}
+            disabled={isUpdateDisabled}
           >
             {t('update')}
           </Button>
@@ -136,7 +137,7 @@ const Header = ({ refetchDevboxDetail }: HeaderProps) => {
             variant="outline"
             size="lg"
             onClick={() => handleRestartDevbox(devboxDetail)}
-            disabled={isDisabled || isStopped}
+            disabled={isLifecycleActionDisabled || isStopped}
           >
             {t('restart')}
           </Button>
