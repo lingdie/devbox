@@ -1,6 +1,6 @@
 FROM --platform=$BUILDPLATFORM alpine:3.22 AS downloader
-ARG CONTAINERD_VERSION=2.2.3+labring.1
-ARG CONTAINERD_RELEASE_TAG=v2.2.3%2Blabring.1
+ARG CONTAINERD_VERSION=1.7.27+labring.10
+ARG CONTAINERD_RELEASE_TAG=v1.7.27%2Blabring.10
 
 RUN apk add --no-cache ca-certificates curl tar
 
