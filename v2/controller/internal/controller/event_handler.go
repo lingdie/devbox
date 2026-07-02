@@ -222,7 +222,7 @@ func (h *EventHandler) commitDevbox(
 			)
 			return err
 		}
-		if err := committer.UnmountSnapshot(ctx, previousContainerID); err != nil {
+		if err := committer.UnmountSnapshotsByContentID(ctx, oldContentID); err != nil {
 			h.Logger.Error(
 				err,
 				"failed to detach previous devbox snapshot before commit",
@@ -230,6 +230,8 @@ func (h *EventHandler) commitDevbox(
 				devbox.Name,
 				"containerID",
 				previousContainerID,
+				"contentID",
+				oldContentID,
 			)
 			return err
 		}

@@ -23,9 +23,12 @@ const (
 
 	SnapshotLabelPrefix  = "containerd.io/snapshot/devbox-"
 	ContainerLabelPrefix = "devbox.sealos.io/"
-	RemoveContentIDkey   = "containerd.io/snapshot/devbox-remove-content-id"
+	ContentIDLabelKey    = SnapshotLabelPrefix + "content-id"
+	RemoveContentIDkey   = SnapshotLabelPrefix + "remove-content-id"
+	UnmountLVMLabelKey   = SnapshotLabelPrefix + "unmount-lvm"
 
-	DefaultStargzPrefetchSize = 10 * 1024 * 1024
+	DefaultStargzPrefetchSize      = 10 * 1024 * 1024
+	DefaultEstargzCompressionLevel = 9
 
 	DefaultMaxRetries = 3
 	DefaultRetryDelay = 5 * time.Second

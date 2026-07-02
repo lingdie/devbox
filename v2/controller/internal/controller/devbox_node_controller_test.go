@@ -22,11 +22,12 @@ import (
 )
 
 type fakeNodeCommitter struct {
-	createContainerCalls int
-	commitCalls          int
-	pushCalls            int
-	setRemovableCalls    int
-	removeContainerCalls int
+	createContainerCalls         int
+	commitCalls                  int
+	pushCalls                    int
+	setRemovableCalls            int
+	unmountSnapshotsByContentIDs []string
+	removeContainerCalls         int
 }
 
 func (f *fakeNodeCommitter) CreateContainer(
@@ -76,7 +77,8 @@ func (f *fakeNodeCommitter) SetLvRemovable(context.Context, string, string) erro
 	return nil
 }
 
-func (f *fakeNodeCommitter) UnmountSnapshot(context.Context, string) error {
+func (f *fakeNodeCommitter) UnmountSnapshotsByContentID(_ context.Context, contentID string) error {
+	f.unmountSnapshotsByContentIDs = append(f.unmountSnapshotsByContentIDs, contentID)
 	return nil
 }
 
@@ -209,6 +211,31 @@ var _ = Describe("Devbox Node Worker", func() {
 		Expect(k8sClient.Get(ctx, key, latestDevbox)).To(Succeed())
 		Expect(latestDevbox.Status.State).To(Equal(devboxv1alpha2.DevboxStateStopped))
 		Expect(latestDevbox.Status.ContentID).NotTo(Equal(contentID))
+	})
+
+	It("detaches previous devbox snapshot by content id before committing", func() {
+		resourceName := fmt.Sprintf("test-node-content-unmount-%s", rand.String(5))
+		key := client.ObjectKey{Name: resourceName, Namespace: namespace}
+		contentID := "content-" + rand.String(5)
+		devbox := newNodeWorkerDevbox(
+			resourceName,
+			devboxv1alpha2.DevboxStateRunning,
+			devboxv1alpha2.DevboxStateStopped,
+			contentID,
+		)
+		devbox.Status.LastContainerStatus.ContainerID = "containerd://previous-container-id"
+		initialStatus := devbox.Status
+		Expect(k8sClient.Create(ctx, devbox)).To(Succeed())
+		persistNodeWorkerStatus(key, initialStatus)
+
+		fakeCommitter := &fakeNodeCommitter{}
+		reconciler := newNodeReconciler(fakeCommitter)
+
+		result, err := reconciler.Reconcile(ctx, ctrl.Request{NamespacedName: key})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(result).To(Equal(ctrl.Result{}))
+		Expect(fakeCommitter.commitCalls).To(Equal(1))
+		Expect(fakeCommitter.unmountSnapshotsByContentIDs).To(Equal([]string{contentID}))
 	})
 
 	It("waits for pod deletion before cleaning node-local storage", func() {

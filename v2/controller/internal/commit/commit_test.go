@@ -11,8 +11,10 @@ import (
 
 	containerd "github.com/containerd/containerd/v2/client"
 	"github.com/containerd/containerd/v2/core/containers"
+	"github.com/containerd/containerd/v2/core/snapshots"
 	"github.com/containerd/containerd/v2/pkg/namespaces"
 	"github.com/containerd/errdefs"
+	"github.com/containerd/nerdctl/v2/pkg/api/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -45,6 +47,126 @@ func TestNewCommitter(t *testing.T) {
 		t.Fatalf("NewCommitter failed: %v", err)
 	}
 	assert.NotNil(t, committer)
+}
+
+func TestNewCommitOptionsAlwaysUseEstargz(t *testing.T) {
+	testCases := []struct {
+		name        string
+		snapshotter string
+	}{
+		{name: "devbox snapshotter", snapshotter: DefaultDevboxSnapshotter},
+		{name: "stargz snapshotter", snapshotter: DevboxStargzSnapshotter},
+		{name: "custom snapshotter", snapshotter: "custom"},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			committer := &CommitterImpl{
+				globalOptions:     newGlobalOptionConfigWithSnapshotter(tc.snapshotter),
+				devboxSnapshotter: tc.snapshotter,
+			}
+
+			opt := committer.newCommitOptions()
+
+			require.Equal(t, types.ImageFormatOCI, opt.Format)
+			require.Equal(t, types.Gzip, opt.Compression)
+			require.True(t, opt.Estargz)
+			require.Equal(t, DefaultEstargzCompressionLevel, opt.EstargzCompressionLevel)
+			require.Equal(t, tc.snapshotter, opt.GOptions.Snapshotter)
+		})
+	}
+}
+
+func TestFindSnapshotNamesByContentID(t *testing.T) {
+	service := &fakeSnapshotLabelUpdater{
+		infos: []snapshots.Info{
+			{
+				Name:   "container-id-looking-key",
+				Labels: map[string]string{ContentIDLabelKey: "other-content"},
+			},
+			{
+				Name:   "k8s.io/239401/d55d13fa",
+				Labels: map[string]string{ContentIDLabelKey: "target-content"},
+			},
+			{
+				Name:   "k8s.io/239401/aaad13fa",
+				Labels: map[string]string{ContentIDLabelKey: "target-content"},
+			},
+		},
+	}
+
+	names, err := findSnapshotNamesByContentID(context.Background(), service, "target-content")
+	require.NoError(t, err)
+	require.Equal(t, []string{"k8s.io/239401/aaad13fa", "k8s.io/239401/d55d13fa"}, names)
+}
+
+func TestSnapshotNamesByPreferredKeyOrContentIDUsesExactKeyFirst(t *testing.T) {
+	service := &fakeSnapshotLabelUpdater{
+		infos: []snapshots.Info{
+			{
+				Name:   "commit-container-id",
+				Labels: map[string]string{ContentIDLabelKey: "target-content"},
+			},
+			{
+				Name:   "k8s.io/239401/d55d13fa",
+				Labels: map[string]string{ContentIDLabelKey: "target-content"},
+			},
+		},
+	}
+
+	names, err := snapshotNamesByPreferredKeyOrContentID(
+		context.Background(),
+		service,
+		"commit-container-id",
+		"target-content",
+	)
+	require.NoError(t, err)
+	require.Equal(t, []string{"commit-container-id"}, names)
+}
+
+func TestSnapshotNamesByPreferredKeyOrContentIDFallsBackToContentID(t *testing.T) {
+	service := &fakeSnapshotLabelUpdater{
+		infos: []snapshots.Info{
+			{
+				Name:   "k8s.io/239401/d55d13fa",
+				Labels: map[string]string{ContentIDLabelKey: "target-content"},
+			},
+		},
+	}
+
+	names, err := snapshotNamesByPreferredKeyOrContentID(
+		context.Background(),
+		service,
+		"previous-container-id",
+		"target-content",
+	)
+	require.NoError(t, err)
+	require.Equal(t, []string{"k8s.io/239401/d55d13fa"}, names)
+}
+
+func TestUpdateSnapshotLabel(t *testing.T) {
+	service := &fakeSnapshotLabelUpdater{
+		infos: []snapshots.Info{
+			{Name: "snapshot-a", Labels: map[string]string{}},
+			{Name: "snapshot-b", Labels: map[string]string{}},
+		},
+	}
+
+	err := updateSnapshotLabel(
+		context.Background(),
+		service,
+		[]string{"snapshot-a", "snapshot-b"},
+		UnmountLVMLabelKey,
+		"true",
+	)
+	require.NoError(t, err)
+
+	require.Equal(t, []string{
+		"snapshot-a:labels.containerd.io/snapshot/devbox-unmount-lvm",
+		"snapshot-b:labels.containerd.io/snapshot/devbox-unmount-lvm",
+	}, service.updatedFieldPaths)
+	require.Equal(t, "true", service.infos[0].Labels[UnmountLVMLabelKey])
+	require.Equal(t, "true", service.infos[1].Labels[UnmountLVMLabelKey])
 }
 
 // test commit flow
@@ -912,4 +1034,54 @@ func TestRemoveImagePerformance(t *testing.T) {
 	}
 
 	fmt.Printf("\ntest finished!\n")
+}
+
+type fakeSnapshotLabelUpdater struct {
+	infos             []snapshots.Info
+	updatedFieldPaths []string
+}
+
+func (f *fakeSnapshotLabelUpdater) Stat(_ context.Context, key string) (snapshots.Info, error) {
+	for _, info := range f.infos {
+		if info.Name == key {
+			return info, nil
+		}
+	}
+	return snapshots.Info{}, errdefs.ErrNotFound
+}
+
+func (f *fakeSnapshotLabelUpdater) Walk(
+	ctx context.Context,
+	fn snapshots.WalkFunc,
+	_ ...string,
+) error {
+	for _, info := range f.infos {
+		if err := fn(ctx, info); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (f *fakeSnapshotLabelUpdater) Update(
+	_ context.Context,
+	info snapshots.Info,
+	fieldpaths ...string,
+) (snapshots.Info, error) {
+	for index := range f.infos {
+		if f.infos[index].Name != info.Name {
+			continue
+		}
+		if f.infos[index].Labels == nil {
+			f.infos[index].Labels = make(map[string]string)
+		}
+		for key, value := range info.Labels {
+			f.infos[index].Labels[key] = value
+		}
+		for _, fieldpath := range fieldpaths {
+			f.updatedFieldPaths = append(f.updatedFieldPaths, info.Name+":"+fieldpath)
+		}
+		return f.infos[index], nil
+	}
+	return snapshots.Info{}, errdefs.ErrNotFound
 }

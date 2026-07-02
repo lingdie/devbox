@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 
@@ -45,8 +46,14 @@ type Committer interface {
 	RemoveContainers(ctx context.Context, containerNames []string) error
 	InitializeGC(ctx context.Context) error
 	SetLvRemovable(ctx context.Context, containerID, contentID string) error
-	UnmountSnapshot(ctx context.Context, containerID string) error
+	UnmountSnapshotsByContentID(ctx context.Context, contentID string) error
 	WaitContainerStopped(ctx context.Context, containerID string, timeout time.Duration) error
+}
+
+type snapshotLabelUpdater interface {
+	Stat(ctx context.Context, key string) (snapshots.Info, error)
+	Walk(ctx context.Context, fn snapshots.WalkFunc, filters ...string) error
+	Update(ctx context.Context, info snapshots.Info, fieldpaths ...string) (snapshots.Info, error)
 }
 
 type CommitterImpl struct {
@@ -61,25 +68,22 @@ type CommitterImpl struct {
 	networkMode       string
 }
 
-func shouldCommitAsEstargz(snapshotter string) bool {
-	return snapshotter == DevboxStargzSnapshotter
-}
-
 func isDevboxStargzSnapshotter(snapshotter string) bool {
 	return snapshotter == DevboxStargzSnapshotter
 }
 
 func (c *CommitterImpl) newCommitOptions() types.ContainerCommitOptions {
-	opt := types.ContainerCommitOptions{
-		Stdout:   io.Discard,
-		GOptions: *c.globalOptions,
-		Pause:    PauseContainerDuringCommit,
+	return types.ContainerCommitOptions{
+		Stdout:      io.Discard,
+		GOptions:    *c.globalOptions,
+		Pause:       PauseContainerDuringCommit,
+		Compression: types.Gzip,
+		Format:      types.ImageFormatOCI,
+		EstargzOptions: types.EstargzOptions{
+			Estargz:                 true,
+			EstargzCompressionLevel: DefaultEstargzCompressionLevel,
+		},
 	}
-	if shouldCommitAsEstargz(c.devboxSnapshotter) {
-		opt.Format = types.ImageFormatOCI
-		opt.Estargz = true
-	}
-	return opt
 }
 
 // NewCommitter new a CommitterImpl with registry configuration.
@@ -401,6 +405,9 @@ func (c *CommitterImpl) SetLvRemovable(ctx context.Context, containerID, content
 		containerID,
 		contentID,
 	)
+	if strings.TrimSpace(containerID) == "" && strings.TrimSpace(contentID) == "" {
+		return errors.New("[SetLvRemovable]containerID and contentID are empty")
+	}
 	ctx = namespaces.WithNamespace(ctx, DefaultNamespace)
 
 	// check connection status, if connection is bad, try to reconnect
@@ -411,15 +418,12 @@ func (c *CommitterImpl) SetLvRemovable(ctx context.Context, containerID, content
 		}
 	}
 
-	_, err := c.containerdClient.SnapshotService(c.devboxSnapshotter).
-		Update(ctx, snapshots.Info{
-			Name:   containerID,
-			Labels: map[string]string{RemoveContentIDkey: contentID},
-		}, "labels."+RemoveContentIDkey)
+	snapshotService := c.containerdClient.SnapshotService(c.devboxSnapshotter)
+	snapshotNames, err := snapshotNamesByPreferredKeyOrContentID(ctx, snapshotService, containerID, contentID)
 	if err != nil {
 		return err
 	}
-	return nil
+	return updateSnapshotLabel(ctx, snapshotService, snapshotNames, RemoveContentIDkey, contentID)
 }
 
 func (c *CommitterImpl) UnmountSnapshot(ctx context.Context, containerID string) error {
@@ -436,16 +440,136 @@ func (c *CommitterImpl) UnmountSnapshot(ctx context.Context, containerID string)
 		}
 	}
 
-	_, err := c.containerdClient.SnapshotService(c.devboxSnapshotter).
-		Update(ctx, snapshots.Info{
-			Name:   containerID,
-			Labels: map[string]string{"containerd.io/snapshot/devbox-unmount-lvm": "true"},
-		}, "labels.containerd.io/snapshot/devbox-unmount-lvm")
-	if err != nil {
-		if cerrdefs.IsNotFound(err) {
-			return nil
-		}
+	snapshotService := c.containerdClient.SnapshotService(c.devboxSnapshotter)
+	if _, err := snapshotService.Stat(ctx, containerID); err != nil {
 		return err
+	}
+	return updateSnapshotLabel(ctx, snapshotService, []string{containerID}, UnmountLVMLabelKey, "true")
+}
+
+func (c *CommitterImpl) UnmountSnapshotsByContentID(ctx context.Context, contentID string) error {
+	log.Printf("========>>>> unmount snapshots for content, contentID: %s", contentID)
+	if strings.TrimSpace(contentID) == "" {
+		return errors.New("[UnmountSnapshotsByContentID]contentID is empty")
+	}
+	ctx = namespaces.WithNamespace(ctx, DefaultNamespace)
+
+	if err := c.CheckConnection(ctx); err != nil {
+		log.Printf("Connection check failed: %v, attempting to reconnect...", err)
+		if reconnectErr := c.Reconnect(ctx); reconnectErr != nil {
+			return fmt.Errorf("failed to reconnect: %w", reconnectErr)
+		}
+	}
+
+	snapshotService := c.containerdClient.SnapshotService(c.devboxSnapshotter)
+	snapshotNames, err := findSnapshotNamesByContentID(ctx, snapshotService, contentID)
+	if err != nil {
+		return err
+	}
+	if len(snapshotNames) == 0 {
+		return fmt.Errorf("snapshot with contentID %q not found", contentID)
+	}
+	return updateSnapshotLabel(ctx, snapshotService, snapshotNames, UnmountLVMLabelKey, "true")
+}
+
+func snapshotNamesByPreferredKeyOrContentID(
+	ctx context.Context,
+	snapshotService snapshotLabelUpdater,
+	snapshotKey, contentID string,
+) ([]string, error) {
+	snapshotKey = strings.TrimSpace(snapshotKey)
+	contentID = strings.TrimSpace(contentID)
+	if snapshotKey == "" && contentID == "" {
+		return nil, errors.New("snapshot key and contentID are empty")
+	}
+
+	names := make(map[string]struct{})
+	if snapshotKey != "" {
+		if _, err := snapshotService.Stat(ctx, snapshotKey); err == nil {
+			return []string{snapshotKey}, nil
+		} else if !cerrdefs.IsNotFound(err) {
+			return nil, fmt.Errorf("stat snapshot %q: %w", snapshotKey, err)
+		}
+	}
+
+	if contentID != "" {
+		contentSnapshotNames, err := findSnapshotNamesByContentID(ctx, snapshotService, contentID)
+		if err != nil {
+			return nil, err
+		}
+		for _, name := range contentSnapshotNames {
+			names[name] = struct{}{}
+		}
+	}
+
+	sortedNames := make([]string, 0, len(names))
+	for name := range names {
+		sortedNames = append(sortedNames, name)
+	}
+	sort.Strings(sortedNames)
+	if len(sortedNames) == 0 {
+		if contentID != "" {
+			return nil, fmt.Errorf(
+				"snapshot with key %q or contentID %q not found",
+				snapshotKey,
+				contentID,
+			)
+		}
+		return nil, fmt.Errorf("snapshot with key %q not found", snapshotKey)
+	}
+	return sortedNames, nil
+}
+
+func findSnapshotNamesByContentID(
+	ctx context.Context,
+	snapshotService snapshotLabelUpdater,
+	contentID string,
+) ([]string, error) {
+	contentID = strings.TrimSpace(contentID)
+	if contentID == "" {
+		return nil, errors.New("contentID is empty")
+	}
+
+	var snapshotNames []string
+	if err := snapshotService.Walk(ctx, func(_ context.Context, info snapshots.Info) error {
+		if info.Labels[ContentIDLabelKey] == contentID {
+			snapshotNames = append(snapshotNames, info.Name)
+		}
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("walk snapshots for contentID %q: %w", contentID, err)
+	}
+	sort.Strings(snapshotNames)
+	return snapshotNames, nil
+}
+
+func updateSnapshotLabel(
+	ctx context.Context,
+	snapshotService snapshotLabelUpdater,
+	snapshotNames []string,
+	labelKey, labelValue string,
+) error {
+	labelKey = strings.TrimSpace(labelKey)
+	if labelKey == "" {
+		return errors.New("snapshot label key is empty")
+	}
+
+	updated := false
+	for _, snapshotName := range snapshotNames {
+		snapshotName = strings.TrimSpace(snapshotName)
+		if snapshotName == "" {
+			continue
+		}
+		if _, err := snapshotService.Update(ctx, snapshots.Info{
+			Name:   snapshotName,
+			Labels: map[string]string{labelKey: labelValue},
+		}, "labels."+labelKey); err != nil {
+			return fmt.Errorf("update snapshot %q label %q: %w", snapshotName, labelKey, err)
+		}
+		updated = true
+	}
+	if !updated {
+		return errors.New("snapshot names are empty")
 	}
 	return nil
 }
