@@ -42,6 +42,9 @@ const toDevboxStatusEnum = (state?: string): DevboxStatusEnum =>
 const getDevboxState = (devbox: KBDevboxTypeV2): DevboxStatusEnum =>
   toDevboxStatusEnum(devbox.status?.state || devbox.spec.state || DevboxStatusEnum.Pending);
 
+const getDevboxPhase = (devbox: KBDevboxTypeV2): DevboxStatusEnum =>
+  toDevboxStatusEnum(devbox.status?.phase || DevboxStatusEnum.Pending);
+
 const getDevboxStatus = (phase?: string) => {
   if (!phase) return devboxStatusMap.Pending;
   return devboxStatusMap[phase as DevboxStatusEnum] || devboxStatusMap.Error;
@@ -116,13 +119,15 @@ export const adaptDevboxListItemV2 = (
     devbox.status?.conditions,
     devbox.status?.lastContainerStatus
   );
+  const phase = getDevboxPhase(devbox);
 
   return {
     id: devbox.metadata?.uid || ``,
     name: devbox.metadata.name || 'devbox',
     template,
     remark: devbox.metadata?.annotations?.[devboxRemarkKey] || '',
-    status: getDevboxStatus(devbox.status?.phase), // use devbox.status.phase to get status
+    status: getDevboxStatus(phase),
+    statusPhase: phase,
     state,
     sshPort: resolveSSHPort(
       devbox.spec.network.type,
@@ -152,10 +157,8 @@ export const adaptDevboxDetailV2 = (
   [devbox, portInfos, template, k8sConfigMaps, k8sPvcs]: GetDevboxByNameReturn,
   gpuAliasMap?: GpuAliasMap
 ): DevboxDetailTypeV2 => {
-  const status =
-    devbox.status?.phase && devboxStatusMap[devbox.status.phase]
-      ? devboxStatusMap[devbox.status.phase]
-      : devboxStatusMap.Pending;
+  const phase = getDevboxPhase(devbox);
+  const status = getDevboxStatus(phase);
   const state = getDevboxState(devbox);
   const storageDiagnostic = getDevboxStorageDiagnostic(
     devbox.status?.conditions,
@@ -243,6 +246,7 @@ export const adaptDevboxDetailV2 = (
     image: template.image,
     iconId: template.templateRepository.iconId || '',
     status,
+    statusPhase: phase,
     state,
     sshPort: resolveSSHPort(
       devbox.spec.network.type,

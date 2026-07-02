@@ -162,6 +162,7 @@ export interface DevboxDetailTypeV2 extends json2DevboxData {
   templateRepositoryName: string;
   templateRepositoryDescription: string | null;
   status: DevboxStatusMapType;
+  statusPhase: DevboxStatusEnum;
   state: DevboxStatusEnum;
   usedCpu?: MonitorDataResult;
   usedMemory?: MonitorDataResult;
@@ -201,6 +202,7 @@ export interface DevboxListItemTypeV2 {
     name: string;
   };
   status: DevboxStatusMapType;
+  statusPhase: DevboxStatusEnum;
   state: DevboxStatusEnum;
   createTime: string;
   cpu: number;

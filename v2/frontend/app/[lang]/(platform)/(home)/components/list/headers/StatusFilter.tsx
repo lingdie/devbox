@@ -4,7 +4,7 @@ import { Check } from 'lucide-react';
 import { type HeaderContext } from '@tanstack/react-table';
 
 import { DevboxListItemTypeV2, DevboxStatusMapType } from '@/types/devbox';
-import { DevboxStatusEnum, devboxStatusMap } from '@/constants/devbox';
+import { DevboxStatusEnum } from '@/constants/devbox';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,34 +16,17 @@ import { Polygon } from '@/components/Polygon';
 
 interface StatusFilterProps extends HeaderContext<DevboxListItemTypeV2, unknown> {
   statusFilter: DevboxStatusEnum[];
+  statusOptions: DevboxStatusMapType[];
   onStatusFilterChange: (statuses: DevboxStatusEnum[]) => void;
 }
 
 export const StatusFilter = memo<StatusFilterProps>(
-  ({ table, statusFilter, onStatusFilterChange }) => {
+  ({ statusFilter, statusOptions, onStatusFilterChange }) => {
     const t = useTranslations();
-    const currentData = table.getCoreRowModel().rows.map((row) => row.original);
 
-    const existingStatuses = new Set(
-      currentData.map((item) =>
-        item.status.value === DevboxStatusEnum.Shutdown
-          ? DevboxStatusEnum.Stopped
-          : item.status.value
-      )
+    const isAllSelected = statusOptions.every((status) =>
+      statusFilter.includes(status.value as DevboxStatusEnum)
     );
-
-    const statusOptions = Object.values(devboxStatusMap).filter((status) => {
-      if (status.value === DevboxStatusEnum.Shutdown) return false;
-      if (status.value === DevboxStatusEnum.Stopped) {
-        return existingStatuses.has(DevboxStatusEnum.Stopped);
-      }
-      return existingStatuses.has(status.value);
-    }) as DevboxStatusMapType[];
-
-    const isAllSelected = Object.values(devboxStatusMap)
-      .filter((status) => status.value !== DevboxStatusEnum.Shutdown)
-      .map((status) => status.value)
-      .every((value) => statusFilter.includes(value));
 
     return (
       <DropdownMenu>

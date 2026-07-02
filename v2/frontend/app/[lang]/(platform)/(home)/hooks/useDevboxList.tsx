@@ -42,6 +42,7 @@ export const useDevboxList = () => {
       return (
         newItem.id !== oldItem.id ||
         newItem.status.value !== oldItem.status.value ||
+        newItem.statusPhase !== oldItem.statusPhase ||
         newItem.name !== oldItem.name ||
         newItem.remark !== oldItem.remark ||
         newItem.storageDiagnostic?.reason !== oldItem.storageDiagnostic?.reason ||

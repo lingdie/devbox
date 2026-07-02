@@ -21,7 +21,7 @@ import { useRouter } from '@/i18n';
 import { useDateTimeStore } from '@/stores/date';
 import { usePriceStore } from '@/stores/price';
 import { DevboxListItemTypeV2, DevboxStatusMapType } from '@/types/devbox';
-import { DevboxStatusEnum, devboxStatusMap } from '@/constants/devbox';
+import { DevboxStatusEnum } from '@/constants/devbox';
 import { useControlDevbox } from '@/hooks/useControlDevbox';
 
 import { Pagination } from '@labring/sealos-ui/pagination';
@@ -38,6 +38,12 @@ import { Actions as ActionsColumn } from './list/columns/Actions';
 import { Name as NameHeader } from './list/headers/Name';
 import { StatusFilter } from './list/headers/StatusFilter';
 import { CreateTimeFilter } from './list/headers/CreateTimeFilter';
+import {
+  getDefaultStatusFilter,
+  getExistingStatusFilterValues,
+  getStatusOptionsFromFilterValues,
+  normalizeStatusFilterValue
+} from './list/statusFilter';
 import GPUItem from '@/components/GPUItem';
 import { useDevboxStore } from '@/stores/devbox';
 import { useConfirm } from '@/hooks/useConfirm';
@@ -53,18 +59,13 @@ const TABLE_X_PADDING = 48;
 const ACTIONS_COLUMN_WIDTH = 320;
 
 const statusFilterFn: FilterFn<DevboxListItemTypeV2> = (row, columnId, filterValue) => {
-  if (!filterValue || filterValue.length === 0) return true;
+  if (!Array.isArray(filterValue) || filterValue.length === 0) return true;
   const status = row.getValue(columnId) as DevboxStatusMapType;
   if (!status || !status.value) return false;
 
-  return filterValue.some((filter: string) => {
-    if (filter === DevboxStatusEnum.Stopped) {
-      return (
-        status.value === DevboxStatusEnum.Stopped || status.value === DevboxStatusEnum.Shutdown
-      );
-    }
-    return filter === status.value;
-  });
+  return filterValue.includes(
+    normalizeStatusFilterValue(row.original.statusPhase || status.value)
+  );
 };
 
 const dateFilterFn: FilterFn<DevboxListItemTypeV2> = (row, columnId, filterValue) => {
@@ -124,12 +125,15 @@ const DevboxList = ({
     null
   );
   const [sorting, setSorting] = useState<SortingState>([{ id: 'createTime', desc: true }]);
-  const [statusFilter, setStatusFilter] = useState<DevboxStatusEnum[]>(() => {
-    // Initialize with all available statuses except Shutdown
-    return Object.values(devboxStatusMap)
-      .filter((status) => status.value !== DevboxStatusEnum.Shutdown)
-      .map((status) => status.value);
-  });
+  const [statusFilter, setStatusFilter] = useState<DevboxStatusEnum[]>(getDefaultStatusFilter);
+  const statusOptionKey = useMemo(() => {
+    return getExistingStatusFilterValues(devboxList).sort().join('|');
+  }, [devboxList]);
+  const statusOptions = useMemo(() => {
+    return getStatusOptionsFromFilterValues(
+      statusOptionKey.split('|').filter(Boolean) as DevboxStatusEnum[]
+    );
+  }, [statusOptionKey]);
   const [editRemarkItem, setEditRemarkItem] = useState<DevboxListItemTypeV2 | null>(null);
   const [onOpenEditRemark, setOnOpenEditRemark] = useState(false);
   const handleOpenRelease = useCallback((devbox: DevboxListItemTypeV2) => {
@@ -204,6 +208,7 @@ const DevboxList = ({
             <StatusFilter
               {...props}
               statusFilter={statusFilter}
+              statusOptions={statusOptions}
               onStatusFilterChange={setStatusFilter}
             />
           ),
@@ -279,6 +284,7 @@ const DevboxList = ({
     [
       t,
       statusFilter,
+      statusOptions,
       setStatusFilter,
       isSpecificTimeRangeSelected,
       handleEditRemark,

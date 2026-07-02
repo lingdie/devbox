@@ -64,13 +64,14 @@ routes under `app/api`.
 
 ```bash
 pnpm ts-lint
+pnpm test:status-filter
 git diff --check
 helm lint v2/deploy/charts/devbox-v2
 ```
 
-The package has no `test` script as of 2026-05-21, so generic test autodetection
-that runs `npm test` will fail. Do not report that as a product regression; call
-out the missing test script separately.
+The package has no generic `test` script as of 2026-07-02, so generic test
+autodetection that runs `npm test` will fail. Use focused scripts such as
+`pnpm test:status-filter` when a change touches that covered behavior.
 
 ## Important Paths
 

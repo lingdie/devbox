@@ -21,6 +21,8 @@ interface ErrorModalProps {
 const BALANCE_NOT_ENOUGH = 402;
 const FORBIDDEN_CREATE_APP = 403;
 const APP_ALREADY_EXISTS = 409;
+const topDialogAnimationClassName =
+  'data-[state=closed]:slide-out-to-left-1/2 data-[state=open]:slide-in-from-left-1/2';
 
 export default function ErrorModal({ isOpen, onClose, errorCode, errorMessage }: ErrorModalProps) {
   const t = useTranslations();
@@ -50,7 +52,7 @@ export default function ErrorModal({ isOpen, onClose, errorCode, errorMessage }:
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="top-[10%] w-[400px] translate-y-0">
+      <DialogContent className={`top-[10%] w-[400px] translate-y-0 ${topDialogAnimationClassName}`}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-3 text-xl">
             <AlertTriangle className="h-4 w-4 text-yellow-600" />

@@ -21,6 +21,8 @@ import { track } from '@labring/sealos-gtm-sdk';
 const BALANCE_NOT_ENOUGH = 402;
 const FORBIDDEN_CREATE_APP = 403;
 const APP_ALREADY_EXISTS = 409;
+const topDialogAnimationClassName =
+  'data-[state=closed]:slide-out-to-left-1/2 data-[state=open]:slide-in-from-left-1/2';
 
 interface SimpleShutdownDialogProps {
   onSuccess: () => void;
@@ -78,7 +80,7 @@ const SimpleShutdownDialog = ({ onSuccess, onClose, devbox, open }: SimpleShutdo
   return (
     <>
       <Dialog open={open} onOpenChange={(open) => !open && onClose()}>
-        <DialogContent className="top-[10%] w-[400px] translate-y-0">
+        <DialogContent className={`top-[10%] w-[400px] translate-y-0 ${topDialogAnimationClassName}`}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-1.5">
               <TriangleAlert className="h-4 w-4 text-yellow-600" />

@@ -57,12 +57,13 @@ provided. Explicit `http://` registry endpoints are rejected.
 pnpm dev
 pnpm build
 pnpm ts-lint
+pnpm test:status-filter
 pnpm gen-client
 ```
 
-There is no `test` script in `package.json` as of 2026-05-21. Use
-`pnpm ts-lint` for focused type verification unless a task provides another test
-command.
+There is no generic `test` script in `package.json` as of 2026-07-02. Use
+`pnpm ts-lint` for focused type verification and run narrower regression scripts
+such as `pnpm test:status-filter` when touching their covered behavior.
 
 ## Tailwind v3 and Dialog Animation Checks
 

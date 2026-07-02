@@ -185,8 +185,10 @@ export const useDevboxStore = create<State>()(
         if (!devboxName) return Promise.reject('devbox name is empty');
 
         const res = await getMyDevboxList();
-        const sshPort = res.find((item: DevboxListItemTypeV2) => item.name === devboxName)?.sshPort;
-        const status = res.find((item: DevboxListItemTypeV2) => item.name === devboxName)?.status;
+        const currentDevbox = res.find((item: DevboxListItemTypeV2) => item.name === devboxName);
+        const sshPort = currentDevbox?.sshPort;
+        const status = currentDevbox?.status;
+        const statusPhase = currentDevbox?.statusPhase;
 
         if (!status) return Promise.reject('devbox status is empty');
 
@@ -195,6 +197,9 @@ export const useDevboxStore = create<State>()(
         set((state) => {
           if (state?.devboxDetail?.name === devboxName && updateDetail) {
             state.devboxDetail.status = status;
+            if (statusPhase) {
+              state.devboxDetail.statusPhase = statusPhase;
+            }
             state.devboxDetail.isPause = isPause;
             if (state.devboxDetail.sshConfig && sshPort) {
               state.devboxDetail.sshConfig.sshPort = sshPort;
@@ -203,6 +208,9 @@ export const useDevboxStore = create<State>()(
           const targetIndex = state.devboxList.findIndex((item) => item.name === devboxName);
           if (targetIndex !== -1) {
             state.devboxList[targetIndex].status = status;
+            if (statusPhase) {
+              state.devboxList[targetIndex].statusPhase = statusPhase;
+            }
           }
         });
         return 'success';

@@ -149,7 +149,7 @@ export const devboxStatusMap = {
     dotColor: '#787A90'
   },
   [DevboxStatusEnum.Error]: {
-    // NOTE: there is to solve restart will show error,so we change it to pending
+    // Hide transient restart/pause Error phases behind the pending-style badge.
     label: 'Pending',
     value: DevboxStatusEnum.Pending,
     color: '#787A90',

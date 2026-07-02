@@ -22,6 +22,7 @@ Targeted v2 frontend regression checks:
 
 ```bash
 pnpm -C v2/frontend test:devbox-deletion
+pnpm -C v2/frontend test:status-filter
 ```
 
 Verify v1 frontend when touching the legacy line:
