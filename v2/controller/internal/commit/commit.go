@@ -46,7 +46,7 @@ type Committer interface {
 	RemoveContainers(ctx context.Context, containerNames []string) error
 	InitializeGC(ctx context.Context) error
 	SetLvRemovable(ctx context.Context, containerID, contentID string) error
-	UnmountSnapshotsByContentID(ctx context.Context, contentID string) error
+	UnmountSnapshots(ctx context.Context, previousContainerID, previousContentID string) error
 	WaitContainerStopped(ctx context.Context, containerID string, timeout time.Duration) error
 }
 
@@ -67,6 +67,8 @@ type CommitterImpl struct {
 	devboxSnapshotter string
 	networkMode       string
 }
+
+var errSnapshotNotFound = errors.New("snapshot not found")
 
 func isDevboxStargzSnapshotter(snapshotter string) bool {
 	return snapshotter == DevboxStargzSnapshotter
@@ -427,30 +429,21 @@ func (c *CommitterImpl) SetLvRemovable(ctx context.Context, containerID, content
 }
 
 func (c *CommitterImpl) UnmountSnapshot(ctx context.Context, containerID string) error {
-	log.Printf("========>>>> unmount snapshot for container, containerID: %s", containerID)
-	if strings.TrimSpace(containerID) == "" {
-		return errors.New("[UnmountSnapshot]containerID is empty")
-	}
-	ctx = namespaces.WithNamespace(ctx, DefaultNamespace)
-
-	if err := c.CheckConnection(ctx); err != nil {
-		log.Printf("Connection check failed: %v, attempting to reconnect...", err)
-		if reconnectErr := c.Reconnect(ctx); reconnectErr != nil {
-			return fmt.Errorf("failed to reconnect: %w", reconnectErr)
-		}
-	}
-
-	snapshotService := c.containerdClient.SnapshotService(c.devboxSnapshotter)
-	if _, err := snapshotService.Stat(ctx, containerID); err != nil {
-		return err
-	}
-	return updateSnapshotLabel(ctx, snapshotService, []string{containerID}, UnmountLVMLabelKey, "true")
+	return c.UnmountSnapshots(ctx, containerID, "")
 }
 
 func (c *CommitterImpl) UnmountSnapshotsByContentID(ctx context.Context, contentID string) error {
-	log.Printf("========>>>> unmount snapshots for content, contentID: %s", contentID)
-	if strings.TrimSpace(contentID) == "" {
-		return errors.New("[UnmountSnapshotsByContentID]contentID is empty")
+	return c.UnmountSnapshots(ctx, "", contentID)
+}
+
+func (c *CommitterImpl) UnmountSnapshots(ctx context.Context, previousContainerID, previousContentID string) error {
+	log.Printf(
+		"========>>>> unmount previous snapshots, previousContainerID: %s, previousContentID: %s",
+		previousContainerID,
+		previousContentID,
+	)
+	if strings.TrimSpace(previousContainerID) == "" && strings.TrimSpace(previousContentID) == "" {
+		return errors.New("[UnmountSnapshots]previousContainerID and previousContentID are empty")
 	}
 	ctx = namespaces.WithNamespace(ctx, DefaultNamespace)
 
@@ -462,14 +455,45 @@ func (c *CommitterImpl) UnmountSnapshotsByContentID(ctx context.Context, content
 	}
 
 	snapshotService := c.containerdClient.SnapshotService(c.devboxSnapshotter)
-	snapshotNames, err := findSnapshotNamesByContentID(ctx, snapshotService, contentID)
+	return markSnapshotsUnmounted(ctx, snapshotService, previousContainerID, previousContentID)
+}
+
+func markSnapshotsUnmounted(
+	ctx context.Context,
+	snapshotService snapshotLabelUpdater,
+	previousContainerID, previousContentID string,
+) error {
+	snapshotNames, err := snapshotNamesByPreferredKeyOrContentID(
+		ctx,
+		snapshotService,
+		previousContainerID,
+		previousContentID,
+	)
 	if err != nil {
+		if errors.Is(err, errSnapshotNotFound) {
+			log.Printf(
+				"skip unmounting previous snapshot because no matching snapshot was found, previousContainerID: %s, previousContentID: %s",
+				previousContainerID,
+				previousContentID,
+			)
+			return nil
+		}
 		return err
 	}
-	if len(snapshotNames) == 0 {
-		return fmt.Errorf("snapshot with contentID %q not found", contentID)
+
+	if err := updateSnapshotLabel(ctx, snapshotService, snapshotNames, UnmountLVMLabelKey, "true"); err != nil {
+		if cerrdefs.IsNotFound(err) {
+			log.Printf(
+				"skip unmounting previous snapshot because snapshotter reported not found, previousContainerID: %s, previousContentID: %s, err: %v",
+				previousContainerID,
+				previousContentID,
+				err,
+			)
+			return nil
+		}
+		return err
 	}
-	return updateSnapshotLabel(ctx, snapshotService, snapshotNames, UnmountLVMLabelKey, "true")
+	return nil
 }
 
 func snapshotNamesByPreferredKeyOrContentID(
@@ -510,12 +534,13 @@ func snapshotNamesByPreferredKeyOrContentID(
 	if len(sortedNames) == 0 {
 		if contentID != "" {
 			return nil, fmt.Errorf(
-				"snapshot with key %q or contentID %q not found",
+				"%w: snapshot with key %q or contentID %q not found",
+				errSnapshotNotFound,
 				snapshotKey,
 				contentID,
 			)
 		}
-		return nil, fmt.Errorf("snapshot with key %q not found", snapshotKey)
+		return nil, fmt.Errorf("%w: snapshot with key %q not found", errSnapshotNotFound, snapshotKey)
 	}
 	return sortedNames, nil
 }

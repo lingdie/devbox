@@ -160,7 +160,7 @@ func (h *EventHandler) commitDevbox(
 	}
 	baseImage := currentRecord.BaseImage
 	commitImage := currentRecord.CommitImage
-	oldContentID := devbox.Status.ContentID
+	previousContentID := devbox.Status.ContentID
 	h.Logger.Info(
 		"commit devbox",
 		"devbox",
@@ -208,7 +208,7 @@ func (h *EventHandler) commitDevbox(
 			"waiting for previous devbox container to stop before commit",
 			"devbox",
 			devbox.Name,
-			"containerID",
+			"previousContainerID",
 			previousContainerID,
 		)
 		if err := committer.WaitContainerStopped(ctx, previousContainerID, 30*time.Second); err != nil {
@@ -217,21 +217,21 @@ func (h *EventHandler) commitDevbox(
 				"failed waiting for previous devbox container to stop before commit",
 				"devbox",
 				devbox.Name,
-				"containerID",
+				"previousContainerID",
 				previousContainerID,
 			)
 			return err
 		}
-		if err := committer.UnmountSnapshotsByContentID(ctx, oldContentID); err != nil {
+		if err := committer.UnmountSnapshots(ctx, previousContainerID, previousContentID); err != nil {
 			h.Logger.Error(
 				err,
 				"failed to detach previous devbox snapshot before commit",
 				"devbox",
 				devbox.Name,
-				"containerID",
+				"previousContainerID",
 				previousContainerID,
-				"contentID",
-				oldContentID,
+				"previousContentID",
+				previousContentID,
 			)
 			return err
 		}
@@ -465,7 +465,7 @@ func (h *EventHandler) commitDevbox(
 					"failed to check previous container before base image cleanup",
 					"devbox",
 					devbox.Name,
-					"containerID",
+					"previousContainerID",
 					previousContainerID,
 					"baseImage",
 					baseImage,
@@ -476,7 +476,7 @@ func (h *EventHandler) commitDevbox(
 					"skip removing old base image because previous container still exists",
 					"devbox",
 					devbox.Name,
-					"containerID",
+					"previousContainerID",
 					previousContainerID,
 					"baseImage",
 					baseImage,
@@ -490,14 +490,14 @@ func (h *EventHandler) commitDevbox(
 	}
 	// step 5: set LV removable
 	if containerID != "" {
-		if err := committer.SetLvRemovable(ctx, containerID, oldContentID); err != nil {
+		if err := committer.SetLvRemovable(ctx, containerID, previousContentID); err != nil {
 			h.Logger.Error(
 				err,
 				"failed to set LV removable",
 				"containerID",
 				containerID,
-				"contentID",
-				oldContentID,
+				"previousContentID",
+				previousContentID,
 			)
 		}
 	} else {
@@ -505,8 +505,8 @@ func (h *EventHandler) commitDevbox(
 			"skip set LV removable because commit container was not created in this round",
 			"devbox",
 			devbox.Name,
-			"contentID",
-			oldContentID,
+			"previousContentID",
+			previousContentID,
 			"commitImage",
 			commitImage,
 		)

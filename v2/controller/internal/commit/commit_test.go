@@ -2,6 +2,7 @@ package commit
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"sync"
@@ -167,6 +168,65 @@ func TestUpdateSnapshotLabel(t *testing.T) {
 	}, service.updatedFieldPaths)
 	require.Equal(t, "true", service.infos[0].Labels[UnmountLVMLabelKey])
 	require.Equal(t, "true", service.infos[1].Labels[UnmountLVMLabelKey])
+}
+
+func TestMarkSnapshotsUnmountedSkipsMissingSnapshot(t *testing.T) {
+	service := &fakeSnapshotLabelUpdater{}
+
+	err := markSnapshotsUnmounted(
+		context.Background(),
+		service,
+		"previous-container-id",
+		"target-content",
+	)
+	require.NoError(t, err)
+	require.Empty(t, service.updatedFieldPaths)
+}
+
+func TestMarkSnapshotsUnmountedSkipsSnapshotterNotFound(t *testing.T) {
+	service := &fakeSnapshotLabelUpdater{
+		infos: []snapshots.Info{
+			{
+				Name:   "previous-container-id",
+				Labels: map[string]string{ContentIDLabelKey: "target-content"},
+			},
+		},
+		updateErrors: map[string]error{
+			"previous-container-id": errdefs.ErrNotFound,
+		},
+	}
+
+	err := markSnapshotsUnmounted(
+		context.Background(),
+		service,
+		"previous-container-id",
+		"target-content",
+	)
+	require.NoError(t, err)
+	require.Empty(t, service.updatedFieldPaths)
+	require.Empty(t, service.infos[0].Labels[UnmountLVMLabelKey])
+}
+
+func TestMarkSnapshotsUnmountedReturnsUpdateError(t *testing.T) {
+	service := &fakeSnapshotLabelUpdater{
+		infos: []snapshots.Info{
+			{
+				Name:   "previous-container-id",
+				Labels: map[string]string{ContentIDLabelKey: "target-content"},
+			},
+		},
+		updateErrors: map[string]error{
+			"previous-container-id": errors.New("update failed"),
+		},
+	}
+
+	err := markSnapshotsUnmounted(
+		context.Background(),
+		service,
+		"previous-container-id",
+		"target-content",
+	)
+	require.ErrorContains(t, err, "update failed")
 }
 
 // test commit flow
@@ -1039,6 +1099,7 @@ func TestRemoveImagePerformance(t *testing.T) {
 type fakeSnapshotLabelUpdater struct {
 	infos             []snapshots.Info
 	updatedFieldPaths []string
+	updateErrors      map[string]error
 }
 
 func (f *fakeSnapshotLabelUpdater) Stat(_ context.Context, key string) (snapshots.Info, error) {
@@ -1068,6 +1129,9 @@ func (f *fakeSnapshotLabelUpdater) Update(
 	info snapshots.Info,
 	fieldpaths ...string,
 ) (snapshots.Info, error) {
+	if err := f.updateErrors[info.Name]; err != nil {
+		return snapshots.Info{}, err
+	}
 	for index := range f.infos {
 		if f.infos[index].Name != info.Name {
 			continue
