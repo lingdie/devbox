@@ -9,6 +9,7 @@ import { nanoid } from '@/utils/tools';
 import { useEnvStore } from '@/stores/env';
 import { useConfirm } from '@/hooks/useConfirm';
 import { ProtocolList } from '@/constants/devbox';
+import { isManagedWebIDEPort, isReservedWebIDEPort } from '@/utils/webidePort';
 import { DevboxEditTypeV2, ProtocolType } from '@/types/devbox';
 
 import {
@@ -121,8 +122,12 @@ export default function Network({
           {networks.length === 0 && <AppendNetworksButton onClick={() => appendNetworks()} />}
           {/* Port List */}
           {networks.map((network, i) => {
-            const isReservedPort =
-              env.enableWebideFeature === 'true' && network.port === env.webIdePort;
+            const isManagedWebIDEPortConfig = isManagedWebIDEPort({
+              enableWebideFeature: env.enableWebideFeature,
+              port: network.port,
+              portName: network.portName,
+              webIdePort: env.webIdePort
+            });
             return (
               <div key={network.id} className="flex w-full flex-col gap-3">
                 <div className="guide-network-configuration flex w-full items-center gap-4">
@@ -138,7 +143,7 @@ export default function Network({
                         type="number"
                         min={1}
                         max={65535}
-                        disabled={isReservedPort}
+                        disabled={isManagedWebIDEPortConfig}
                         {...register(`networks.${i}.port`, {
                           valueAsNumber: true,
                           min: {
@@ -161,7 +166,14 @@ export default function Network({
                               return !isDuplicate || t('The port number cannot be repeated');
                             },
                             reservedPort: (value) => {
-                              if (value === env.webIdePort) {
+                              if (
+                                isReservedWebIDEPort({
+                                  enableWebideFeature: env.enableWebideFeature,
+                                  port: value,
+                                  portName: network.portName,
+                                  webIdePort: env.webIdePort
+                                })
+                              ) {
                                 return t('port_reserved', { port: env.webIdePort });
                               }
                               return true;
@@ -181,7 +193,7 @@ export default function Network({
                             className="driver-deploy-network-switch"
                             id={`openPublicDomain-${i}`}
                             checked={!!network.openPublicDomain}
-                            disabled={isReservedPort}
+                            disabled={isManagedWebIDEPortConfig}
                             onCheckedChange={(checked) => {
                               const devboxName = getValues('name');
                               if (!devboxName) {
@@ -203,7 +215,7 @@ export default function Network({
                           <div className="flex items-center">
                             <Select
                               value={network.protocol}
-                              disabled={isReservedPort}
+                              disabled={isManagedWebIDEPortConfig}
                               onValueChange={(val: ProtocolType) => {
                                 updateNetworks(i, {
                                   ...getValues('networks')[i],
@@ -231,7 +243,7 @@ export default function Network({
                               <Button
                                 variant="ghost"
                                 className="cursor-pointer text-sm/5 whitespace-nowrap text-blue-600 hover:bg-white hover:text-blue-700"
-                                disabled={isReservedPort}
+                                disabled={isManagedWebIDEPortConfig}
                                 onClick={() =>
                                   setCustomAccessModalData({
                                     publicDomain: network.publicDomain!,
@@ -254,7 +266,7 @@ export default function Network({
                         variant="outline"
                         size="icon"
                         className="h-9 w-9 bg-white text-neutral-500 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
-                        disabled={isReservedPort}
+                        disabled={isManagedWebIDEPortConfig}
                         onClick={() => openDeletePortConfirm(() => removeNetworks(i))()}
                       >
                         <Trash2 className="h-4 w-4" />
