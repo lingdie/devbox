@@ -1,6 +1,7 @@
 'use client';
 
 import throttle from 'lodash/throttle';
+import type { CSSProperties } from 'react';
 import { useEffect, useState, useCallback } from 'react';
 import { EVENT_NAME } from '@labring/sealos-desktop-sdk';
 import { usePathname, useRouter } from '@/i18n';
@@ -23,6 +24,12 @@ import { Toaster } from '@labring/sealos-ui/sonner';
 import RouteHandlerProvider from '@/components/providers/MyRouteHandlerProvider';
 import { InsufficientQuotaDialog, type SupportedLang } from '@labring/sealos-shared-sdk/shadcn';
 import { QuotaGuardProvider } from '@labring/sealos-shared-sdk';
+
+const toastPanelStyle = {
+  '--normal-bg': 'hsl(var(--popover))',
+  '--normal-text': 'hsl(var(--popover-foreground))',
+  '--normal-border': 'hsl(var(--border))'
+} as CSSProperties;
 
 export default function PlatformLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -155,7 +162,7 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
     <QuotaGuardProvider getSession={getSession} sealosApp={quotaCompatibleSealosApp}>
       <RouteHandlerProvider>
         <ConfirmChild />
-        <Toaster />
+        <Toaster style={toastPanelStyle} />
         <InsufficientQuotaDialog lang={(locale || 'en') as SupportedLang} />
         {children}
       </RouteHandlerProvider>

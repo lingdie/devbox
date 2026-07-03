@@ -28,7 +28,7 @@ import {
   DropdownMenuTrigger
 } from '@labring/sealos-ui/dropdown-menu';
 import { useQuotaGuarded } from '@labring/sealos-shared-sdk';
-import { ImportType } from '@/types/import';
+import type { ImportType } from '@/types/import';
 import { normalizeAppBrandName } from '@/utils/brand';
 import GitImportDrawer from '@/components/drawers/GitImportDrawer';
 import LocalImportDrawer from '@/components/drawers/LocalImportDrawer';
@@ -43,7 +43,6 @@ export default function Header({ onSearch }: { onSearch: (value: string) => void
   const { guide2, setGuide2 } = useGuideStore();
   const isClientSide = useClientSideValue(true);
   const [importDrawerType, setImportDrawerType] = useState<ImportType | null>(null);
-  const [importDrawerTypeToSet, setImportDrawerTypeToSet] = useState<ImportType | null>(null);
 
   const handleGotoTemplate = useQuotaGuarded(
     {
@@ -89,7 +88,7 @@ export default function Header({ onSearch }: { onSearch: (value: string) => void
   const handleCreateDevboxRef = useRef(handleCreateDevbox);
   handleCreateDevboxRef.current = handleCreateDevbox;
 
-  const guardedOpenImportDrawer = useQuotaGuarded(
+  const openGitImportDrawer = useQuotaGuarded(
     {
       requirements: {
         cpu: 1,
@@ -100,16 +99,23 @@ export default function Header({ onSearch }: { onSearch: (value: string) => void
       allowContinue: false
     },
     () => {
-      setImportDrawerType(importDrawerTypeToSet);
+      setImportDrawerType('git');
     }
   );
 
-  const handleOpenImportDrawer = useCallback(
-    (type: ImportType) => {
-      setImportDrawerTypeToSet(type);
-      guardedOpenImportDrawer();
+  const openLocalImportDrawer = useQuotaGuarded(
+    {
+      requirements: {
+        cpu: 1,
+        memory: 1,
+        traffic: true
+      },
+      immediate: false,
+      allowContinue: false
     },
-    [importDrawerType]
+    () => {
+      setImportDrawerType('local');
+    }
   );
 
   const handleImportSuccess = useCallback(
@@ -181,14 +187,14 @@ export default function Header({ onSearch }: { onSearch: (value: string) => void
                   <span className="text-sm font-normal text-zinc-900">{t('choose_runtime')}</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  onClick={() => handleOpenImportDrawer('git')}
+                  onClick={openGitImportDrawer}
                   className="cursor-pointer rounded-lg px-2 py-2.5 hover:bg-zinc-100 focus:bg-zinc-100"
                 >
                   <Github className="mr-2 h-4 w-4 text-zinc-500" />
                   <span className="text-sm font-normal text-zinc-900">{t('import_from_git')}</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  onClick={() => handleOpenImportDrawer('local')}
+                  onClick={openLocalImportDrawer}
                   className="cursor-pointer rounded-lg px-2 py-2.5 hover:bg-zinc-100 focus:bg-zinc-100"
                 >
                   <FolderArchive className="mr-2 h-4 w-4 text-zinc-500" />

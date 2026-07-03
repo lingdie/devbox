@@ -44,6 +44,9 @@ WORKDIR /app
 ENV NODE_ENV=production
 # Uncomment the following line in case you want to disable telemetry during runtime.
 ENV NEXT_TELEMETRY_DISABLED=1
+# Next standalone bundles ws for Kubernetes exec streams. Disable the optional
+# native bufferutil path so file upload stdin uses the bundled JS mask fallback.
+ENV WS_NO_BUFFER_UTIL=1
 
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs

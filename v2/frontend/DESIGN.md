@@ -13,6 +13,8 @@ developer tasks, not a marketing site.
   app unless it prevents an operational mistake.
 - Keep controls predictable: drawers for configuration, dialogs for confirmation,
   tabs for detail sections, and toast feedback for request outcomes.
+- Toast panels should render as opaque surfaces so stacked request feedback does
+  not reveal table rows or chart content underneath.
 
 ## Interaction Principles
 
