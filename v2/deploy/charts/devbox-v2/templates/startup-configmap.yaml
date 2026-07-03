@@ -36,14 +36,18 @@ data:
     wget -O /tmp/code.tar.gz "${code_download_scheme}://code.visualstudio.com/sha/download?build=stable&os=cli-${platform}" || { echo "Failed to download VSCode CLI archive"; exit 1; }
     tar -zxf /tmp/code.tar.gz code || { echo "Failed to extract VSCode CLI archive"; exit 1; }
     mv code /usr/bin/ && rm -rf /tmp/code.tar.gz && chmod a+x /usr/bin/code
+    if ! id devbox >/dev/null 2>&1; then
+      echo "devbox user does not exist in runtime image"
+      exit 1
+    fi
+    mkdir -p /home/devbox/.web-code/data /home/devbox/.web-code/base
+    chown -R devbox:devbox /home/devbox/.web-code
+    export PORT
+    code_serve_web_cmd='exec env HOME=/home/devbox USER=devbox LOGNAME=devbox SHELL=/bin/bash code serve-web --host 0.0.0.0 --accept-server-license-terms --port "$PORT" --without-connection-token --server-data-dir /home/devbox/.web-code/data --server-base-path /home/devbox/.web-code/base'
     {{- if .Values.controller.runtime.enableS6Image }}
-    nohup code serve-web --host 0.0.0.0 --accept-server-license-terms --port "$PORT" \
-      --without-connection-token \
-      --server-data-dir /home/devbox/.web-code/data --server-base-path /home/devbox/.web-code/base >> /var/log/code.log 2>&1 &
+    nohup su devbox -c "$code_serve_web_cmd" >> /var/log/code.log 2>&1 &
     {{- else }}
-    code serve-web --host 0.0.0.0 --accept-server-license-terms --port "$PORT" \
-      --without-connection-token \
-      --server-data-dir /home/devbox/.web-code/data --server-base-path /home/devbox/.web-code/base >> /var/log/code.log 2>&1 &
+    su devbox -c "$code_serve_web_cmd" >> /var/log/code.log 2>&1 &
     {{- end }}
     echo "Waiting for VS Code Web to start and finish installation..."
     LOG=/var/log/code.log
