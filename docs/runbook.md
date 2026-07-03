@@ -171,6 +171,10 @@ checks these during image build. Do not copy the full app `node_modules` tree
 solely for migrations. The init container selects the Prisma schema from
 `DATABASE_PROVIDER`, performs the provider-specific migration compatibility
 checks, and then runs `prisma migrate deploy --schema "$SCHEMA_PATH"`.
+Keep the Docker builder stage's `NODE_OPTIONS=--max-old-space-size=4096`
+aligned with the v2 frontend Makefile. ARM and cross-platform Docker builds can
+otherwise fail during the Next.js production optimization phase with V8 heap
+exhaustion before the final image is assembled.
 
 When `frontend.env.enableWebideFeature` is enabled, the chart renders the
 `devbox-startup` ConfigMap. The startup script uses `wget`, and the controller

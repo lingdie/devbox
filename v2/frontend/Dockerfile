@@ -33,6 +33,7 @@ COPY --from=deps /app/prisma/generated ./prisma/generated
 # Uncomment the following line in case you want to disable telemetry during the build.
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NEXT_PUBLIC_MOCK_USER=''
+ENV NODE_OPTIONS=--max-old-space-size=4096
 
 RUN npm install -g pnpm@${PNPM_VERSION} && pnpm run build
 

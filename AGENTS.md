@@ -54,6 +54,9 @@ pnpm build
   standalone server and the init container: it must include `psql`, the pinned
   Prisma CLI, `prisma/cockroach`, and `prisma/postgresql`, but should not copy
   the full app `node_modules` tree solely for migrations.
+- Keep the v2 frontend Docker builder's `NODE_OPTIONS=--max-old-space-size=4096`
+  aligned with the Makefile build path. Cross-platform/ARM Next.js production
+  builds can otherwise fail during optimization with V8 heap exhaustion.
 - When the online WebIDE feature is enabled, the chart renders `devbox-startup` and hashes its data into the controller pod template annotation so startup script changes roll the controller.
 - Every chart-managed ConfigMap or Secret consumed by a v2 deploy workload must be hashed into that workload's pod template annotations. `devbox-frontend-config` and `devbox-frontend-runtime` roll `devbox-frontend`; `devbox-startup` rolls the controller; `server` chart config and self-managed JWT Secret roll `devbox-server`.
 - ConfigMap-mounted file updates require a DevBox restart from the frontend flow so changes take effect inside the workspace.
