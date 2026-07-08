@@ -76,6 +76,10 @@ Common frontend settings include:
   filenames. Chinese locales automatically remove extra spaces around CJK
   brand names in Chinese text, while Latin brand names keep normal word
   spacing.
+- `DOCUMENT_URL_ZH` / `DOCUMENT_URL_EN`; the v2 frontend header docs link.
+- `ENTRYPOINT_DOC_URL_ZH` / `ENTRYPOINT_DOC_URL_EN`; the release dialog's
+  entrypoint.sh startup configuration link. Defaults to the Sealos
+  entrypoint guide for each locale.
 - `SSH_DOMAIN`
 - `ACCOUNT_URL`
 - `METRICS_URL`; the metrics SDK expects a Prometheus-compatible query endpoint, for example the VictoriaMetrics select service at `http://vmselect-vm-stack-victoria-metrics-k8s-stack.vm.svc.cluster.local:8481/select/0/prometheus`
@@ -161,6 +165,12 @@ For private-label deployments, set `app.appBrandName` in
 `devbox-v2-values.yaml` or pass `APP_BRAND_NAME`/`appBrandName` into
 `install.sh`. The chart writes it to the frontend `APP_BRAND_NAME` environment
 variable and to the Sealos App CR display fields; the fallback remains `DevBox`.
+
+For documentation link overrides, set `frontend.env.documentUrlZh`,
+`frontend.env.documentUrlEn`, `frontend.env.entrypointDocUrlZh`, or
+`frontend.env.entrypointDocUrlEn` in the v2 chart values. The chart writes them
+to `DOCUMENT_URL_ZH`, `DOCUMENT_URL_EN`, `ENTRYPOINT_DOC_URL_ZH`, and
+`ENTRYPOINT_DOC_URL_EN`.
 
 Deploy install scripts must source `/root/.sealos/cloud/scripts/tools.sh` and
 reuse platform helpers for cluster-derived settings. For Node TLS behavior, use

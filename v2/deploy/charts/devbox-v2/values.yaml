@@ -105,6 +105,8 @@ frontend:
   env:
     documentUrlZh: https://sealos.run/docs/overview/intro
     documentUrlEn: https://sealos.io/docs/overview/intro
+    entrypointDocUrlZh: https://sealos.run/docs/guides/fundamentals/entrypoint-sh
+    entrypointDocUrlEn: https://sealos.io/docs/guides/fundamentals/entrypoint-sh
     privacyUrlZh: https://sealos.run/docs/msa/privacy-policy
     privacyUrlEn: https://sealos.io/docs/msa/privacy-policy
     enablePrivacyPolicy: "true"

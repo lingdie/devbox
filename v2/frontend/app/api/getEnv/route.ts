@@ -29,6 +29,10 @@ export async function GET(req: NextRequest) {
         appBrandName: getAppBrandNameFromEnv(),
         documentUrlZH: process.env.DOCUMENT_URL_ZH || defaultEnv.documentUrlZH,
         documentUrlEN: process.env.DOCUMENT_URL_EN || defaultEnv.documentUrlEN,
+        entrypointDocUrlZH:
+          process.env.ENTRYPOINT_DOC_URL_ZH || defaultEnv.entrypointDocUrlZH,
+        entrypointDocUrlEN:
+          process.env.ENTRYPOINT_DOC_URL_EN || defaultEnv.entrypointDocUrlEN,
         privacyUrlZH: process.env.PRIVACY_URL_ZH || defaultEnv.privacyUrlZH,
         privacyUrlEN: process.env.PRIVACY_URL_EN || defaultEnv.privacyUrlEN,
         enablePrivacyPolicy: process.env.ENABLE_PRIVACY_POLICY || defaultEnv.enablePrivacyPolicy,

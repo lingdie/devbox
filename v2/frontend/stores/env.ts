@@ -10,6 +10,8 @@ export const defaultEnv: Env = {
   appBrandName: DEFAULT_APP_BRAND_NAME,
   documentUrlZH: 'https://sealos.run/docs/overview/intro',
   documentUrlEN: 'https://sealos.io/docs/overview/intro',
+  entrypointDocUrlZH: 'https://sealos.run/docs/guides/fundamentals/entrypoint-sh',
+  entrypointDocUrlEN: 'https://sealos.io/docs/guides/fundamentals/entrypoint-sh',
   sealosDomain: 'dev.sealos.plus',
   sshDomain: 'dev.sealos.plus',
   ingressSecret: 'wildcard-cert',

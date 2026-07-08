@@ -119,6 +119,10 @@ spec:
           value: {{ include "devbox-v2.externalURLWithChartScheme" (list . .Values.frontend.env.documentUrlZh) | quote }}
         - name: DOCUMENT_URL_EN
           value: {{ include "devbox-v2.externalURLWithChartScheme" (list . .Values.frontend.env.documentUrlEn) | quote }}
+        - name: ENTRYPOINT_DOC_URL_ZH
+          value: {{ include "devbox-v2.externalURLWithChartScheme" (list . .Values.frontend.env.entrypointDocUrlZh) | quote }}
+        - name: ENTRYPOINT_DOC_URL_EN
+          value: {{ include "devbox-v2.externalURLWithChartScheme" (list . .Values.frontend.env.entrypointDocUrlEn) | quote }}
         - name: PRIVACY_URL_ZH
           value: {{ include "devbox-v2.externalURLWithChartScheme" (list . .Values.frontend.env.privacyUrlZh) | quote }}
         - name: PRIVACY_URL_EN

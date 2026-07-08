@@ -4,7 +4,7 @@ import { ArrowUpRight, Loader2 } from 'lucide-react';
 import { useTranslations, useLocale } from 'next-intl';
 
 import { cn } from '@labring/sealos-ui';
-import { useEnvStore } from '@/stores/env';
+import { defaultEnv, useEnvStore } from '@/stores/env';
 import { useDevboxStore } from '@/stores/devbox';
 import { versionSchema, versionErrorEnum } from '@/utils/validate';
 import { DevboxListItemTypeV2, DevboxVersionListItemType } from '@/types/devbox';
@@ -46,6 +46,10 @@ const ReleaseDialog = ({ onClose, onSuccess, devbox, open }: ReleaseDialogProps)
   const { getErrorMessage } = useErrorMessage();
 
   const { env } = useEnvStore();
+  const entrypointDocUrl =
+    locale === 'zh'
+      ? env.entrypointDocUrlZH || defaultEnv.entrypointDocUrlZH
+      : env.entrypointDocUrlEN || defaultEnv.entrypointDocUrlEN;
   const { setDevboxDetail } = useDevboxStore();
 
   const [tag, setTag] = useState('');
@@ -222,12 +226,7 @@ const ReleaseDialog = ({ onClose, onSuccess, devbox, open }: ReleaseDialogProps)
                     <div
                       className="flex cursor-pointer items-center gap-0.5 text-blue-600 underline"
                       onClick={() => {
-                        window.open(
-                          locale === 'zh'
-                            ? 'https://sealos.run/docs/guides/fundamentals/entrypoint-sh'
-                            : 'https://sealos.io/docs/guides/fundamentals/entrypoint-sh',
-                          '_blank'
-                        );
+                        window.open(entrypointDocUrl, '_blank');
                       }}
                     >
                       {chunks}

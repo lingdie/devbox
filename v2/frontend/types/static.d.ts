@@ -23,6 +23,8 @@ export interface Env {
   appBrandName: string;
   documentUrlZH: string;
   documentUrlEN: string;
+  entrypointDocUrlZH: string;
+  entrypointDocUrlEN: string;
   privacyUrlZH: string;
   privacyUrlEN: string;
   enablePrivacyPolicy: string;
