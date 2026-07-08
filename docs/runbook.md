@@ -22,6 +22,7 @@ Targeted v2 frontend regression checks:
 
 ```bash
 pnpm -C v2/frontend test:devbox-deletion
+pnpm -C v2/frontend test:error-message
 pnpm -C v2/frontend test:header-import-actions
 pnpm -C v2/frontend test:import-upload-runtime
 pnpm -C v2/frontend test:status-filter

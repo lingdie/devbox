@@ -11,6 +11,7 @@
     "test:custom-scripts": "node --test tests/customScripts.test.mjs",
     "test:database-provider": "node --test tests/databaseProvider.test.mjs",
     "test:devbox-deletion": "node --test tests/devboxDeletionWait.test.mjs",
+    "test:error-message": "node --test tests/errorMessage.test.mjs",
     "test:header-import-actions": "node --test tests/headerImportActions.test.mjs",
     "test:import-upload-runtime": "node --test tests/importUploadRuntime.test.mjs",
     "test:patch-yaml": "node --test tests/devboxPatchYamlList.test.mjs",

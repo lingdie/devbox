@@ -59,6 +59,7 @@ pnpm build
 pnpm ts-lint
 pnpm test:header-import-actions
 pnpm test:import-upload-runtime
+pnpm test:error-message
 pnpm test:status-filter
 pnpm test:toast-panel-style
 pnpm test:webide-port
@@ -68,8 +69,9 @@ pnpm gen-client
 There is no generic `test` script in `package.json` as of 2026-07-02. Use
 `pnpm ts-lint` for focused type verification and run narrower regression scripts
 such as `pnpm test:header-import-actions`, `pnpm test:import-upload-runtime`,
-`pnpm test:status-filter`, `pnpm test:toast-panel-style`, and
-`pnpm test:webide-port` when touching their covered behavior.
+`pnpm test:error-message`, `pnpm test:status-filter`,
+`pnpm test:toast-panel-style`, and `pnpm test:webide-port` when touching their
+covered behavior.
 
 ## Tailwind v3 and Dialog Animation Checks
 
