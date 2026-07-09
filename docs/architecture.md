@@ -115,14 +115,6 @@ target the current DevBox Service/port or another Service/port in the current
 user namespace. The selector is read-only: DevBox lists existing Services for
 route backends, but route-rule editing does not create or mutate those Services.
 
-Create-page image port detection is also frontend-owned. When
-`IMAGE_PORTS_ENABLED=true`, the frontend route
-`v2/frontend/app/api/getImagePorts` reads registry manifest/config metadata and
-maps detected TCP EXPOSE ports into private DevBox network rows only while the
-form still matches its last auto-generated network state. It does not run the
-container, probe live Services, mutate Kubernetes resources, or map UDP/SCTP
-EXPOSE entries into DevBox networks.
-
 ## v2 Deployment Shape
 
 The unified v2 Sealos app package lives under `v2/deploy`. Its main Helm chart

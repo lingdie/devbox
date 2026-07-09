@@ -81,12 +81,6 @@ pnpm build
   feedback should follow Applaunchpad semantics: duplicate, reserved, invalid,
   and occupied prefixes are actionable field-level states, while unknown
   backend failures only mean availability cannot be confirmed yet.
-- `IMAGE_PORTS_ENABLED=true` enables create-page image EXPOSE port detection in
-  the v2 frontend. The default is disabled. Detection is a server-side registry
-  metadata read (manifest/config), not a running-container probe or Kubernetes
-  mutation. It only maps TCP EXPOSE ports into DevBox networks, skips the
-  reserved WebIDE port, and replaces networks only while the create form still
-  matches the last auto-generated network state.
 - v2 frontend advanced configuration uses split section switches:
   `ENABLE_ADVANCED_ENV_AND_CONFIGMAP`, `ENABLE_ADVANCED_NFS`, and
   `ENABLE_ADVANCED_SHARED_MEMORY`. Do not use legacy `ENABLE_ADVANCED_CONFIG`

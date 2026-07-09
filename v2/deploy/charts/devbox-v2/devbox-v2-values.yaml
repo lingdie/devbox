@@ -97,8 +97,6 @@ frontend:
     squashEnable: "false"
     retagSvcUrl: ""
     enableImportFeature: "true"
-    imagePortsEnabled: "false"
-    imagePortsTrustedRegistries: ""
     enableWebideFeature: "true"
     enabledIDEs: ""
     enableAdvancedConfig: "true"

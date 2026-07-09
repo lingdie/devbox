@@ -95,21 +95,6 @@ export const getAppsByDevboxId = (devboxId: string) =>
 export const getBackendServices = () =>
   GET<DevboxBackendServiceItemType[]>('/api/listBackendServices');
 
-export const getImagePorts = (data: {
-  imageName: string;
-  imageRegistry?: {
-    username?: string;
-    password?: string;
-    serverAddress?: string;
-  };
-}) =>
-  POST<{
-    ports: {
-      port: number;
-      protocol: 'TCP' | 'UDP' | 'SCTP';
-    }[];
-  }>('/api/getImagePorts', data);
-
 export const execCommandInDevboxPod = (data: {
   devboxName: string;
   command: string;

@@ -44,22 +44,6 @@ The retag helper:
 `REGISTRY_INSECURE` and `registryInsecure` are not part of the v2 frontend
 contract.
 
-## Image Port Detection
-
-The create form can detect image EXPOSE ports only when
-`IMAGE_PORTS_ENABLED=true`. Detection runs in the Next.js route
-`app/api/getImagePorts` and reads
-registry manifest/config metadata through `services/backend/imageExposedPorts.ts`.
-It does not run the container, mutate Kubernetes resources, or inspect live
-Services.
-
-The frontend maps detected TCP EXPOSE ports to private DevBox networks only when
-the current create-form networks still match the last auto-generated state.
-Manual edits such as route rules, custom domains, or changed ports block
-automatic replacement. UDP and SCTP EXPOSE entries are ignored because DevBox
-network forms and generated Services currently model TCP app ports. The WebIDE
-reserved port is skipped unless it is the managed WebIDE network.
-
 ## API Surface
 
 Legacy provider routes under `app/api` handle UI operations such as:

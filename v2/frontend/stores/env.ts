@@ -32,7 +32,6 @@ export const defaultEnv: Env = {
   currencySymbol: 'shellCoin',
   storageLimit: '10Gi',
   enableImportFeature: 'false',
-  imagePortsEnabled: 'false',
   enableWebideFeature: 'false',
   enabledIDEs: '',
   enableAdvancedEnvAndConfigmap: 'false',

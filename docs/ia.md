@@ -26,9 +26,8 @@
 
 ## User Workflows
 
-- Create DevBox: choose template, optionally let enabled image EXPOSE detection
-  fill private TCP ports, configure CPU/memory/storage/GPU, network, public
-  access, envs, ConfigMaps, and volumes, then submit.
+- Create DevBox: choose template, configure CPU/memory/storage/GPU, network,
+  public access, envs, ConfigMaps, and volumes, then submit.
 - Edit DevBox: load existing CR state, adjust form/YAML, generate patch, optionally restart after ConfigMap changes.
 - Manage public access: edit managed public-domain prefixes, bind custom
   domains through CNAME or Admin certificate mode, and adjust path route rules

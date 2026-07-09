@@ -62,7 +62,6 @@ export async function GET(req: NextRequest) {
           | 'cny'
           | 'usd',
         enableImportFeature: process.env.ENABLE_IMPORT_FEATURE || defaultEnv.enableImportFeature,
-        imagePortsEnabled: process.env.IMAGE_PORTS_ENABLED || defaultEnv.imagePortsEnabled,
         enableWebideFeature: process.env.ENABLE_WEBIDE_FEATURE || defaultEnv.enableWebideFeature,
         enabledIDEs: process.env.ENABLED_IDES || defaultEnv.enabledIDEs,
         enableAdvancedEnvAndConfigmap:

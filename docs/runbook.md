@@ -139,15 +139,8 @@ Common frontend settings include:
   `sealos-system/custom-domain-certificate`, cert-manager Certificates, and
   `higress-system/higress-https`; default `cname` mode does not render that
   certificate-reader RBAC.
-- `IMAGE_PORTS_ENABLED`; defaults to disabled. Set to `true` to enable
-  create-page image EXPOSE port detection.
-- `IMAGE_PORTS_TRUSTED_REGISTRIES`; comma-separated trusted registry hostnames
-  that may resolve to private addresses for the server-side EXPOSE metadata
-  read. `REGISTRY_ADDR` is trusted automatically.
 
 Registry retagging requires HTTPS registry access from the frontend route handlers.
-Image EXPOSE port detection also requires HTTPS registry metadata access from
-the frontend route handlers.
 
 For cluster-local deployments, keep credentials such as `REGISTRY_USER`,
 `REGISTRY_PASSWORD`, and `DEVBOX_DOMAIN_CHALLENGE_SECRET` in a Secret and mount

@@ -45,7 +45,6 @@ export interface Env {
   currencySymbol: 'shellCoin' | 'cny' | 'usd';
   storageLimit: string;
   enableImportFeature: string;
-  imagePortsEnabled: string;
   enableWebideFeature: string;
   enabledIDEs: string;
   enableAdvancedEnvAndConfigmap: string;

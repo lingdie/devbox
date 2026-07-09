@@ -190,10 +190,6 @@ spec:
           value: {{ $databaseProvider | quote }}
         - name: ENABLE_IMPORT_FEATURE
           value: {{ .Values.frontend.env.enableImportFeature | quote }}
-        - name: IMAGE_PORTS_ENABLED
-          value: {{ .Values.frontend.env.imagePortsEnabled | quote }}
-        - name: IMAGE_PORTS_TRUSTED_REGISTRIES
-          value: {{ .Values.frontend.env.imagePortsTrustedRegistries | quote }}
         - name: ENABLE_WEBIDE_FEATURE
           value: {{ .Values.frontend.env.enableWebideFeature | quote }}
         - name: ENABLED_IDES

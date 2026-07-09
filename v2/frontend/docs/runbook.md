@@ -18,8 +18,6 @@ INGRESS_DOMAIN='192.168.10.70.nip.io'
 REGISTRY_ADDR='hub.192.168.10.70.nip.io'
 REGISTRY_USER='<registry user>'
 REGISTRY_PASSWORD='<registry password>'
-IMAGE_PORTS_ENABLED='false'
-IMAGE_PORTS_TRUSTED_REGISTRIES=''
 JWT_SECRET='<desktop jwt secret>'
 REGION_UID='<region uid>'
 DATABASE_URL='<template database url>'
@@ -53,14 +51,6 @@ privacy agreement copy and skip its required checkbox validation. The default is
 `hub.example.com`; the frontend server adds `https://` when no scheme is
 provided. Explicit `http://` registry endpoints are rejected.
 
-`IMAGE_PORTS_ENABLED=true` enables create-page image EXPOSE port detection. The
-default is disabled. When enabled, the frontend server reads registry
-manifest/config metadata and the create form can replace still-auto-generated
-networks with detected TCP ports. Use `IMAGE_PORTS_TRUSTED_REGISTRIES` as a
-comma-separated list only when a
-trusted registry hostname resolves to private addresses that should be allowed
-for this metadata read.
-
 ## Commands
 
 ```bash
@@ -68,7 +58,6 @@ pnpm dev
 pnpm build
 pnpm ts-lint
 pnpm test:header-import-actions
-pnpm test:image-port-detection
 pnpm test:import-upload-runtime
 pnpm test:error-message
 pnpm test:status-filter
@@ -80,8 +69,7 @@ pnpm gen-client
 There is no generic `test` script in `package.json` as of 2026-07-02. Use
 `pnpm ts-lint` for focused type verification and run narrower regression scripts
 such as `pnpm test:header-import-actions`, `pnpm test:import-upload-runtime`,
-`pnpm test:image-port-detection`, `pnpm test:error-message`,
-`pnpm test:status-filter`,
+`pnpm test:error-message`, `pnpm test:status-filter`,
 `pnpm test:toast-panel-style`, and `pnpm test:webide-port` when touching their
 covered behavior.
 
