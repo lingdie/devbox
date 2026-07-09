@@ -133,6 +133,7 @@ export const getDevboxPorts = (devboxName: string) =>
       networkName: string;
       exposesPublicDomain: boolean;
       publicDomain: string;
+      domain?: string;
       customDomain: string;
       serviceName: string;
       privateAddress: string;

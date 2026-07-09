@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { createRequire } from 'node:module';
+import vm from 'node:vm';
 
 import ts from 'typescript';
 
@@ -29,6 +30,44 @@ function loadWebIDEPortModule() {
 }
 
 const { getWebIDEPortName, isManagedWebIDEPort, isReservedWebIDEPort } = loadWebIDEPortModule();
+
+function compileSource(relativePath) {
+  const sourcePath = path.join(process.cwd(), relativePath);
+  const source = fs.readFileSync(sourcePath, 'utf8');
+  return ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2020,
+      esModuleInterop: true,
+      allowSyntheticDefaultImports: true
+    }
+  }).outputText;
+}
+
+function runModule(compiled, requireStub) {
+  const module = { exports: {} };
+  vm.runInNewContext(compiled, {
+    console,
+    exports: module.exports,
+    module,
+    require: requireStub
+  });
+  return module.exports;
+}
+
+const customDomain = runModule(compileSource('utils/customDomain.ts'), (id) => {
+  throw new Error(`Unexpected require in customDomain: ${id}`);
+});
+
+const publicDomain = runModule(compileSource('utils/publicDomain.ts'), (id) => {
+  if (id === './customDomain') return customDomain;
+  throw new Error(`Unexpected require in publicDomain: ${id}`);
+});
+
+const webide = runModule(compileSource('utils/webide.ts'), (id) => {
+  if (id === './publicDomain') return publicDomain;
+  throw new Error(`Unexpected require in webide: ${id}`);
+});
 
 test('getWebIDEPortName matches the backend managed port name', () => {
   assert.equal(getWebIDEPortName(9999), 'webide-9999');
@@ -68,4 +107,52 @@ test('WebIDE port reservation is disabled when the feature is off', () => {
 
   assert.equal(isManagedWebIDEPort(params), false);
   assert.equal(isReservedWebIDEPort(params), false);
+});
+
+test('WebIDE URL uses the full host when public domain is stored as prefix plus domain', () => {
+  assert.equal(
+    webide.getWebIDEUrl(
+      {
+        exposesPublicDomain: true,
+        publicDomain: 'yeusohccxjce',
+        domain: '192.168.10.70.nip.io'
+      },
+      'fallback.example.com'
+    ),
+    'https://yeusohccxjce.192.168.10.70.nip.io/?folder=/home/devbox/project'
+  );
+});
+
+test('WebIDE URL preserves legacy full-host public domain values', () => {
+  assert.equal(
+    webide.getWebIDEUrl(
+      {
+        exposesPublicDomain: true,
+        publicDomain: 'yeusohccxjce.192.168.10.70.nip.io'
+      },
+      '192.168.10.70.nip.io'
+    ),
+    'https://yeusohccxjce.192.168.10.70.nip.io/?folder=/home/devbox/project'
+  );
+});
+
+test('WebIDE readiness only matches the target full host', () => {
+  assert.equal(
+    webide.isWebIDEReady(
+      [
+        { url: 'https://other.192.168.10.70.nip.io', ready: true },
+        { url: 'https://yeusohccxjce.192.168.10.70.nip.io/', ready: false }
+      ],
+      'yeusohccxjce.192.168.10.70.nip.io'
+    ),
+    false
+  );
+
+  assert.equal(
+    webide.isWebIDEReady(
+      [{ url: 'https://yeusohccxjce.192.168.10.70.nip.io/', ready: true }],
+      'https://yeusohccxjce.192.168.10.70.nip.io'
+    ),
+    true
+  );
 });

@@ -64,6 +64,11 @@ pnpm build
   or gateway contract change. `CUSTOM_PUBLIC_DOMAIN_PREFIX_ENABLED=true` treats
   `publicDomain` as a prefix plus `domain` suffix while preserving old full-host
   values on read.
+- Web IDE links in `v2/frontend` must be built through
+  `v2/frontend/utils/webide.ts`, not by treating `publicDomain` as a complete
+  host. The open flow should derive the full public host with
+  `getPublicDomainHost` semantics and wait for `checkReady` to report the exact
+  Web IDE host before navigating the browser window.
 - `CUSTOM_DOMAIN_MODE=certificate` is an Admin certificate validation mode. It
   only reads `sealos-system/custom-domain-certificate`, cert-manager
   Certificates, and `higress-system/higress-https`; it must not mutate Admin,

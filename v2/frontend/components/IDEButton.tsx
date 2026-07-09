@@ -15,6 +15,7 @@ import { Button } from '@labring/sealos-ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@labring/sealos-ui/tooltip';
 
 import { cn } from '@labring/sealos-ui';
+import { checkReady } from '@/api/platform';
 import { useEnvStore } from '@/stores/env';
 import { useGuideStore } from '@/stores/guide';
 import { IDEType, useIDEStore } from '@/stores/ide';
@@ -30,6 +31,7 @@ import { usePathname } from '@/i18n';
 import { track } from '@labring/sealos-gtm-sdk';
 import { useConfirm } from '@/hooks/useConfirm';
 import { isSSHPortReady } from '@/utils/ssh';
+import { getWebIDEHost, getWebIDEUrl, isWebIDEReady, WebIDEPortTarget } from '@/utils/webide';
 
 export interface SSHConnectionData {
   devboxName: string;
@@ -60,6 +62,26 @@ interface IDEButtonProps {
   isGuide?: boolean;
   className?: string;
 }
+
+const WEBIDE_READY_MAX_ATTEMPTS = 15;
+const WEBIDE_READY_DELAY_MS = 2000;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const closeWebIDEWindow = (webIDEWindow?: Window | null) => {
+  if (webIDEWindow && !webIDEWindow.closed) {
+    webIDEWindow.close();
+  }
+};
+
+const navigateWebIDEWindow = (webIDEWindow: Window | null | undefined, webIDEUrl: string) => {
+  if (webIDEWindow && !webIDEWindow.closed) {
+    webIDEWindow.location.href = webIDEUrl;
+    return;
+  }
+
+  window.open(webIDEUrl, '_blank');
+};
 
 const IDEButton = memo(
   ({
@@ -120,6 +142,53 @@ const IDEButton = memo(
       cancelText: 'cancel'
     });
 
+    const waitForWebIDEReady = useCallback(
+      async (host: string) => {
+        for (let attempt = 0; attempt < WEBIDE_READY_MAX_ATTEMPTS; attempt += 1) {
+          try {
+            const readyResults = await checkReady(devboxName);
+            if (isWebIDEReady(readyResults, host)) {
+              return true;
+            }
+          } catch (error) {
+            console.error('Failed to check Web IDE readiness:', error);
+          }
+
+          if (attempt < WEBIDE_READY_MAX_ATTEMPTS - 1) {
+            await sleep(WEBIDE_READY_DELAY_MS);
+          }
+        }
+
+        return false;
+      },
+      [devboxName]
+    );
+
+    const openWebIDEWhenReady = useCallback(
+      async (target: WebIDEPortTarget, pendingWindow?: Window | null) => {
+        const webIDEHost = getWebIDEHost(target, env.ingressDomain);
+        const webIDEUrl = getWebIDEUrl(target, env.ingressDomain);
+        const webIDEWindow = pendingWindow ?? window.open('', '_blank');
+
+        if (!webIDEHost || !webIDEUrl) {
+          closeWebIDEWindow(webIDEWindow);
+          toast.error('Failed to create Web IDE network');
+          return;
+        }
+
+        toast.info('Preparing Web IDE...');
+        const ready = await waitForWebIDEReady(webIDEHost);
+        if (!ready) {
+          closeWebIDEWindow(webIDEWindow);
+          toast.error('Web IDE is still preparing. Please try again later.');
+          return;
+        }
+
+        navigateWebIDEWindow(webIDEWindow, webIDEUrl);
+      },
+      [env.ingressDomain, waitForWebIDEReady]
+    );
+
     const handleGotoIDE = useCallback(
       async (currentIDE: IDEType = 'cursor') => {
         track({
@@ -145,20 +214,33 @@ const IDEButton = memo(
               webIdePortConfig.exposesPublicDomain &&
               webIdePortConfig.publicDomain
             ) {
-              const webIDEUrl = `https://${webIdePortConfig.publicDomain}/?folder=/home/devbox/project`;
-              window.open(webIDEUrl, '_blank');
+              await openWebIDEWhenReady(webIdePortConfig);
               return;
             }
 
             const executeWebIDE = async () => {
-              toast.info('Creating Web IDE network...');
-              const response = await updateDevboxWebIDEPort(devboxName, env.webIdePort);
+              const pendingWindow = window.open('', '_blank');
 
-              if (response.publicDomain) {
-                const webIDEUrl = `https://${response.publicDomain}/?folder=/home/devbox/project`;
-                window.open(webIDEUrl, '_blank');
-              } else {
-                toast.error('Failed to create Web IDE network');
+              try {
+                toast.info('Creating Web IDE network...');
+                const response = await updateDevboxWebIDEPort(devboxName, env.webIdePort);
+
+                if (response.publicDomain) {
+                  await openWebIDEWhenReady(
+                    {
+                      exposesPublicDomain: true,
+                      publicDomain: response.publicDomain
+                    },
+                    pendingWindow
+                  );
+                } else {
+                  closeWebIDEWindow(pendingWindow);
+                  toast.error('Failed to create Web IDE network');
+                }
+              } catch (error: any) {
+                console.error(error, '==');
+                closeWebIDEWindow(pendingWindow);
+                toast.error(error?.message || 'Failed to create Web IDE network');
               }
             };
 
@@ -228,7 +310,8 @@ const IDEButton = memo(
         env.webIdePort,
         sshPort,
         setGuideIDE,
-        openConfirm
+        openConfirm,
+        openWebIDEWhenReady
       ]
     );
 

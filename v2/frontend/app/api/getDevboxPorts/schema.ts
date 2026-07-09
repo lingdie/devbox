@@ -18,6 +18,7 @@ export const SuccessResponseSchema = z.object({
         networkName: z.string(),
         exposesPublicDomain: z.boolean(),
         publicDomain: z.string(),
+        domain: z.string(),
         customDomain: z.string(),
         serviceName: z.string(),
         privateAddress: z.string()
