@@ -7,6 +7,7 @@ import { defaultEnv } from '@/stores/env';
 import type { Env } from '@/types/static';
 import { normalizeGpuSchedulerMode } from '@/constants/devbox';
 import { getAppBrandNameFromEnv } from '@/utils/brand';
+import { normalizeCustomDomainMode } from '@/utils/customDomain';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,6 +40,15 @@ export async function GET(req: NextRequest) {
         sealosDomain: process.env.SEALOS_DOMAIN || defaultEnv.sealosDomain,
         sshDomain: process.env.SSH_DOMAIN || process.env.SEALOS_DOMAIN || defaultEnv.sshDomain,
         ingressSecret: process.env.INGRESS_SECRET || defaultEnv.ingressSecret,
+        customPublicDomainPrefixEnabled:
+          process.env.CUSTOM_PUBLIC_DOMAIN_PREFIX_ENABLED ||
+          defaultEnv.customPublicDomainPrefixEnabled,
+        publicDomainReservedPrefixes:
+          process.env.PUBLIC_DOMAIN_RESERVED_PREFIXES || defaultEnv.publicDomainReservedPrefixes,
+        customDomainMode: normalizeCustomDomainMode(process.env.CUSTOM_DOMAIN_MODE),
+        customDomainCertificateSecretName:
+          process.env.CUSTOM_DOMAIN_CERTIFICATE_SECRET_NAME ||
+          defaultEnv.customDomainCertificateSecretName,
         registryAddr: process.env.REGISTRY_ADDR || defaultEnv.registryAddr,
         devboxAffinityEnable: process.env.DEVBOX_AFFINITY_ENABLE || defaultEnv.devboxAffinityEnable,
         runtimeClassName: process.env.DEVBOX_RUNTIME_CLASS_NAME || defaultEnv.runtimeClassName,
@@ -52,6 +62,7 @@ export async function GET(req: NextRequest) {
           | 'cny'
           | 'usd',
         enableImportFeature: process.env.ENABLE_IMPORT_FEATURE || defaultEnv.enableImportFeature,
+        imagePortsEnabled: process.env.IMAGE_PORTS_ENABLED || defaultEnv.imagePortsEnabled,
         enableWebideFeature: process.env.ENABLE_WEBIDE_FEATURE || defaultEnv.enableWebideFeature,
         enabledIDEs: process.env.ENABLED_IDES || defaultEnv.enabledIDEs,
         enableAdvancedEnvAndConfigmap:

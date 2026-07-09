@@ -31,6 +31,10 @@ export interface Env {
   sealosDomain: string;
   sshDomain: string;
   ingressSecret: string;
+  customPublicDomainPrefixEnabled: string;
+  publicDomainReservedPrefixes: string;
+  customDomainMode: import('./devbox').CustomDomainMode;
+  customDomainCertificateSecretName: string;
   registryAddr: string;
   devboxAffinityEnable: string;
   runtimeClassName: string;
@@ -41,6 +45,7 @@ export interface Env {
   currencySymbol: 'shellCoin' | 'cny' | 'usd';
   storageLimit: string;
   enableImportFeature: string;
+  imagePortsEnabled: string;
   enableWebideFeature: string;
   enabledIDEs: string;
   enableAdvancedEnvAndConfigmap: string;

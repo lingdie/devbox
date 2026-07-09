@@ -19,3 +19,14 @@ export type AuthCnamePrams = {
 export type AuthDomainChallengeParams = {
   customDomain: string;
 };
+
+export type CheckCustomDomainCertificateParams = {
+  customDomain: string;
+};
+
+export type CheckPublicDomainParams = {
+  prefix: string;
+  domain: string;
+  devboxName?: string;
+  networkName?: string;
+};

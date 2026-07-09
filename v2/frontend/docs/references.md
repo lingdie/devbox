@@ -10,6 +10,12 @@
 - `../deploy/charts/devbox-v2` - unified Helm chart for controller, frontend,
   server, HTTP gateway, SSH gateway, runtime Secret, Ingresses, and App CR.
 - `services/backend/registry-retag.ts` - HTTPS-only registry retag helper.
+- `services/backend/imageExposedPorts.ts` - server-side registry metadata helper
+  for create-form image EXPOSE port detection.
+- `utils/imagePortsEnabled.ts` - strict `IMAGE_PORTS_ENABLED=true` feature gate
+  for create-form image EXPOSE port detection.
+- `utils/imagePortNetworks.ts` - pure create-form merge rules for detected image
+  ports.
 
 ## Related Notes
 

@@ -32,6 +32,12 @@ routes under `app/api`.
 - Frontend-side template image retagging is HTTPS-only. Do not reintroduce
   `REGISTRY_INSECURE` or `registryInsecure`; configure `REGISTRY_ADDR` as an
   HTTPS-capable registry host.
+- Create-page image EXPOSE port detection is enabled only by explicitly setting
+  `IMAGE_PORTS_ENABLED=true`; the default is disabled. Keep it as a server-side
+  registry metadata read, not a container probe or Kubernetes mutation. Only map
+  TCP EXPOSE entries into private DevBox networks, skip the reserved WebIDE port,
+  and replace networks only while the form still matches the last auto-generated
+  network state.
 - NodePort SSH connections must wait for `status.network.nodePort`. Treat
   missing NodePort values, `0`, and legacy placeholder `65535` as not ready;
   never pass them into IDE deep links, SSH config generation, or one-click SSH

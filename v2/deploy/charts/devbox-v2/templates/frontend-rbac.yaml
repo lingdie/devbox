@@ -1,0 +1,50 @@
+{{- $customDomainMode := lower (toString (default "cname" .Values.frontend.env.customDomainMode)) }}
+{{- if .Values.frontend.enabled }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  labels:
+    {{- include "devbox-v2.labels" . | nindent 4 }}
+  name: devbox-frontend
+  namespace: {{ .Release.Namespace | quote }}
+{{- if eq $customDomainMode "certificate" }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  labels:
+    {{- include "devbox-v2.labels" . | nindent 4 }}
+  name: devbox-frontend-custom-domain-certificate-reader
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - configmaps
+  resourceNames:
+  - custom-domain-certificate
+  - higress-https
+  verbs:
+  - get
+- apiGroups:
+  - cert-manager.io
+  resources:
+  - certificates
+  verbs:
+  - list
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  labels:
+    {{- include "devbox-v2.labels" . | nindent 4 }}
+  name: devbox-frontend-custom-domain-certificate-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: devbox-frontend-custom-domain-certificate-reader
+subjects:
+- kind: ServiceAccount
+  name: devbox-frontend
+  namespace: {{ .Release.Namespace | quote }}
+{{- end }}
+{{- end }}

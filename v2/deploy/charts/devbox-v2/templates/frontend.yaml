@@ -50,6 +50,7 @@ spec:
       labels:
         app: devbox-frontend
     spec:
+      serviceAccountName: devbox-frontend
       initContainers:
       - name: devbox-frontend-init
         image: {{ include "devbox-v2.initImage" . | quote }}
@@ -137,6 +138,14 @@ spec:
           value: {{ default .Values.global.ssh.port | quote }}
         - name: INGRESS_SECRET
           value: {{ default .Values.certSecretName | quote }}
+        - name: CUSTOM_PUBLIC_DOMAIN_PREFIX_ENABLED
+          value: {{ .Values.frontend.env.customPublicDomainPrefixEnabled | quote }}
+        - name: PUBLIC_DOMAIN_RESERVED_PREFIXES
+          value: {{ .Values.frontend.env.publicDomainReservedPrefixes | quote }}
+        - name: CUSTOM_DOMAIN_MODE
+          value: {{ .Values.frontend.env.customDomainMode | quote }}
+        - name: CUSTOM_DOMAIN_CERTIFICATE_SECRET_NAME
+          value: {{ .Values.frontend.env.customDomainCertificateSecretName | quote }}
         - name: REGISTRY_ADDR
           value: {{ include "devbox-v2.registryAddr" . | quote }}
         {{- if not .Values.frontend.runtimeSecret.enabled }}
@@ -181,6 +190,10 @@ spec:
           value: {{ $databaseProvider | quote }}
         - name: ENABLE_IMPORT_FEATURE
           value: {{ .Values.frontend.env.enableImportFeature | quote }}
+        - name: IMAGE_PORTS_ENABLED
+          value: {{ .Values.frontend.env.imagePortsEnabled | quote }}
+        - name: IMAGE_PORTS_TRUSTED_REGISTRIES
+          value: {{ .Values.frontend.env.imagePortsTrustedRegistries | quote }}
         - name: ENABLE_WEBIDE_FEATURE
           value: {{ .Values.frontend.env.enableWebideFeature | quote }}
         - name: ENABLED_IDES

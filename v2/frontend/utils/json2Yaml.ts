@@ -8,11 +8,19 @@ import {
   normalizeGpuSchedulerMode,
   publicDomainKey
 } from '@/constants/devbox';
-import { DevboxEditTypeV2, json2DevboxData, ProtocolType } from '@/types/devbox';
+import {
+  CustomDomainMode,
+  DevboxEditTypeV2,
+  json2DevboxData,
+  ProtocolType
+} from '@/types/devbox';
 import { produce } from 'immer';
 import { nanoid, parseTemplateConfig, str2Num } from './tools';
 import { getUserNamespace } from './user';
 import { normalizeStorageLimit } from './storageLimit';
+import { normalizeCustomDomainMode, normalizeDomainName } from './customDomain';
+import { getPublicDomainHost, getPublicDomainPrefix } from './publicDomain';
+import { normalizeDevboxNetworkRoutes } from './networkRoutes';
 
 const getConfigMapFileName = (path: string, fallbackId: string) =>
   path.split('/').filter(Boolean).pop() || `config-${fallbackId}`;
@@ -248,10 +256,32 @@ export const json2DevboxRelease = (data: {
   return yaml.dump(json);
 };
 
+type Json2IngressOptions = {
+  ingressDomain?: string;
+  customDomainMode?: CustomDomainMode | string;
+  customDomainCertificateSecretName?: string;
+  customPublicDomainPrefixEnabled?: string;
+};
+
 export const json2Ingress = (
   data: Pick<DevboxEditTypeV2, 'name' | 'networks'>,
-  ingressSecret: string
+  ingressSecret: string,
+  options: Json2IngressOptions = {}
 ) => {
+  const ingressDomain = options.ingressDomain || process.env.INGRESS_DOMAIN || '';
+  const customDomainMode = normalizeCustomDomainMode(
+    options.customDomainMode || process.env.CUSTOM_DOMAIN_MODE
+  );
+  const customDomainCertificateSecretName =
+    options.customDomainCertificateSecretName ||
+    process.env.CUSTOM_DOMAIN_CERTIFICATE_SECRET_NAME ||
+    'wildcard-cert';
+  const customPublicDomainPrefixEnabled =
+    options.customPublicDomainPrefixEnabled ||
+    process.env.CUSTOM_PUBLIC_DOMAIN_PREFIX_ENABLED ||
+    'false';
+  const isCertificateMode = customDomainMode === 'certificate';
+
   // different protocol annotations
   const map = {
     HTTP: {
@@ -278,10 +308,24 @@ export const json2Ingress = (
   const result = data.networks
     .filter((item) => item.openPublicDomain)
     .map((network) => {
-      const host = network.customDomain ? network.customDomain : network.publicDomain;
+      const publicDomainHost = getPublicDomainHost(network, ingressDomain);
+      const customDomain = normalizeDomainName(network.customDomain || '');
+      const host = customDomain || publicDomainHost;
       const networkName = network.networkName || nanoid();
+      const routes = normalizeDevboxNetworkRoutes(network.routes, Number(network.port), data.name);
+      const hasImplementationSpecificRoute = routes.some(
+        (route) => route.pathType === 'ImplementationSpecific'
+      );
+      const publicDomainLabel =
+        customPublicDomainPrefixEnabled === 'true'
+          ? getPublicDomainPrefix(network, ingressDomain)
+          : publicDomainHost || network.publicDomain;
 
-      const secretName = network.customDomain ? networkName : ingressSecret;
+      const secretName = customDomain
+        ? isCertificateMode
+          ? customDomainCertificateSecretName
+          : networkName
+        : ingressSecret;
       const ingress = {
         apiVersion: 'networking.k8s.io/v1',
         kind: 'Ingress',
@@ -289,12 +333,15 @@ export const json2Ingress = (
           name: networkName,
           labels: {
             [devboxKey]: data.name,
-            [publicDomainKey]: network.publicDomain
+            [publicDomainKey]: publicDomainLabel
           },
           annotations: {
             'kubernetes.io/ingress.class': 'nginx',
             'nginx.ingress.kubernetes.io/proxy-body-size': '32m',
-            ...map[(network.protocol as ProtocolType) || 'HTTP']
+            ...map[(network.protocol as ProtocolType) || 'HTTP'],
+            ...(hasImplementationSpecificRoute
+              ? { 'nginx.ingress.kubernetes.io/use-regex': 'true' }
+              : {})
           }
         },
         spec: {
@@ -302,20 +349,18 @@ export const json2Ingress = (
             {
               host,
               http: {
-                paths: [
-                  {
-                    pathType: 'Prefix',
-                    path: '/',
-                    backend: {
-                      service: {
-                        name: data.name,
-                        port: {
-                          number: network.port
-                        }
+                paths: routes.map((route) => ({
+                  pathType: route.pathType || 'Prefix',
+                  path: route.path || '/',
+                  backend: {
+                    service: {
+                      name: route.serviceName || data.name,
+                      port: {
+                        number: str2Num(route.servicePort || network.port)
                       }
                     }
                   }
-                ]
+                }))
               }
             }
           ],
@@ -367,7 +412,7 @@ export const json2Ingress = (
         },
         spec: {
           secretName,
-          dnsNames: [network.customDomain],
+          dnsNames: [customDomain],
           issuerRef: {
             name: networkName,
             kind: 'Issuer'
@@ -376,7 +421,7 @@ export const json2Ingress = (
       };
 
       let resYaml = yaml.dump(ingress);
-      if (network.customDomain) {
+      if (customDomain && !isCertificateMode) {
         resYaml += `\n---\n${yaml.dump(issuer)}\n---\n${yaml.dump(certificate)}`;
       }
       return resYaml;
@@ -501,6 +546,10 @@ export const generateYamlList = (
     runtimeClassName?: string;
     ingressSecret: string;
     nfsStorageClassName?: string;
+    ingressDomain?: string;
+    customDomainMode?: CustomDomainMode | string;
+    customDomainCertificateSecretName?: string;
+    customPublicDomainPrefixEnabled?: string;
   }
 ) => {
   const storageClassName = env.nfsStorageClassName || 'nfs-csi';
@@ -546,7 +595,12 @@ export const generateYamlList = (
       ? [
           {
             filename: 'ingress.yaml',
-            value: json2Ingress(data, env.ingressSecret)
+            value: json2Ingress(data, env.ingressSecret, {
+              ingressDomain: env.ingressDomain,
+              customDomainMode: env.customDomainMode,
+              customDomainCertificateSecretName: env.customDomainCertificateSecretName,
+              customPublicDomainPrefixEnabled: env.customPublicDomainPrefixEnabled
+            })
           }
         ]
       : [])

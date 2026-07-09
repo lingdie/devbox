@@ -60,6 +60,33 @@ pnpm build
 - When the online WebIDE feature is enabled, the chart renders `devbox-startup` and hashes its data into the controller pod template annotation so startup script changes roll the controller.
 - Every chart-managed ConfigMap or Secret consumed by a v2 deploy workload must be hashed into that workload's pod template annotations. `devbox-frontend-config` and `devbox-frontend-runtime` roll `devbox-frontend`; `devbox-startup` rolls the controller; `server` chart config and self-managed JWT Secret roll `devbox-server`.
 - ConfigMap-mounted file updates require a DevBox restart from the frontend flow so changes take effect inside the workspace.
+- DevBox public access is v2 frontend-managed Service/Ingress state, not a CRD
+  or gateway contract change. `CUSTOM_PUBLIC_DOMAIN_PREFIX_ENABLED=true` treats
+  `publicDomain` as a prefix plus `domain` suffix while preserving old full-host
+  values on read.
+- `CUSTOM_DOMAIN_MODE=certificate` is an Admin certificate validation mode. It
+  only reads `sealos-system/custom-domain-certificate`, cert-manager
+  Certificates, and `higress-system/higress-https`; it must not mutate Admin,
+  Certificate, or Higress resources. In this mode generated custom-domain
+  Ingresses use `CUSTOM_DOMAIN_CERTIFICATE_SECRET_NAME` and do not create
+  per-domain Issuer/Certificate resources. The chart renders the frontend
+  certificate reader RBAC only when this mode is enabled.
+- DevBox route rules are frontend-managed Ingress paths. Their backend service
+  selector follows the Applaunchpad model: each route can target the current
+  DevBox Service/port or another Service/port in the current user namespace.
+  Keep the selector read-only against Kubernetes resources; it must not mutate
+  Services while configuring route rules.
+- Keep managed public-domain prefix validation and check-result parsing
+  centralized in `v2/frontend/utils/publicDomain.ts`. The create-page row
+  feedback should follow Applaunchpad semantics: duplicate, reserved, invalid,
+  and occupied prefixes are actionable field-level states, while unknown
+  backend failures only mean availability cannot be confirmed yet.
+- `IMAGE_PORTS_ENABLED=true` enables create-page image EXPOSE port detection in
+  the v2 frontend. The default is disabled. Detection is a server-side registry
+  metadata read (manifest/config), not a running-container probe or Kubernetes
+  mutation. It only maps TCP EXPOSE ports into DevBox networks, skips the
+  reserved WebIDE port, and replaces networks only while the create form still
+  matches the last auto-generated network state.
 - v2 frontend advanced configuration uses split section switches:
   `ENABLE_ADVANCED_ENV_AND_CONFIGMAP`, `ENABLE_ADVANCED_NFS`, and
   `ENABLE_ADVANCED_SHARED_MEMORY`. Do not use legacy `ENABLE_ADVANCED_CONFIG`

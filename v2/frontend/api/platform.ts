@@ -1,7 +1,13 @@
 import { GET, POST } from '@/services/request';
 import type { UserTask } from '@/types/user';
 import type { Env } from '@/types/static';
-import { AuthCnamePrams, AuthDomainChallengeParams } from '@/types/params';
+import {
+  AuthCnamePrams,
+  AuthDomainChallengeParams,
+  CheckCustomDomainCertificateParams,
+  CheckPublicDomainParams
+} from '@/types/params';
+import type { CustomDomainCertificateCoverageResult } from '@/services/backend/customDomainCertificate';
 import { useUserStore } from '@/stores/user';
 export const getAppEnv = () => GET<Env>('/api/getEnv');
 
@@ -27,6 +33,15 @@ export const postAuthDomainChallenge = (data: AuthDomainChallengeParams) =>
       details?: any;
     };
   }>('/api/platform/authDomainChallenge', data);
+
+export const checkCustomDomainCertificateCoverage = (data: CheckCustomDomainCertificateParams) =>
+  POST<CustomDomainCertificateCoverageResult>('/api/platform/checkCustomDomainCertificate', data);
+
+export const checkPublicDomain = (data: CheckPublicDomainParams) =>
+  POST<{
+    prefix: string;
+    host: string;
+  }>('/api/platform/checkPublicDomain', data);
 
 export const getUserTasks = () =>
   POST<{ needGuide: boolean; task: UserTask }>('/api/guide/getTasks', {

@@ -6,6 +6,7 @@ import { YamlKindEnum } from '@/constants/devbox';
 import { jsonRes } from '@/services/backend/response';
 import { authSession } from '@/services/backend/auth';
 import { getK8s } from '@/services/backend/kubernetes';
+import { validateIngressPatchNetworkAccess } from '@/services/backend/networkAccessValidation';
 import type { DevboxPatchPropsType } from '@/types/devbox';
 import { splitCreateActionsByPatchDependency } from '@/utils/devboxUpdateOrder';
 import { preserveExistingRuntimeClassName } from '@/utils/runtimeClassName';
@@ -27,8 +28,20 @@ export async function POST(req: NextRequest) {
 
     const headerList = req.headers;
 
-    const { applyYamlList, k8sCore, k8sNetworkingApp, k8sCustomObjects, namespace } = await getK8s({
+    const { apiClient, applyYamlList, k8sCore, k8sNetworkingApp, k8sCustomObjects, namespace } = await getK8s({
       kubeconfig: await authSession(headerList)
+    });
+
+    await validateIngressPatchNetworkAccess({
+      patch,
+      devboxName,
+      apiClient,
+      k8sNetworkingApp,
+      namespace,
+      ingressDomain: process.env.INGRESS_DOMAIN,
+      customDomainMode: process.env.CUSTOM_DOMAIN_MODE,
+      customDomainCertificateSecretName: process.env.CUSTOM_DOMAIN_CERTIFICATE_SECRET_NAME,
+      customPublicDomainPrefixEnabled: process.env.CUSTOM_PUBLIC_DOMAIN_PREFIX_ENABLED
     });
 
     const crMap: Record<

@@ -23,6 +23,15 @@ const UpdatePortConfig = z.object({
   }),
   customDomain: z.string().optional().openapi({
     description: 'Custom domain - optional for updates'
+  }),
+  publicDomain: z.string().optional().openapi({
+    description: 'Public domain prefix or host - optional for updates'
+  }),
+  domain: z.string().optional().openapi({
+    description: 'Public domain suffix - optional for updates'
+  }),
+  routes: z.array(z.any()).optional().openapi({
+    description: 'Ingress route rules - optional for updates'
   })
 });
 
@@ -38,6 +47,15 @@ const CreatePortConfig = z.object({
   }),
   customDomain: z.string().optional().openapi({
     description: 'Custom domain (optional)'
+  }),
+  publicDomain: z.string().optional().openapi({
+    description: 'Public domain prefix or host (optional)'
+  }),
+  domain: z.string().optional().openapi({
+    description: 'Public domain suffix (optional)'
+  }),
+  routes: z.array(z.any()).optional().openapi({
+    description: 'Ingress route rules (optional)'
   })
 });
 
@@ -79,6 +97,12 @@ const PortResponseData = z.object({
   }),
   customDomain: z.string().openapi({
     description: 'Custom domain (if provided)'
+  }),
+  domain: z.string().optional().openapi({
+    description: 'Public domain suffix'
+  }),
+  routes: z.array(z.any()).optional().openapi({
+    description: 'Ingress route rules'
   }),
   serviceName: z.string().optional().openapi({
     description: 'Kubernetes service name'

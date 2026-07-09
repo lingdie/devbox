@@ -108,7 +108,9 @@ export interface KBDevboxSpecV2 {
     protocol?: string;
     openPublicDomain?: boolean;
     publicDomain?: string;
+    domain?: string;
     customDomain?: string;
+    routes?: import('./devbox').DevboxNetworkRouteType[];
   };
   resource: {
     cpu: string;

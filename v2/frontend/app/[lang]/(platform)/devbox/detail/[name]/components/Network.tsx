@@ -11,6 +11,7 @@ import { checkReady } from '@/api/platform';
 import { NetworkType } from '@/types/devbox';
 import { useDevboxStore } from '@/stores/devbox';
 import { DevboxStatusEnum } from '@/constants/devbox';
+import { getPublicDomainHost } from '@/utils/publicDomain';
 
 import {
   Table,
@@ -138,7 +139,7 @@ const Network = () => {
         if (!item.openPublicDomain) {
           return <div>-</div>;
         }
-        const address = item.customDomain || item.publicDomain;
+        const address = item.customDomain || getPublicDomainHost(item, env.ingressDomain);
         const displayAddress = `https://${address}`;
         return (
           <div className="flex items-center gap-2">
@@ -269,7 +270,7 @@ const Network = () => {
                       >
                         {column.render
                           ? column.render(network as NetworkType)
-                          : network[column.dataIndex as keyof NetworkType]}
+                          : String(network[column.dataIndex as keyof NetworkType] ?? '')}
                       </TableCell>
                     ))}
                   </TableRow>

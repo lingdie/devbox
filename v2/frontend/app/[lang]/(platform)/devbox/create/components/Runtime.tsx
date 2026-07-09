@@ -5,17 +5,23 @@ import { useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
 import { useFormContext } from 'react-hook-form';
 import { useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { cn } from '@labring/sealos-ui';
 import { useRouter } from '@/i18n';
 import { nanoid } from '@/utils/tools';
 import { useEnvStore } from '@/stores/env';
+import { getImagePorts } from '@/api/devbox';
 import { listOfficialTemplateRepository, listTemplate } from '@/api/template';
 import { useDevboxStore } from '@/stores/devbox';
 import { DevboxEditTypeV2 } from '@/types/devbox';
 import { RuntimeIcon } from '@/components/RuntimeIcon';
 import { getRuntimeTemplateConfig, getTemplateDefaults } from '@/utils/templateConfig';
+import {
+  buildDetectedImagePortNetworks,
+  canAutoReplaceNetworks,
+  getNetworkAutoSignature
+} from '@/utils/imagePortNetworks';
 
 import {
   Select,
@@ -40,9 +46,13 @@ export default function Runtime({ isEdit = false }: RuntimeProps) {
   const { startedTemplate, devboxDetail, setStartedTemplate } = useDevboxStore();
   const { getValues, setValue, watch } = useFormContext<DevboxEditTypeV2>();
   const searchParams = useSearchParams();
+  const lastAutoNetworkSignature = useRef('');
+  const lastImagePortKey = useRef('');
+  const imagePortRequestId = useRef(0);
 
   const templateRepositoryUid = watch('templateRepositoryUid');
   const templateUid = watch('templateUid');
+  const image = watch('image');
   const isValidTemplateRepositoryUid = z.string().uuid().safeParse(templateRepositoryUid).success;
 
   const templateRepositoryQuery = useQuery(['templateRepository'], listOfficialTemplateRepository, {
@@ -84,21 +94,24 @@ export default function Runtime({ isEdit = false }: RuntimeProps) {
     const parsedConfig = JSON.parse(config as string) as {
       appPorts: [{ port: number; name: string; protocol: string }];
     };
-    setValue(
-      'networks',
-      parsedConfig.appPorts.map(
-        ({ port }) =>
-          ({
-            networkName: `${devboxName}-${nanoid()}`,
-            portName: nanoid(),
-            port: port,
-            protocol: 'HTTP',
-            openPublicDomain: true,
-            publicDomain: `${nanoid()}.${env.ingressDomain}`,
-            customDomain: ''
-          }) as const
-      )
+    const nextNetworks = parsedConfig.appPorts.map(
+      ({ port }) =>
+        ({
+          networkName: `${devboxName}-${nanoid()}`,
+          portName: nanoid(),
+          port: port,
+          protocol: 'HTTP',
+          openPublicDomain: true,
+          publicDomain:
+            env.customPublicDomainPrefixEnabled === 'true'
+              ? nanoid()
+              : `${nanoid()}.${env.ingressDomain}`,
+          domain: env.customPublicDomainPrefixEnabled === 'true' ? env.ingressDomain : '',
+          customDomain: ''
+        }) as const
     );
+    lastAutoNetworkSignature.current = getNetworkAutoSignature(nextNetworks);
+    setValue('networks', nextNetworks);
   }, [getValues, setValue, env]);
 
   const handleVersionChange = (val: string) => {
@@ -188,6 +201,74 @@ export default function Runtime({ isEdit = false }: RuntimeProps) {
     setValue,
     startedTemplate?.templateUid
   ]);
+
+  useEffect(() => {
+    if (isEdit || env.imagePortsEnabled !== 'true') {
+      return;
+    }
+
+    const imageName = image?.trim();
+    if (!imageName) {
+      return;
+    }
+
+    const imagePortKey = `${templateUid || ''}|${imageName}`;
+    if (lastImagePortKey.current === imagePortKey) {
+      return;
+    }
+
+    const currentNetworks = getValues('networks');
+    if (!canAutoReplaceNetworks(currentNetworks, lastAutoNetworkSignature.current)) {
+      lastImagePortKey.current = imagePortKey;
+      return;
+    }
+
+    const requestId = ++imagePortRequestId.current;
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await getImagePorts({ imageName });
+        if (requestId !== imagePortRequestId.current) return;
+
+        const latestNetworks = getValues('networks');
+        if (
+          !res.ports.length ||
+          !canAutoReplaceNetworks(latestNetworks, lastAutoNetworkSignature.current)
+        ) {
+          lastImagePortKey.current = imagePortKey;
+          return;
+        }
+
+        const nextNetworks = buildDetectedImagePortNetworks({
+          ports: res.ports,
+          devboxName: getValues('name'),
+          ingressDomain: env.ingressDomain,
+          customPublicDomainPrefixEnabled: env.customPublicDomainPrefixEnabled,
+          enableWebideFeature: env.enableWebideFeature,
+          webIdePort: env.webIdePort,
+          makeId: nanoid
+        });
+
+        if (!nextNetworks.length) {
+          lastImagePortKey.current = imagePortKey;
+          return;
+        }
+
+        lastImagePortKey.current = imagePortKey;
+        lastAutoNetworkSignature.current = getNetworkAutoSignature(nextNetworks);
+        setValue('networks', nextNetworks, { shouldDirty: true });
+      } catch {
+        if (requestId === imagePortRequestId.current) {
+          lastImagePortKey.current = imagePortKey;
+        }
+      }
+    }, 300);
+
+    return () => {
+      clearTimeout(timer);
+      imagePortRequestId.current += 1;
+    };
+  }, [env, getValues, image, isEdit, setValue, templateUid]);
 
   if (!startedTemplate && !isEdit) return null;
   if (isEdit && !devboxDetail) return null;

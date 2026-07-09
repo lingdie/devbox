@@ -403,6 +403,22 @@ resolve_devbox_values() {
     "$(get_configmap_data sealos-system devbox-config domainChallengeSecret)" \
     "$(get_secret_data "${NAMESPACE}" devbox-frontend-runtime DEVBOX_DOMAIN_CHALLENGE_SECRET)" \
     "$(random_secret)")"
+  custom_public_domain_prefix_enabled="$(first_non_empty \
+    "${customPublicDomainPrefixEnabled:-${CUSTOM_PUBLIC_DOMAIN_PREFIX_ENABLED:-}}" \
+    "$(get_configmap_data sealos-system devbox-config customPublicDomainPrefixEnabled)" \
+    "false")"
+  public_domain_reserved_prefixes="$(first_non_empty \
+    "${publicDomainReservedPrefixes:-${PUBLIC_DOMAIN_RESERVED_PREFIXES:-}}" \
+    "$(get_configmap_data sealos-system devbox-config publicDomainReservedPrefixes)" \
+    "")"
+  custom_domain_mode="$(first_non_empty \
+    "${customDomainMode:-${CUSTOM_DOMAIN_MODE:-}}" \
+    "$(get_configmap_data sealos-system devbox-config customDomainMode)" \
+    "cname")"
+  custom_domain_certificate_secret_name="$(first_non_empty \
+    "${customDomainCertificateSecretName:-${CUSTOM_DOMAIN_CERTIFICATE_SECRET_NAME:-}}" \
+    "$(get_configmap_data sealos-system devbox-config customDomainCertificateSecretName)" \
+    "${cert_secret_name:-wildcard-cert}")"
   ssh_host_key_seed="$(first_non_empty \
     "${sshHostKeySeed:-${SSH_HOST_KEY_SEED:-}}" \
     "${legacy_ssh_host_key_seed}" \
@@ -479,6 +495,10 @@ build_helm_args() {
   append_helm_set_string "platform.regionUid" "${region_uid}"
   append_helm_set_string "frontend.env.currencySymbol" "${billing_currency}"
   append_helm_set_string "frontend.env.domainChallengeSecret" "${domain_challenge_secret}"
+  append_helm_set_string "frontend.env.customPublicDomainPrefixEnabled" "${custom_public_domain_prefix_enabled}"
+  append_helm_set_string "frontend.env.publicDomainReservedPrefixes" "${public_domain_reserved_prefixes}"
+  append_helm_set_string "frontend.env.customDomainMode" "${custom_domain_mode}"
+  append_helm_set_string "frontend.env.customDomainCertificateSecretName" "${custom_domain_certificate_secret_name}"
   append_helm_set_string "sshgate.sshHostKeySeed" "${ssh_host_key_seed}"
   append_helm_set_string "httpgate.ingress.disableHttps" "${disable_https}"
   append_helm_set_string "httpgate.ingress.hosts[0].host" "${cloud_domain}"

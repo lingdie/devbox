@@ -13,9 +13,14 @@ import {
 import { Input } from '@labring/sealos-ui/input';
 import { Button } from '@labring/sealos-ui/button';
 
-import { postAuthCname, postAuthDomainChallenge } from '@/api/platform';
+import {
+  checkCustomDomainCertificateCoverage,
+  postAuthCname,
+  postAuthDomainChallenge
+} from '@/api/platform';
 import { useEnvStore } from '@/stores/env';
 import { getErrText } from '@/utils/tools';
+import { normalizeDomainName } from '@/utils/customDomain';
 
 export type CustomAccessDrawerParams = {
   publicDomain: string;
@@ -46,6 +51,14 @@ const getCustomDomainErrorKey = (message: string) => {
   return '';
 };
 
+type CertificateCoverage = {
+  customDomain: string;
+  status: 'covered' | 'pendingSync' | 'notConfigured' | 'unsupported';
+  matchingDomain?: string;
+  missingIn?: Array<'certificate' | 'higress'>;
+  reason?: string;
+};
+
 const CustomAccessDrawer = ({
   publicDomain,
   customDomain,
@@ -56,9 +69,37 @@ const CustomAccessDrawer = ({
   const t = useTranslations();
   const { env } = useEnvStore();
   const [isLoading, setIsLoading] = useState(false);
+  const [coverage, setCoverage] = useState<CertificateCoverage | null>(null);
+  const isCertificateMode = env.customDomainMode === 'certificate';
+
+  const getCertificateCoverageMessage = (result: CertificateCoverage | null) => {
+    if (!result) {
+      return t('custom_domain_certificate_runtime_tip');
+    }
+
+    if (result.status === 'covered') {
+      return t('custom_domain_certificate_match_tip', {
+        domain: result.matchingDomain || result.customDomain
+      });
+    }
+
+    if (result.status === 'pendingSync') {
+      return t('custom_domain_certificate_pending_sync', {
+        customDomain: result.customDomain
+      });
+    }
+
+    if (result.status === 'unsupported') {
+      return t('custom_domain_certificate_unavailable');
+    }
+
+    return t('custom_domain_certificate_not_configured', {
+      customDomain: result.customDomain
+    });
+  };
 
   const authDomain = async () => {
-    const val = ref.current?.value.trim() || '';
+    const val = normalizeDomainName(ref.current?.value || '');
     if (!val) {
       toast.error(t('Input your custom domain'));
       return;
@@ -71,6 +112,22 @@ const CustomAccessDrawer = ({
 
     setIsLoading(true);
     try {
+      if (isCertificateMode) {
+        const result = await checkCustomDomainCertificateCoverage({
+          customDomain: val
+        });
+        setCoverage(result);
+
+        if (result.status !== 'covered') {
+          toast.error(t('custom_domain_certificate_check_failed'), {
+            description: getCertificateCoverageMessage(result)
+          });
+          return;
+        }
+
+        return val;
+      }
+
       try {
         await postAuthCname({
           publicDomain,
@@ -123,25 +180,56 @@ const CustomAccessDrawer = ({
           <DrawerTitle>{t('Custom Domain')}</DrawerTitle>
         </DrawerHeader>
         <div className="px-4 py-2">
-          <div className="mb-2 font-semibold">CNAME</div>
-          <div className="flex h-9 items-center rounded-lg border bg-zinc-50 px-4 select-all">
-            {publicDomain}
-          </div>
+          {!isCertificateMode && (
+            <>
+              <div className="mb-2 font-semibold">CNAME</div>
+              <div className="flex h-9 items-center rounded-lg border bg-zinc-50 px-4 select-all">
+                {publicDomain}
+              </div>
+            </>
+          )}
 
-          <div className="mt-7 mb-2 font-semibold">{t('Custom Domain')}</div>
+          <div className={isCertificateMode ? 'mb-2 font-semibold' : 'mt-7 mb-2 font-semibold'}>
+            {t('Custom Domain')}
+          </div>
           <Input
             ref={ref}
             defaultValue={customDomain}
             className="bg-zinc-50"
             placeholder={t('Input your custom domain') || 'Input your custom domain'}
+            onChange={() => setCoverage(null)}
           />
 
-          <div className="mt-3 flex items-start gap-2 text-sm text-muted-foreground">
-            <InfoIcon className="mt-0.5 h-4 w-4 shrink-0" />
-            <span className="whitespace-pre-wrap">{t('CNAME Tips', { domain: publicDomain })}</span>
-          </div>
+          {isCertificateMode ? (
+            <div className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+              <div className="font-medium">{t('custom_domain_certificate_mode_title')}</div>
+              <div className="mt-1">{getCertificateCoverageMessage(coverage)}</div>
+            </div>
+          ) : (
+            <div className="mt-3 flex items-start gap-2 text-sm text-muted-foreground">
+              <InfoIcon className="mt-0.5 h-4 w-4 shrink-0" />
+              <span className="whitespace-pre-wrap">
+                {t('CNAME Tips', { domain: publicDomain })}
+              </span>
+            </div>
+          )}
         </div>
         <DrawerFooter>
+          {customDomain && (
+            <Button
+              variant="outline"
+              className="w-20"
+              disabled={isLoading}
+              onClick={() => {
+                onSuccess('');
+                toast.success(t('custom_domain_cleared'), {
+                  description: t('custom_domain_save_tip')
+                });
+              }}
+            >
+              {t('clear')}
+            </Button>
+          )}
           <Button className="w-20" disabled={isLoading} onClick={handleConfirm}>
             {t('confirm')}
           </Button>

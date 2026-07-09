@@ -6,17 +6,27 @@ import { useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 
-import { FormProvider, useForm } from 'react-hook-form';
+import { FieldErrors, FormProvider, useForm } from 'react-hook-form';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useRouter } from '@/i18n';
 import type { YamlItemType } from '@/types';
-import { patchYamlList } from '@/utils/tools';
+import { getErrText, patchYamlList } from '@/utils/tools';
 import { useConfirm } from '@/hooks/useConfirm';
 import { generateYamlList } from '@/utils/json2Yaml';
 import { buildDevboxQuotaRequirements } from '@/utils/devboxQuota';
 import { createDevbox, restartDevbox, updateDevbox } from '@/api/devbox';
+import { checkCustomDomainCertificateCoverage, checkPublicDomain } from '@/api/platform';
 import type { DevboxEditTypeV2, DevboxKindsType, DevboxPatchPropsType } from '@/types/devbox';
+import {
+  getDuplicatePublicDomainHosts,
+  getPublicDomainCheckConflictOwner,
+  getPublicDomainCheckErrorCode,
+  getPublicDomainHost,
+  getPublicDomainPrefix,
+  normalizePublicDomainReservedPrefixes,
+  validatePublicDomainPrefix
+} from '@/utils/publicDomain';
 import {
   defaultDevboxEditValueV2,
   editModeMap,
@@ -319,9 +329,137 @@ const DevboxCreatePage = () => {
     [env.gpuSchedulerMode]
   );
 
+  const validatePublicDomainPrefixes = useCallback(
+    async (formData: DevboxEditTypeV2) => {
+      if (env.customPublicDomainPrefixEnabled !== 'true') return true;
+
+      const reservedPrefixes = normalizePublicDomainReservedPrefixes(
+        env.publicDomainReservedPrefixes
+      );
+      const duplicates = getDuplicatePublicDomainHosts(formData.networks, env.ingressDomain);
+
+      if (duplicates.length > 0) {
+        toast.error(t('public_domain_prefix_duplicated'), {
+          description: duplicates[0].host
+        });
+        return false;
+      }
+
+      for (const network of formData.networks) {
+        if (!network.openPublicDomain || network.customDomain) continue;
+
+        const prefix = getPublicDomainPrefix(network, env.ingressDomain);
+        const domain = env.ingressDomain;
+        const result = validatePublicDomainPrefix(prefix, reservedPrefixes);
+
+        if (!result.valid) {
+          toast.error(t('public_domain_prefix_invalid'));
+          return false;
+        }
+
+        try {
+          await checkPublicDomain({
+            prefix: result.value,
+            domain,
+            devboxName: formData.name,
+            networkName: network.networkName
+          });
+        } catch (error) {
+          const errorCode = getPublicDomainCheckErrorCode(error);
+          const host = getPublicDomainHost(
+            {
+              ...network,
+              publicDomain: result.value,
+              domain
+            },
+            env.ingressDomain
+          );
+
+          if (errorCode === 'PUBLIC_DOMAIN_CONFLICT') {
+            const conflictOwner = getPublicDomainCheckConflictOwner(error);
+            toast.error(
+              conflictOwner?.displayType && conflictOwner?.displayName
+                ? t('public_domain_prefix_conflict_owner', {
+                    type: conflictOwner.displayType,
+                    name: conflictOwner.displayName
+                  })
+                : t('public_domain_prefix_conflict'),
+              {
+                description: host
+              }
+            );
+            return false;
+          }
+
+          if (errorCode === 'RESERVED_PUBLIC_DOMAIN') {
+            toast.error(t('public_domain_prefix_reserved', { prefix: result.value }));
+            return false;
+          }
+
+          if (errorCode === 'INVALID_PUBLIC_DOMAIN') {
+            toast.error(t('public_domain_prefix_invalid'));
+            return false;
+          }
+
+          toast.error(t('public_domain_prefix_check_failed'));
+          return false;
+        }
+      }
+
+      return true;
+    },
+    [
+      env.customPublicDomainPrefixEnabled,
+      env.ingressDomain,
+      env.publicDomainReservedPrefixes,
+      t
+    ]
+  );
+
+  const validateCertificateCustomDomains = useCallback(
+    async (formData: DevboxEditTypeV2) => {
+      if (env.customDomainMode !== 'certificate') return true;
+
+      const customDomains = formData.networks
+        .filter((network) => network.openPublicDomain && network.customDomain)
+        .map((network) => network.customDomain!)
+        .filter(Boolean);
+
+      for (const customDomain of customDomains) {
+        try {
+          const coverage = await checkCustomDomainCertificateCoverage({ customDomain });
+          if (coverage.status !== 'covered') {
+            toast.error(t('custom_domain_certificate_check_failed'), {
+              description: t('custom_domain_certificate_not_configured', {
+                customDomain: coverage.customDomain
+              })
+            });
+            return false;
+          }
+        } catch (error) {
+          toast.error(t('custom_domain_certificate_check_failed'), {
+            description: getErrText(error, '')
+          });
+          return false;
+        }
+      }
+
+      return true;
+    },
+    [env.customDomainMode, t]
+  );
+
   const submitSuccess = async (formData: DevboxEditTypeV2) => {
     if (!guideConfigDevbox) {
       return router.push('/devbox/detail/devbox-mock');
+    }
+
+    if (!(await validatePublicDomainPrefixes(formData))) {
+      return;
+    }
+
+    if (!(await validateCertificateCustomDomains(formData))) {
+      return;
     }
 
     // gpu inventory check
@@ -445,19 +583,22 @@ const DevboxCreatePage = () => {
     }
   };
 
-  const submitError = useCallback(() => {
-    // deep search message
-    const deepSearch = (obj: any): string => {
-      if (!obj || typeof obj !== 'object') {
-        return t('submit_form_error');
-      }
-      if (!!obj.message) {
-        return obj.message;
-      }
-      return deepSearch(Object.values(obj)[0]);
-    };
-    toast.error(deepSearch(formHook.formState.errors));
-  }, [formHook.formState.errors, t]);
+  const submitError = useCallback(
+    (errors: FieldErrors<DevboxEditTypeV2>) => {
+      // deep search message
+      const deepSearch = (obj: any): string => {
+        if (!obj || typeof obj !== 'object') {
+          return t('submit_form_error');
+        }
+        if (!!obj.message) {
+          return obj.message;
+        }
+        return deepSearch(Object.values(obj)[0]);
+      };
+      toast.error(deepSearch(errors));
+    },
+    [t]
+  );
 
   const formData = formHook.watch();
   const quotaRequirements = useMemo(

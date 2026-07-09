@@ -1,4 +1,4 @@
-import { ProtocolType } from './devbox';
+import { DevboxNetworkRouteType, ProtocolType } from './devbox';
 
 export interface IngressListItemType {
   name: string;
@@ -15,6 +15,8 @@ export type PortInfos = {
   protocol?: ProtocolType; //
   openPublicDomain: boolean;
   publicDomain?: string;
+  domain?: string;
   customDomain?: string;
+  routes?: DevboxNetworkRouteType[];
 }[];
 // export type PortInfos = NetworkType[]

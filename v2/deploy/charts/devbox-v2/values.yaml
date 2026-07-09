@@ -121,6 +121,8 @@ frontend:
     squashEnable: "false"
     retagSvcUrl: ""
     enableImportFeature: "true"
+    imagePortsEnabled: "false"
+    imagePortsTrustedRegistries: ""
     enableWebideFeature: "true"
     enabledIDEs: ""
     enableAdvancedConfig: "true"
@@ -133,6 +135,10 @@ frontend:
     storageLimit: 20Gi
     storageDefault: "20"
     domainChallengeSecret: ""
+    customPublicDomainPrefixEnabled: "false"
+    publicDomainReservedPrefixes: ""
+    customDomainMode: cname
+    customDomainCertificateSecretName: wildcard-cert
     nfsStorageClassName: nfs-csi
     nfsMaxSize: "1000"
     webidePort: "9999"

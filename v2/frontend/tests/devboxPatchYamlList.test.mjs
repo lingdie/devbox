@@ -89,6 +89,33 @@ const createDevboxYaml = (config) =>
     }
   });
 
+const createIngressYaml = (annotations) =>
+  yaml.dump({
+    apiVersion: 'networking.k8s.io/v1',
+    kind: 'Ingress',
+    metadata: {
+      name: 'demo-net',
+      labels: { 'cloud.sealos.io/devbox-manager': 'demo' },
+      annotations
+    },
+    spec: {
+      rules: [
+        {
+          host: 'demo.example.com',
+          http: {
+            paths: [
+              {
+                path: '/',
+                pathType: 'Prefix',
+                backend: { service: { name: 'demo', port: { number: 3000 } } }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  });
+
 const configMapVolume = {
   name: 'demo-volume-cm-config',
   configMap: { name: 'demo-cm-config' }
@@ -195,4 +222,55 @@ test('patchYamlList preserves remaining volumes when one mounted file is removed
   const devboxPatch = patch.find((item) => item.type === 'patch' && item.kind === 'Devbox');
   assert.deepEqual(toPlainJson(devboxPatch.value.spec.config.volumes), [pvcVolume]);
   assert.deepEqual(toPlainJson(devboxPatch.value.spec.config.volumeMounts), [pvcMount]);
+});
+
+test('patchYamlList clears removed Ingress annotations for JSON merge patch', () => {
+  const oldIngressYaml = createIngressYaml({
+    'kubernetes.io/ingress.class': 'nginx',
+    'nginx.ingress.kubernetes.io/use-regex': 'true'
+  });
+  const newIngressYaml = createIngressYaml({
+    'kubernetes.io/ingress.class': 'nginx'
+  });
+
+  const patch = patchYamlList({
+    parsedOldYamlList: [oldIngressYaml],
+    parsedNewYamlList: [newIngressYaml],
+    originalYamlList: [yaml.load(oldIngressYaml)]
+  });
+
+  const ingressPatch = patch.find((item) => item.type === 'patch' && item.kind === 'Ingress');
+  assert.equal(
+    ingressPatch.value.metadata.annotations['nginx.ingress.kubernetes.io/use-regex'],
+    null
+  );
+});
+
+test('patchYamlList clears stale live Ingress regex annotation absent from form yaml', () => {
+  const oldIngressYaml = createIngressYaml({
+    'kubernetes.io/ingress.class': 'nginx'
+  });
+  const newIngressYaml = createIngressYaml({
+    'kubernetes.io/ingress.class': 'nginx'
+  });
+  const liveIngress = yaml.load(
+    createIngressYaml({
+      'kubernetes.io/ingress.class': 'nginx',
+      'nginx.ingress.kubernetes.io/use-regex': 'true',
+      'external.example/keep': 'true'
+    })
+  );
+
+  const patch = patchYamlList({
+    parsedOldYamlList: [oldIngressYaml],
+    parsedNewYamlList: [newIngressYaml],
+    originalYamlList: [liveIngress]
+  });
+
+  const ingressPatch = patch.find((item) => item.type === 'patch' && item.kind === 'Ingress');
+  assert.equal(
+    ingressPatch.value.metadata.annotations['nginx.ingress.kubernetes.io/use-regex'],
+    null
+  );
+  assert.equal(ingressPatch.value.metadata.annotations['external.example/keep'], 'true');
 });

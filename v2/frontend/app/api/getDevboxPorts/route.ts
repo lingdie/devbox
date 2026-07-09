@@ -4,7 +4,8 @@ import { V1Ingress } from '@kubernetes/client-node';
 import { authSession } from '@/services/backend/auth';
 import { getK8s } from '@/services/backend/kubernetes';
 import { jsonRes } from '@/services/backend/response';
-import { devboxKey, ingressProtocolKey, publicDomainKey } from '@/constants/devbox';
+import { devboxKey } from '@/constants/devbox';
+import { adaptIngressToNetwork } from '@/utils/ingressNetwork';
 import { RequestSchema } from './schema';
 
 export const dynamic = 'force-dynamic';
@@ -54,18 +55,12 @@ export async function GET(req: NextRequest) {
     const ingresses = ingressesResponse?.body.items || [];
     const service = serviceResponse?.body;
 
-    const ingressList = ingresses.map((item: V1Ingress) => {
-      const defaultDomain = item.metadata?.labels?.[publicDomainKey];
-      const tlsHost = item.spec?.tls?.[0]?.hosts?.[0];
-      return {
-        networkName: item.metadata?.name || '',
-        port: item.spec?.rules?.[0]?.http?.paths?.[0]?.backend?.service?.port?.number,
-        protocol: item.metadata?.annotations?.[ingressProtocolKey] || 'HTTP',
-        openPublicDomain: !!defaultDomain,
-        publicDomain: defaultDomain === tlsHost ? tlsHost : defaultDomain,
-        customDomain: defaultDomain === tlsHost ? '' : tlsHost
-      };
-    });
+    const ingressList = ingresses.map((item: V1Ingress) =>
+      adaptIngressToNetwork(item, {
+        fallbackDomain: process.env.INGRESS_DOMAIN || '',
+        customPublicDomainPrefixEnabled: process.env.CUSTOM_PUBLIC_DOMAIN_PREFIX_ENABLED
+      })
+    );
 
     const ports =
       service?.spec?.ports?.map((svcPort: any) => {
@@ -77,7 +72,9 @@ export async function GET(req: NextRequest) {
           networkName: ingressInfo?.networkName || '',
           exposesPublicDomain: ingressInfo?.openPublicDomain || false,
           publicDomain: ingressInfo?.publicDomain || '',
+          domain: ingressInfo?.domain || '',
           customDomain: ingressInfo?.customDomain || '',
+          routes: ingressInfo?.routes || [],
           serviceName: devboxName,
           privateAddress: `http://${devboxName}.${namespace}:${svcPort.port}`
         };

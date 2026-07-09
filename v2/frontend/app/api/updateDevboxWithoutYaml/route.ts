@@ -2,10 +2,11 @@ import { NextRequest } from 'next/server';
 import { infoLog } from '@labring/sealos-desktop-sdk';
 import { PatchUtils } from '@kubernetes/client-node';
 
-import { YamlKindEnum } from '@/constants/devbox';
+import { devboxKey, YamlKindEnum } from '@/constants/devbox';
 import { jsonRes } from '@/services/backend/response';
 import { authSession } from '@/services/backend/auth';
 import { getK8s } from '@/services/backend/kubernetes';
+import { validateDevboxNetworkAccess } from '@/services/backend/networkAccessValidation';
 import type { DevboxEditTypeV2, DevboxKindsType } from '@/types/devbox';
 import { splitCreateActionsByPatchDependency } from '@/utils/devboxUpdateOrder';
 import { generateYamlList } from '@/utils/json2Yaml';
@@ -30,18 +31,45 @@ export async function POST(req: NextRequest) {
 
     const oldEditableFormData = omitMergeBaseImageTopLayer(oldFormData);
     const newEditableFormData = omitMergeBaseImageTopLayer(newFormData);
+    const headerList = req.headers;
 
-    const newYamlList = generateYamlList(newEditableFormData, {
+    const { apiClient, applyYamlList, k8sCore, k8sNetworkingApp, k8sCustomObjects, namespace } = await getK8s({
+      kubeconfig: await authSession(headerList)
+    });
+
+    const validatedNewEditableFormData = await validateDevboxNetworkAccess(
+      newEditableFormData,
+      {
+        k8sNetworkingApp,
+        apiClient,
+        namespace,
+        ingressDomain: process.env.INGRESS_DOMAIN,
+        customDomainMode: process.env.CUSTOM_DOMAIN_MODE,
+        customDomainCertificateSecretName: process.env.CUSTOM_DOMAIN_CERTIFICATE_SECRET_NAME,
+        customPublicDomainPrefixEnabled: process.env.CUSTOM_PUBLIC_DOMAIN_PREFIX_ENABLED,
+        devboxName: newEditableFormData.name
+      }
+    );
+
+    const newYamlList = generateYamlList(validatedNewEditableFormData, {
       devboxAffinityEnable: process.env.DEVBOX_AFFINITY_ENABLE!,
       runtimeClassName: process.env.DEVBOX_RUNTIME_CLASS_NAME,
       ingressSecret: process.env.INGRESS_SECRET!,
-      gpuSchedulerMode: process.env.GPU_SCHEDULER_MODE
+      gpuSchedulerMode: process.env.GPU_SCHEDULER_MODE,
+      ingressDomain: process.env.INGRESS_DOMAIN,
+      customDomainMode: process.env.CUSTOM_DOMAIN_MODE,
+      customDomainCertificateSecretName: process.env.CUSTOM_DOMAIN_CERTIFICATE_SECRET_NAME,
+      customPublicDomainPrefixEnabled: process.env.CUSTOM_PUBLIC_DOMAIN_PREFIX_ENABLED
     });
     const oldYamlList = generateYamlList(oldEditableFormData, {
       devboxAffinityEnable: process.env.DEVBOX_AFFINITY_ENABLE!,
       runtimeClassName: process.env.DEVBOX_RUNTIME_CLASS_NAME,
       ingressSecret: process.env.INGRESS_SECRET!,
-      gpuSchedulerMode: process.env.GPU_SCHEDULER_MODE
+      gpuSchedulerMode: process.env.GPU_SCHEDULER_MODE,
+      ingressDomain: process.env.INGRESS_DOMAIN,
+      customDomainMode: process.env.CUSTOM_DOMAIN_MODE,
+      customDomainCertificateSecretName: process.env.CUSTOM_DOMAIN_CERTIFICATE_SECRET_NAME,
+      customPublicDomainPrefixEnabled: process.env.CUSTOM_PUBLIC_DOMAIN_PREFIX_ENABLED
     });
 
     const parsedNewYamlList = newYamlList.map((item) => item.value);
@@ -62,10 +90,22 @@ export async function POST(req: NextRequest) {
         error: 'formData can not be empty'
       });
     }
+    const liveIngressList = await k8sNetworkingApp
+      .listNamespacedIngress(
+        namespace,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        `${devboxKey}=${newEditableFormData.name}`
+      )
+      .then((response) => response.body.items || [])
+      .catch(() => []);
+
     const patch = patchYamlList({
       parsedOldYamlList: parsedOldYamlList,
       parsedNewYamlList: parsedNewYamlList,
-      originalYamlList: parsedNewYamlList as DevboxKindsType[]
+      originalYamlList: liveIngressList as DevboxKindsType[]
     });
 
     if (!patch || patch.length === 0) {
@@ -74,12 +114,6 @@ export async function POST(req: NextRequest) {
         error: 'params error'
       });
     }
-
-    const headerList = req.headers;
-
-    const { applyYamlList, k8sCore, k8sNetworkingApp, k8sCustomObjects, namespace } = await getK8s({
-      kubeconfig: await authSession(headerList)
-    });
 
     const crMap: Record<
       `${YamlKindEnum}`,

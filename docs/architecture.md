@@ -89,6 +89,40 @@ GPU prices and inventory come from the `node-system/node-gpu-info` ConfigMap plu
 
 v2 DevBox CRs carry `spec.runtimeClassName`, and the controller copies that value into the reconciled Pod spec. The default frontend-created RuntimeClass comes from `DEVBOX_RUNTIME_CLASS_NAME`, while server-created DevBoxes use `devbox.createDefaults.runtimeClassName` from the server YAML config. Empty values fall back to `devbox-runtime`.
 
+## Public Access Routing
+
+DevBox v2 public access remains frontend-managed Kubernetes networking, not a
+DevBox CRD field. The frontend stores network rows in form data, renders a
+Service plus one Ingress per public network, and reverses existing Ingresses
+back into network rows when editing.
+
+Managed public domains support both legacy full-host values and prefix mode.
+When `CUSTOM_PUBLIC_DOMAIN_PREFIX_ENABLED=true`, `publicDomain` is treated as a
+prefix and `domain` stores the suffix; existing full-host `publicDomain` values
+are split on read so older DevBoxes remain editable. When the flag is disabled,
+the generated Ingress label keeps the legacy full host.
+
+Custom domains support two modes. `CUSTOM_DOMAIN_MODE=cname` keeps the existing
+CNAME/HTTP challenge flow and creates a per-network cert-manager Issuer and
+Certificate for custom domains. `CUSTOM_DOMAIN_MODE=certificate` validates the
+domain against Admin-managed certificate state and writes the Ingress TLS secret
+to `CUSTOM_DOMAIN_CERTIFICATE_SECRET_NAME`; it does not create per-domain
+Issuer or Certificate resources.
+
+Route rules are stored as Ingress paths on the current network. Each route
+stores its own backend `serviceName` and `servicePort`, allowing the route to
+target the current DevBox Service/port or another Service/port in the current
+user namespace. The selector is read-only: DevBox lists existing Services for
+route backends, but route-rule editing does not create or mutate those Services.
+
+Create-page image port detection is also frontend-owned. When
+`IMAGE_PORTS_ENABLED=true`, the frontend route
+`v2/frontend/app/api/getImagePorts` reads registry manifest/config metadata and
+maps detected TCP EXPOSE ports into private DevBox network rows only while the
+form still matches its last auto-generated network state. It does not run the
+container, probe live Services, mutate Kubernetes resources, or map UDP/SCTP
+EXPOSE entries into DevBox networks.
+
 ## v2 Deployment Shape
 
 The unified v2 Sealos app package lives under `v2/deploy`. Its main Helm chart

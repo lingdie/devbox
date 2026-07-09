@@ -5,10 +5,12 @@ import { V1Ingress, V1Service } from '@kubernetes/client-node';
 import { authSession } from '@/services/backend/auth';
 import { getK8s } from '@/services/backend/kubernetes';
 import { jsonRes } from '@/services/backend/response';
-import { devboxKey, ingressProtocolKey, publicDomainKey } from '@/constants/devbox';
+import { devboxKey } from '@/constants/devbox';
 import { json2Service, json2Ingress } from '@/utils/json2Yaml';
 import { ProtocolType } from '@/types/devbox';
 import { UpdatePortsRequestSchema, nanoid } from './schema';
+import { adaptIngressToNetwork } from '@/utils/ingressNetwork';
+import { validateDevboxNetworkAccess } from '@/services/backend/networkAccessValidation';
 
 export const dynamic = 'force-dynamic';
 
@@ -65,26 +67,33 @@ async function getExistingPorts(
       const portName = port.name;
 
       const correspondingIngress = existingIngresses.find((ingress: V1Ingress) => {
-        const ingressPort =
-          ingress.spec?.rules?.[0]?.http?.paths?.[0]?.backend?.service?.port?.number;
-        return ingressPort === portNumber;
+        return adaptIngressToNetwork(ingress, {
+          fallbackDomain: process.env.INGRESS_DOMAIN || '',
+          customPublicDomainPrefixEnabled: process.env.CUSTOM_PUBLIC_DOMAIN_PREFIX_ENABLED
+        }).port === portNumber;
       });
 
       let publicDomain = '';
+      let domain = '';
       let customDomain = '';
       let networkName = '';
       let exposesPublicDomain = false;
       let protocol = 'HTTP';
+      let routes: any[] = [];
 
       if (correspondingIngress) {
-        networkName = correspondingIngress.metadata?.name || '';
-        const defaultDomain = correspondingIngress.metadata?.labels?.[publicDomainKey];
-        const tlsHost = correspondingIngress.spec?.tls?.[0]?.hosts?.[0];
-        protocol = correspondingIngress.metadata?.annotations?.[ingressProtocolKey] || 'HTTP';
+        const ingressInfo = adaptIngressToNetwork(correspondingIngress, {
+          fallbackDomain: process.env.INGRESS_DOMAIN || '',
+          customPublicDomainPrefixEnabled: process.env.CUSTOM_PUBLIC_DOMAIN_PREFIX_ENABLED
+        });
 
-        exposesPublicDomain = !!defaultDomain;
-        publicDomain = defaultDomain === tlsHost ? tlsHost : defaultDomain || '';
-        customDomain = defaultDomain === tlsHost ? '' : tlsHost || '';
+        networkName = ingressInfo.networkName || '';
+        protocol = ingressInfo.protocol || 'HTTP';
+        exposesPublicDomain = !!ingressInfo.openPublicDomain;
+        publicDomain = ingressInfo.publicDomain || '';
+        domain = ingressInfo.domain || '';
+        customDomain = ingressInfo.customDomain || '';
+        routes = ingressInfo.routes || [];
       }
 
       existingPorts.push({
@@ -94,7 +103,9 @@ async function getExistingPorts(
         networkName,
         exposesPublicDomain,
         publicDomain,
+        domain,
         customDomain,
+        routes,
         serviceName: service.metadata?.name,
         privateAddress: `http://${service.metadata?.name}.${namespace}:${portNumber}`
       });
@@ -115,17 +126,57 @@ async function createNewPort(
   devboxName: string,
   namespace: string,
   k8sCore: any,
+  apiClient: any,
+  k8sNetworkingApp: any,
   applyYamlList: any
 ) {
   const { INGRESS_SECRET, INGRESS_DOMAIN } = process.env;
 
-  const { number: port, protocol = 'HTTP', exposesPublicDomain = true, customDomain } = portConfig;
+  const {
+    number: port,
+    protocol = 'HTTP',
+    exposesPublicDomain = true,
+    customDomain,
+    publicDomain,
+    domain,
+    routes
+  } = portConfig;
 
   const networkName = `${devboxName}-${nanoid()}`;
-  const generatedPublicDomain = `${nanoid()}.${INGRESS_DOMAIN}`;
+  const generatedPublicDomain = publicDomain || `${nanoid()}.${INGRESS_DOMAIN}`;
   const portName = `port-${nanoid()}`;
+  const networkConfig = {
+    name: devboxName,
+    networks: [
+      {
+        networkName,
+        portName,
+        port,
+        protocol: protocol as ProtocolType,
+        openPublicDomain: exposesPublicDomain,
+        publicDomain: generatedPublicDomain,
+        domain: domain || '',
+        customDomain: customDomain || '',
+        routes: routes || []
+      }
+    ]
+  };
+  let validatedNetworkConfig = networkConfig;
 
   try {
+    if (exposesPublicDomain && INGRESS_SECRET) {
+      validatedNetworkConfig = await validateDevboxNetworkAccess(networkConfig, {
+        apiClient,
+        k8sNetworkingApp,
+        namespace,
+        ingressDomain: INGRESS_DOMAIN,
+        customDomainMode: process.env.CUSTOM_DOMAIN_MODE,
+        customDomainCertificateSecretName: process.env.CUSTOM_DOMAIN_CERTIFICATE_SECRET_NAME,
+        customPublicDomainPrefixEnabled: process.env.CUSTOM_PUBLIC_DOMAIN_PREFIX_ENABLED,
+        devboxName
+      });
+    }
+
     let existingService: V1Service | null = null;
     try {
       const serviceResponse = await k8sCore.readNamespacedService(devboxName, namespace);
@@ -174,41 +225,14 @@ async function createNewPort(
         { headers: { 'Content-type': PatchUtils.PATCH_FORMAT_JSON_MERGE_PATCH } }
       );
     } else {
-      const networkConfig = {
-        name: devboxName,
-        networks: [
-          {
-            networkName,
-            portName,
-            port,
-            protocol: protocol as ProtocolType,
-            openPublicDomain: exposesPublicDomain,
-            publicDomain: generatedPublicDomain,
-            customDomain: customDomain || ''
-          }
-        ]
-      };
-      await applyYamlList([json2Service(networkConfig)], 'create');
+      await applyYamlList([json2Service(validatedNetworkConfig)], 'create');
     }
 
     if (exposesPublicDomain && INGRESS_SECRET) {
-      const networkConfig = {
-        name: devboxName,
-        networks: [
-          {
-            networkName,
-            portName,
-            port,
-            protocol: protocol as ProtocolType,
-            openPublicDomain: exposesPublicDomain,
-            publicDomain: generatedPublicDomain,
-            customDomain: customDomain || ''
-          }
-        ]
-      };
-      const ingressYaml = json2Ingress(networkConfig, INGRESS_SECRET);
+      const ingressYaml = json2Ingress(validatedNetworkConfig, INGRESS_SECRET);
       await applyYamlList([ingressYaml], 'create');
     }
+    const validatedNetwork = validatedNetworkConfig.networks[0];
 
     const result = {
       portName,
@@ -216,8 +240,10 @@ async function createNewPort(
       protocol,
       networkName,
       exposesPublicDomain,
-      publicDomain: exposesPublicDomain ? generatedPublicDomain : '',
+      publicDomain: exposesPublicDomain ? validatedNetwork.publicDomain || generatedPublicDomain : '',
+      domain: validatedNetwork.domain || domain || '',
       customDomain: customDomain || '',
+      routes: validatedNetwork.routes || routes || [],
       serviceName: devboxName,
       privateAddress: `http://${devboxName}.${namespace}:${port}`
     };
@@ -227,7 +253,11 @@ async function createNewPort(
     if (error instanceof PortError) {
       throw error;
     }
-    throw new PortError(`Failed to create port ${port}: ${error.message}`, 500, error);
+    throw new PortError(
+      `Failed to create port ${port}: ${error.message}`,
+      error.statusCode || 500,
+      error.details || error
+    );
   }
 }
 
@@ -236,6 +266,7 @@ async function updateExistingPort(
   devboxName: string,
   namespace: string,
   k8sCore: any,
+  apiClient: any,
   k8sNetworkingApp: any,
   applyYamlList: any,
   existingPorts: any[]
@@ -298,22 +329,16 @@ async function updateExistingPort(
 
     if (
       updateFields.hasOwnProperty('exposesPublicDomain') ||
-      updateFields.customDomain !== undefined
+      updateFields.customDomain !== undefined ||
+      updateFields.publicDomain !== undefined ||
+      updateFields.domain !== undefined ||
+      updateFields.routes !== undefined
     ) {
       const { INGRESS_SECRET, INGRESS_DOMAIN } = process.env;
 
-      if (existingPort.networkName) {
-        try {
-          await k8sNetworkingApp.deleteNamespacedIngress(existingPort.networkName, namespace);
-        } catch (error: any) {
-          if (error.response?.statusCode !== 404) {
-          }
-        }
-      }
-
       if (updatedPort.exposesPublicDomain && INGRESS_SECRET) {
-        const generatedPublicDomain = `${nanoid()}.${INGRESS_DOMAIN}`;
-        const newNetworkName = `${devboxName}-${nanoid()}`;
+        const generatedPublicDomain = updatedPort.publicDomain || `${nanoid()}.${INGRESS_DOMAIN}`;
+        const newNetworkName = existingPort.networkName || `${devboxName}-${nanoid()}`;
 
         const networkConfig = {
           name: devboxName,
@@ -325,17 +350,48 @@ async function updateExistingPort(
               protocol: updatedPort.protocol as ProtocolType,
               openPublicDomain: true,
               publicDomain: generatedPublicDomain,
-              customDomain: updatedPort.customDomain || ''
+              domain: updatedPort.domain || '',
+              customDomain: updatedPort.customDomain || '',
+              routes: updatedPort.routes || []
             }
           ]
         };
 
-        const ingressYaml = json2Ingress(networkConfig, INGRESS_SECRET);
+        const validatedNetworkConfig = await validateDevboxNetworkAccess(networkConfig, {
+          apiClient,
+          k8sNetworkingApp,
+          namespace,
+          ingressDomain: INGRESS_DOMAIN,
+          customDomainMode: process.env.CUSTOM_DOMAIN_MODE,
+          customDomainCertificateSecretName: process.env.CUSTOM_DOMAIN_CERTIFICATE_SECRET_NAME,
+          customPublicDomainPrefixEnabled: process.env.CUSTOM_PUBLIC_DOMAIN_PREFIX_ENABLED,
+          devboxName
+        });
+        const ingressYaml = json2Ingress(validatedNetworkConfig, INGRESS_SECRET);
+        if (existingPort.networkName) {
+          try {
+            await k8sNetworkingApp.deleteNamespacedIngress(existingPort.networkName, namespace);
+          } catch (error: any) {
+            if (error.response?.statusCode !== 404) {
+            }
+          }
+        }
         await applyYamlList([ingressYaml], 'create');
+        const validatedNetwork = validatedNetworkConfig.networks[0];
 
         updatedPort.networkName = newNetworkName;
-        updatedPort.publicDomain = generatedPublicDomain;
+        updatedPort.publicDomain = validatedNetwork.publicDomain || generatedPublicDomain;
+        updatedPort.domain = validatedNetwork.domain || updatedPort.domain || '';
+        updatedPort.routes = validatedNetwork.routes || updatedPort.routes || [];
       } else {
+        if (existingPort.networkName) {
+          try {
+            await k8sNetworkingApp.deleteNamespacedIngress(existingPort.networkName, namespace);
+          } catch (error: any) {
+            if (error.response?.statusCode !== 404) {
+            }
+          }
+        }
         updatedPort.networkName = '';
         updatedPort.publicDomain = '';
       }
@@ -349,13 +405,6 @@ async function updateExistingPort(
       const { INGRESS_SECRET, INGRESS_DOMAIN } = process.env;
 
       if (INGRESS_SECRET) {
-        try {
-          await k8sNetworkingApp.deleteNamespacedIngress(existingPort.networkName, namespace);
-        } catch (error: any) {
-          if (error.response?.statusCode !== 404) {
-          }
-        }
-
         const networkConfig = {
           name: devboxName,
           networks: [
@@ -366,12 +415,30 @@ async function updateExistingPort(
               protocol: updateFields.protocol as ProtocolType,
               openPublicDomain: updatedPort.exposesPublicDomain,
               publicDomain: updatedPort.publicDomain,
-              customDomain: updatedPort.customDomain || ''
+              domain: updatedPort.domain || '',
+              customDomain: updatedPort.customDomain || '',
+              routes: updatedPort.routes || []
             }
           ]
         };
 
-        const ingressYaml = json2Ingress(networkConfig, INGRESS_SECRET);
+        const validatedNetworkConfig = await validateDevboxNetworkAccess(networkConfig, {
+          apiClient,
+          k8sNetworkingApp,
+          namespace,
+          ingressDomain: INGRESS_DOMAIN,
+          customDomainMode: process.env.CUSTOM_DOMAIN_MODE,
+          customDomainCertificateSecretName: process.env.CUSTOM_DOMAIN_CERTIFICATE_SECRET_NAME,
+          customPublicDomainPrefixEnabled: process.env.CUSTOM_PUBLIC_DOMAIN_PREFIX_ENABLED,
+          devboxName
+        });
+        const ingressYaml = json2Ingress(validatedNetworkConfig, INGRESS_SECRET);
+        try {
+          await k8sNetworkingApp.deleteNamespacedIngress(existingPort.networkName, namespace);
+        } catch (error: any) {
+          if (error.response?.statusCode !== 404) {
+          }
+        }
         await applyYamlList([ingressYaml], 'create');
       }
     }
@@ -381,7 +448,11 @@ async function updateExistingPort(
     if (error instanceof PortError) {
       throw error;
     }
-    throw new PortError(`Failed to update port '${portName}': ${error.message}`, 500, error);
+    throw new PortError(
+      `Failed to update port '${portName}': ${error.message}`,
+      error.statusCode || 500,
+      error.details || error
+    );
   }
 }
 
@@ -456,7 +527,7 @@ export async function PUT(req: NextRequest, { params }: { params: { name: string
     const devboxName = params.name;
     const headerList = req.headers;
 
-    const { applyYamlList, k8sCore, k8sNetworkingApp, namespace } = await getK8s({
+    const { applyYamlList, k8sCore, apiClient, k8sNetworkingApp, namespace } = await getK8s({
       kubeconfig: await authSession(headerList)
     });
 
@@ -474,6 +545,7 @@ export async function PUT(req: NextRequest, { params }: { params: { name: string
             devboxName,
             namespace,
             k8sCore,
+            apiClient,
             k8sNetworkingApp,
             applyYamlList,
             existingPorts
@@ -485,6 +557,8 @@ export async function PUT(req: NextRequest, { params }: { params: { name: string
             devboxName,
             namespace,
             k8sCore,
+            apiClient,
+            k8sNetworkingApp,
             applyYamlList
           );
           resultPorts.push(createdPort);

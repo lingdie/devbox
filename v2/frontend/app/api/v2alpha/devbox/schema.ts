@@ -71,6 +71,15 @@ const PortConfig = z.object({
   }),
   customDomain: z.string().optional().openapi({
     description: 'Custom domain (optional)'
+  }),
+  publicDomain: z.string().optional().openapi({
+    description: 'Public domain prefix or host (optional)'
+  }),
+  domain: z.string().optional().openapi({
+    description: 'Public domain suffix (optional)'
+  }),
+  routes: z.array(z.any()).optional().openapi({
+    description: 'Ingress route rules (optional)'
   })
 });
 
@@ -162,6 +171,12 @@ const PortResponseData = z.object({
   }),
   customDomain: z.string().openapi({
     description: 'Custom domain (if provided)'
+  }),
+  domain: z.string().optional().openapi({
+    description: 'Public domain suffix'
+  }),
+  routes: z.array(z.any()).optional().openapi({
+    description: 'Ingress route rules'
   }),
   serviceName: z.string().openapi({
     description: 'Service name'

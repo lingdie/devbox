@@ -25,10 +25,19 @@ pnpm -C v2/frontend test:devbox-deletion
 pnpm -C v2/frontend test:error-message
 pnpm -C v2/frontend test:header-import-actions
 pnpm -C v2/frontend test:import-upload-runtime
+pnpm -C v2/frontend test:network-domain-routes
+pnpm -C v2/frontend test:patch-yaml
 pnpm -C v2/frontend test:status-filter
 pnpm -C v2/frontend test:toast-panel-style
 pnpm -C v2/frontend test:webide-port
 ```
+
+Route-rule backend selection uses the read-only
+`GET /api/listBackendServices` route to list Services in the current user
+namespace. If the selector only shows the current DevBox Service, first verify
+the user's kubeconfig can list namespaced Services, then check the route handler
+logs for Kubernetes RBAC or API errors. Route-rule editing must not create or
+mutate Services.
 
 Verify v1 frontend when touching the legacy line:
 
@@ -117,8 +126,28 @@ Common frontend settings include:
 - `GUIDE_ENABLED`
 - `FORCED_LANGUAGE`
 - `DEVBOX_DOMAIN_CHALLENGE_SECRET`
+- `CUSTOM_PUBLIC_DOMAIN_PREFIX_ENABLED`; when `true`, v2 network rows edit
+  `publicDomain` as a prefix and keep the suffix in `domain`.
+- `PUBLIC_DOMAIN_RESERVED_PREFIXES`; comma-separated reserved prefixes rejected
+  by the public-domain prefix editor.
+- `CUSTOM_DOMAIN_MODE`; `cname` keeps CNAME/HTTP challenge verification, while
+  `certificate` switches custom-domain binding to Admin certificate coverage
+  checks.
+- `CUSTOM_DOMAIN_CERTIFICATE_SECRET_NAME`; shared TLS Secret used by
+  custom-domain Ingresses when `CUSTOM_DOMAIN_MODE=certificate`. In certificate
+  mode, the chart renders read-only frontend RBAC for
+  `sealos-system/custom-domain-certificate`, cert-manager Certificates, and
+  `higress-system/higress-https`; default `cname` mode does not render that
+  certificate-reader RBAC.
+- `IMAGE_PORTS_ENABLED`; defaults to disabled. Set to `true` to enable
+  create-page image EXPOSE port detection.
+- `IMAGE_PORTS_TRUSTED_REGISTRIES`; comma-separated trusted registry hostnames
+  that may resolve to private addresses for the server-side EXPOSE metadata
+  read. `REGISTRY_ADDR` is trusted automatically.
 
 Registry retagging requires HTTPS registry access from the frontend route handlers.
+Image EXPOSE port detection also requires HTTPS registry metadata access from
+the frontend route handlers.
 
 For cluster-local deployments, keep credentials such as `REGISTRY_USER`,
 `REGISTRY_PASSWORD`, and `DEVBOX_DOMAIN_CHALLENGE_SECRET` in a Secret and mount

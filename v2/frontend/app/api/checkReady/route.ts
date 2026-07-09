@@ -3,6 +3,7 @@ import { authSession } from '@/services/backend/auth';
 import { getK8s } from '@/services/backend/kubernetes';
 import { jsonRes } from '@/services/backend/response';
 import { NextRequest } from 'next/server';
+import { getIngressReadyProbePath } from '@/utils/ingressNetwork';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,7 +43,8 @@ export async function GET(request: NextRequest) {
 
         const rule = item.spec.rules[0];
         const host = rule.host;
-        const fetchUrl = `https://${host}`;
+        const probePath = getIngressReadyProbePath(item);
+        const fetchUrl = `https://${host}${probePath === '/' ? '' : probePath}`;
         const url = `https://${host}`;
 
         try {

@@ -26,6 +26,31 @@ export type DevboxStatusValueType = `${DevboxStatusEnum}`;
 export type DevboxReleaseStatusValueType = `${DevboxReleaseStatusEnum}`;
 export type RuntimeType = `${FrameworkTypeEnum}` | `${LanguageTypeEnum}` | `${OSTypeEnum}`;
 export type ProtocolType = 'HTTP' | 'GRPC' | 'WS';
+export type CustomDomainMode = 'cname' | 'certificate';
+export type NetworkRoutePathType = 'Prefix' | 'Exact' | 'ImplementationSpecific';
+
+export interface DevboxNetworkRouteType {
+  path: string;
+  pathType: NetworkRoutePathType;
+  serviceName?: string;
+  servicePort?: number;
+}
+
+export type DevboxBackendServiceItemType = {
+  name: string;
+  ports: {
+    name?: string;
+    port: number;
+    protocol?: string;
+  }[];
+};
+
+export type DevboxRouteBackendServiceOption = {
+  label: string;
+  value: string;
+  serviceName: string;
+  servicePort: number;
+};
 
 export type ShutdownModeType = 'Stopped' | 'Shutdown' | 'Paused';
 
@@ -62,7 +87,9 @@ export interface DevboxEditType {
     protocol: ProtocolType;
     openPublicDomain: boolean;
     publicDomain: string; // default domain
+    domain?: string; // public domain suffix
     customDomain: string; // custom domain
+    routes?: DevboxNetworkRouteType[];
   }[];
   env?: DevboxEnvType[];
 }
@@ -187,7 +214,9 @@ export interface NetworkType {
   protocol: ProtocolType;
   openPublicDomain: boolean;
   publicDomain: string; // default domain
+  domain?: string; // public domain suffix
   customDomain: string; // custom domain
+  routes?: DevboxNetworkRouteType[];
 }
 
 export interface DevboxListItemTypeV2 {

@@ -15,6 +15,7 @@ import { getRuntimeTemplateConfig, getTemplateDefaults } from '@/utils/templateC
 import { RequestSchema } from './schema';
 import { KBDevboxTypeV2 } from '@/types/k8s';
 import { waitForDeletingDevboxBeforeCreate } from '@/services/backend/devboxDeletion';
+import { validateDevboxNetworkAccess } from '@/services/backend/networkAccessValidation';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,7 +37,7 @@ export async function POST(req: NextRequest) {
     const hasExplicitConfigMaps = Object.prototype.hasOwnProperty.call(body, 'configMaps');
     const headerList = req.headers;
 
-    const { applyYamlList, k8sCustomObjects, namespace } = await getK8s({
+    const { apiClient, applyYamlList, k8sCustomObjects, k8sNetworkingApp, namespace } = await getK8s({
       kubeconfig: await authSession(headerList)
     });
 
@@ -88,7 +89,11 @@ export async function POST(req: NextRequest) {
       STORAGE_LIMIT,
       DEVBOX_RUNTIME_CLASS_NAME,
       NFS_STORAGE_CLASS_NAME,
-      GPU_SCHEDULER_MODE
+      GPU_SCHEDULER_MODE,
+      INGRESS_DOMAIN,
+      CUSTOM_DOMAIN_MODE,
+      CUSTOM_DOMAIN_CERTIFICATE_SECRET_NAME,
+      CUSTOM_PUBLIC_DOMAIN_PREFIX_ENABLED
     } = process.env;
     const templateDefaults = getTemplateDefaults(template.config);
     const finalDevboxForm = {
@@ -98,23 +103,38 @@ export async function POST(req: NextRequest) {
       configMaps:
         hasExplicitConfigMaps ? devboxForm.configMaps : templateDefaults.configMaps || []
     };
+    const validatedDevboxForm = await validateDevboxNetworkAccess(finalDevboxForm, {
+      k8sNetworkingApp,
+      apiClient,
+      namespace,
+      ingressDomain: INGRESS_DOMAIN,
+      customDomainMode: CUSTOM_DOMAIN_MODE,
+      customDomainCertificateSecretName: CUSTOM_DOMAIN_CERTIFICATE_SECRET_NAME,
+      customPublicDomainPrefixEnabled: CUSTOM_PUBLIC_DOMAIN_PREFIX_ENABLED,
+      devboxName: finalDevboxForm.name
+    });
 
     // Create PVC first (if volumes exist)
-    const pvc = json2PVC(finalDevboxForm, NFS_STORAGE_CLASS_NAME || 'nfs-csi');
+    const pvc = json2PVC(validatedDevboxForm, NFS_STORAGE_CLASS_NAME || 'nfs-csi');
 
     // Create ConfigMap (if configMaps exist)
-    const configMap = json2ConfigMap(finalDevboxForm);
+    const configMap = json2ConfigMap(validatedDevboxForm);
 
     // Create Devbox, Service, and Ingress
     const devbox = json2Devbox(
-      finalDevboxForm,
+      validatedDevboxForm,
       DEVBOX_AFFINITY_ENABLE,
       STORAGE_LIMIT,
       GPU_SCHEDULER_MODE,
       DEVBOX_RUNTIME_CLASS_NAME
     );
-    const service = json2Service(finalDevboxForm);
-    const ingress = json2Ingress(finalDevboxForm, INGRESS_SECRET as string);
+    const service = json2Service(validatedDevboxForm);
+    const ingress = json2Ingress(validatedDevboxForm, INGRESS_SECRET as string, {
+      ingressDomain: INGRESS_DOMAIN,
+      customDomainMode: CUSTOM_DOMAIN_MODE,
+      customDomainCertificateSecretName: CUSTOM_DOMAIN_CERTIFICATE_SECRET_NAME,
+      customPublicDomainPrefixEnabled: CUSTOM_PUBLIC_DOMAIN_PREFIX_ENABLED
+    });
 
     // Apply all YAMLs in order: PVC -> ConfigMap -> Devbox -> Service -> Ingress
     const yamlList = [pvc, configMap, devbox, service, ingress].filter((yaml) => yaml !== '');

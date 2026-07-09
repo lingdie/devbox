@@ -50,6 +50,15 @@ const UpdatePortConfig = z.object({
   }),
   customDomain: z.string().optional().openapi({
     description: 'Custom domain - optional for updates'
+  }),
+  publicDomain: z.string().optional().openapi({
+    description: 'Public domain prefix or host - optional for updates'
+  }),
+  domain: z.string().optional().openapi({
+    description: 'Public domain suffix - optional for updates'
+  }),
+  routes: z.array(z.any()).optional().openapi({
+    description: 'Ingress route rules - optional for updates'
   })
 });
 
@@ -65,6 +74,15 @@ const CreatePortConfig = z.object({
   }),
   customDomain: z.string().optional().openapi({
     description: 'Custom domain (optional)'
+  }),
+  publicDomain: z.string().optional().openapi({
+    description: 'Public domain prefix or host (optional)'
+  }),
+  domain: z.string().optional().openapi({
+    description: 'Public domain suffix (optional)'
+  }),
+  routes: z.array(z.any()).optional().openapi({
+    description: 'Ingress route rules (optional)'
   })
 });
 
@@ -162,6 +180,12 @@ const PortSchema = z.object({
   networkName: z.string().optional().openapi({
     description: 'Network/Ingress name'
   }),
+  publicDomain: z.string().optional().openapi({
+    description: 'Managed public domain prefix or host'
+  }),
+  domain: z.string().optional().openapi({
+    description: 'Managed public domain suffix'
+  }),
   publicHost: z.string().optional().openapi({
     description: 'Public host domain',
     example: 'xyz789.cloud.sealos.io'
@@ -169,6 +193,9 @@ const PortSchema = z.object({
   publicAddress: z.string().optional().openapi({
     description: 'Public access address',
     example: 'https://xyz789.cloud.sealos.io'
+  }),
+  routes: z.array(z.any()).optional().openapi({
+    description: 'Ingress route rules'
   }),
   customDomain: z.string().optional().openapi({
     description: 'Custom domain (if configured)'
@@ -275,6 +302,12 @@ const PortResponseData = z.object({
   }),
   customDomain: z.string().openapi({
     description: 'Custom domain (if provided)'
+  }),
+  domain: z.string().optional().openapi({
+    description: 'Public domain suffix'
+  }),
+  routes: z.array(z.any()).optional().openapi({
+    description: 'Ingress route rules'
   }),
   serviceName: z.string().optional().openapi({
     description: 'Kubernetes service name'

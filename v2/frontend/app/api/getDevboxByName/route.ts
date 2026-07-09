@@ -1,4 +1,4 @@
-import { devboxKey, ingressProtocolKey, publicDomainKey } from '@/constants/devbox';
+import { devboxKey } from '@/constants/devbox';
 import { MockDevboxDetail } from '@/constants/mock';
 import { authSession } from '@/services/backend/auth';
 import { getK8s } from '@/services/backend/kubernetes';
@@ -10,6 +10,7 @@ import { PortInfos } from '@/types/ingress';
 import { KBDevboxTypeV2 } from '@/types/k8s';
 import { adaptDevboxDetailV2 } from '@/utils/adapt';
 import { buildFallbackTemplateDetail, isValidTemplateID } from '@/utils/devboxTemplate';
+import { adaptIngressToNetwork } from '@/utils/ingressNetwork';
 import { NextRequest } from 'next/server';
 
 export const dynamic = 'force-dynamic';
@@ -109,18 +110,12 @@ export async function GET(req: NextRequest) {
     const configMaps = configMapsResponse?.body.items || [];
     const pvcs = pvcsResponse?.body.items || [];
 
-    const ingressList = ingresses.map((item) => {
-      const defaultDomain = item.metadata?.labels?.[publicDomainKey];
-      const tlsHost = item.spec?.tls?.[0]?.hosts?.[0];
-      return {
-        networkName: item.metadata?.name,
-        port: item.spec?.rules?.[0]?.http?.paths?.[0]?.backend?.service?.port?.number,
-        protocol: item.metadata?.annotations?.[ingressProtocolKey],
-        openPublicDomain: !!defaultDomain,
-        publicDomain: defaultDomain === tlsHost ? tlsHost : defaultDomain,
-        customDomain: defaultDomain === tlsHost ? '' : tlsHost
-      };
-    });
+    const ingressList = ingresses.map((item) =>
+      adaptIngressToNetwork(item, {
+        fallbackDomain: process.env.INGRESS_DOMAIN || '',
+        customPublicDomainPrefixEnabled: process.env.CUSTOM_PUBLIC_DOMAIN_PREFIX_ENABLED
+      })
+    );
 
     const portInfos: PortInfos =
       service?.spec?.ports?.map((svcport) => {
@@ -132,7 +127,9 @@ export async function GET(req: NextRequest) {
           networkName: ingressInfo?.networkName,
           openPublicDomain: !!ingressInfo?.openPublicDomain,
           publicDomain: ingressInfo?.publicDomain,
-          customDomain: ingressInfo?.customDomain
+          domain: ingressInfo?.domain,
+          customDomain: ingressInfo?.customDomain,
+          routes: ingressInfo?.routes
         };
       }) || [];
 

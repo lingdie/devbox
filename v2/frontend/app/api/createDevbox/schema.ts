@@ -85,9 +85,29 @@ const NetworkSchema = (devboxName: string) =>
       .openapi({
         description: 'Public domain, no need to fill in'
       }),
+    domain: z.string().optional().default('').openapi({
+      description: 'Public domain suffix'
+    }),
     customDomain: z.string().optional().default('').openapi({
       description: 'Custom domain, no need to fill in'
-    })
+    }),
+    routes: z
+      .array(
+        z.object({
+          path: z.string().default('/'),
+          pathType: z
+            .enum(['Prefix', 'Exact', 'ImplementationSpecific'])
+            .optional()
+            .default('Prefix'),
+          serviceName: z.string().optional(),
+          servicePort: z.number().optional()
+        })
+      )
+      .optional()
+      .default([])
+      .openapi({
+        description: 'Ingress route rules for this network'
+      })
   });
 
 export const RequestSchema = z

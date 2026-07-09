@@ -12,6 +12,7 @@ import type { DevboxKindsType, DevboxPatchPropsType } from '@/types/devbox';
 dayjs.extend(duration);
 
 const decodeJsonPointerToken = (token: string) => token.replace(/~1/g, '/').replace(/~0/g, '~');
+const encodeJsonPointerToken = (token: string) => token.replace(/~/g, '~0').replace(/\//g, '~1');
 const isUnsafeProtoKey = (key: string) =>
   key === '__proto__' || key === 'prototype' || key === 'constructor';
 const DEVBOX_CONFIG_MERGE_PATCH_DELETE_PATHS = new Set([
@@ -19,6 +20,31 @@ const DEVBOX_CONFIG_MERGE_PATCH_DELETE_PATHS = new Set([
   '/spec/config/volumes',
   '/spec/config/volumeMounts'
 ]);
+const INGRESS_MERGE_PATCH_DELETE_ANNOTATIONS = new Set(['nginx.ingress.kubernetes.io/use-regex']);
+
+const setObjectPathValue = (target: Record<string, any>, path: string, value: unknown) => {
+  const fieldPath = path
+    .split('/')
+    .slice(1)
+    .map(decodeJsonPointerToken);
+  if (fieldPath.length === 0 || fieldPath.some(isUnsafeProtoKey)) {
+    return;
+  }
+
+  let current = target;
+  fieldPath.slice(0, -1).forEach((key) => {
+    if (!current[key] || typeof current[key] !== 'object' || Array.isArray(current[key])) {
+      current[key] = {};
+    }
+    current = current[key];
+  });
+
+  current[fieldPath[fieldPath.length - 1]] = value;
+};
+
+const addNullMergePatchValue = (target: Record<string, any>, path: string) => {
+  setObjectPathValue(target, path, null);
+};
 
 const findMatchingYamlObject = (
   yamlList: unknown[],
@@ -144,8 +170,24 @@ export const patchYamlList = ({
 
     if (oldFormJson) {
       const patchRes = jsonpatch.compare(oldFormJson, newYamlJson);
+      const originalYamlJson = findMatchingYamlObject(
+        originalYamlList,
+        oldFormJson?.kind,
+        oldFormJson?.metadata?.name
+      );
+      const liveIngressAnnotationsToClear =
+        oldFormJson.kind === YamlKindEnum.Ingress
+          ? Object.keys((originalYamlJson as any)?.metadata?.annotations || {}).filter(
+              (key) =>
+                INGRESS_MERGE_PATCH_DELETE_ANNOTATIONS.has(key) &&
+                !Object.prototype.hasOwnProperty.call(
+                  (newYamlJson as any)?.metadata?.annotations || {},
+                  key
+                )
+            )
+          : [];
 
-      if (patchRes.length === 0) {
+      if (patchRes.length === 0 && liveIngressAnnotationsToClear.length === 0) {
         return;
       }
 
@@ -153,12 +195,7 @@ export const patchYamlList = ({
       const actionsJson = (() => {
         try {
           /* find cr json */
-          let crOldYamlJson =
-            findMatchingYamlObject(
-              originalYamlList,
-              oldFormJson?.kind,
-              oldFormJson?.metadata?.name
-            ) || oldFormJson;
+          let crOldYamlJson = originalYamlJson || oldFormJson;
 
           if (!crOldYamlJson) {
             return newYamlJson;
@@ -193,6 +230,34 @@ export const patchYamlList = ({
           const patchResYamlJson = jsonpatch.applyPatch(crOldYamlJson, _patchRes, true).newDocument;
 
           _patchRes.forEach((op) => {
+            if (oldFormJson.kind === YamlKindEnum.Ingress) {
+              if (op.op === 'remove' && op.path.startsWith('/metadata/annotations/')) {
+                addNullMergePatchValue(patchResYamlJson, op.path);
+              } else if (op.op === 'replace' && op.path === '/metadata/annotations') {
+                const oldAnnotations = (oldFormJson as any)?.metadata?.annotations || {};
+                const newAnnotations = ((op as any).value || {}) as Record<string, string>;
+                Object.keys(oldAnnotations).forEach((key) => {
+                  if (!Object.prototype.hasOwnProperty.call(newAnnotations, key)) {
+                    setObjectPathValue(
+                      patchResYamlJson,
+                      `/metadata/annotations/${encodeJsonPointerToken(key)}`,
+                      null
+                    );
+                  }
+                });
+              }
+            }
+          });
+
+          liveIngressAnnotationsToClear.forEach((key) => {
+            setObjectPathValue(
+              patchResYamlJson,
+              `/metadata/annotations/${encodeJsonPointerToken(key)}`,
+              null
+            );
+          });
+
+          _patchRes.forEach((op) => {
             if (oldFormJson.kind !== YamlKindEnum.Devbox) return;
 
             if (op.op === 'remove') {
@@ -212,23 +277,7 @@ export const patchYamlList = ({
                 op.path.startsWith('/spec/config/annotations/') ||
                 DEVBOX_CONFIG_MERGE_PATCH_DELETE_PATHS.has(op.path)
               ) {
-                const fieldPath = op.path
-                  .split('/')
-                  .slice(1)
-                  .map(decodeJsonPointerToken);
-                if (fieldPath.some(isUnsafeProtoKey)) {
-                  return;
-                }
-
-                const nullOp: jsonpatch.Operation = {
-                  op: 'add',
-                  path: op.path,
-                  value: null
-                };
-                const nullOpError = jsonpatch.validate([nullOp], patchResYamlJson);
-                if (!nullOpError) {
-                  jsonpatch.applyPatch(patchResYamlJson, [nullOp], true);
-                }
+                addNullMergePatchValue(patchResYamlJson, op.path);
               }
             } else if (op.op === 'replace' && op.path === '/spec/config/annotations') {
               const oldAnnotations = (oldFormJson as any)?.spec?.config?.annotations;
