@@ -403,22 +403,6 @@ resolve_devbox_values() {
     "$(get_configmap_data sealos-system devbox-config domainChallengeSecret)" \
     "$(get_secret_data "${NAMESPACE}" devbox-frontend-runtime DEVBOX_DOMAIN_CHALLENGE_SECRET)" \
     "$(random_secret)")"
-  custom_public_domain_prefix_enabled="$(first_non_empty \
-    "${customPublicDomainPrefixEnabled:-${CUSTOM_PUBLIC_DOMAIN_PREFIX_ENABLED:-}}" \
-    "$(get_configmap_data sealos-system devbox-config customPublicDomainPrefixEnabled)" \
-    "false")"
-  public_domain_reserved_prefixes="$(first_non_empty \
-    "${publicDomainReservedPrefixes:-${PUBLIC_DOMAIN_RESERVED_PREFIXES:-}}" \
-    "$(get_configmap_data sealos-system devbox-config publicDomainReservedPrefixes)" \
-    "")"
-  custom_domain_mode="$(first_non_empty \
-    "${customDomainMode:-${CUSTOM_DOMAIN_MODE:-}}" \
-    "$(get_configmap_data sealos-system devbox-config customDomainMode)" \
-    "cname")"
-  custom_domain_certificate_secret_name="$(first_non_empty \
-    "${customDomainCertificateSecretName:-${CUSTOM_DOMAIN_CERTIFICATE_SECRET_NAME:-}}" \
-    "$(get_configmap_data sealos-system devbox-config customDomainCertificateSecretName)" \
-    "${cert_secret_name:-wildcard-cert}")"
   ssh_host_key_seed="$(first_non_empty \
     "${sshHostKeySeed:-${SSH_HOST_KEY_SEED:-}}" \
     "${legacy_ssh_host_key_seed}" \
