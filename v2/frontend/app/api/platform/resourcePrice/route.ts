@@ -7,6 +7,7 @@ import { K8sApiDefault } from '@/services/backend/kubernetes';
 import type { GpuAliasMap, GpuAliasName } from '@/types/gpu';
 
 export const dynamic = 'force-dynamic';
+export const fetchCache = 'force-no-store';
 
 type ResourcePriceType = {
   data: {
@@ -70,7 +71,8 @@ export async function GET(req: NextRequest) {
     const getResourcePrice = async () => {
       try {
         const res = await fetch(`${baseUrl}/account/v1alpha1/properties`, {
-          method: 'POST'
+          method: 'POST',
+          cache: 'no-store'
         });
 
         const data: ResourcePriceType = await res.clone().json();

@@ -15,6 +15,10 @@ import { getErrText, patchYamlList } from '@/utils/tools';
 import { useConfirm } from '@/hooks/useConfirm';
 import { generateYamlList } from '@/utils/json2Yaml';
 import { buildDevboxQuotaRequirements } from '@/utils/devboxQuota';
+import {
+  alignDevboxMemoryToSlideMarks,
+  parseMemorySlideMarkList
+} from '@/utils/devboxResourceMarks';
 import { createDevbox, restartDevbox, updateDevbox } from '@/api/devbox';
 import { checkCustomDomainCertificateCoverage, checkPublicDomain } from '@/api/platform';
 import type { DevboxEditTypeV2, DevboxKindsType, DevboxPatchPropsType } from '@/types/devbox';
@@ -113,38 +117,56 @@ const DevboxCreatePage = () => {
   const [captureFrom, setCaptureFrom] = useState('');
   const [captureScrollTo, setCaptureScrollTo] = useState('');
   const [captureDevboxName, setCaptureDevboxName] = useState('');
+  const memorySlideMarkList = useMemo(
+    () => parseMemorySlideMarkList(env.memorySlideMarkList),
+    [env.memorySlideMarkList]
+  );
+  const createDefaultFormData = useMemo(
+    () => alignDevboxMemoryToSlideMarks(defaultDevboxEditValueV2, memorySlideMarkList),
+    [memorySlideMarkList]
+  );
   const formHook = useForm<DevboxEditTypeV2>({
-    defaultValues: defaultDevboxEditValueV2
+    defaultValues: createDefaultFormData
   });
 
   useEffect(() => {
     const name = searchParams.get('name');
     const from = searchParams.get('from');
     const scrollTo = searchParams.get('scrollTo');
-    if (name && name !== captureDevboxName) {
-      setCaptureDevboxName(name);
-      if (from) {
-        setCaptureFrom(from);
+    if (name) {
+      if (name !== captureDevboxName) {
+        setCaptureDevboxName(name);
+        if (from) {
+          setCaptureFrom(from);
+        }
+        if (scrollTo) {
+          setCaptureScrollTo(scrollTo);
+        }
       }
-      if (scrollTo) {
-        setCaptureScrollTo(scrollTo);
-      }
-    } else if (from === 'template') {
+      return;
+    }
+
+    if (from === 'template') {
       const savedFormData = localStorage.getItem('devbox_create_form_data');
       if (savedFormData) {
         try {
           const formData = JSON.parse(savedFormData);
-          formHook.reset({
-            ...defaultDevboxEditValueV2,
-            ...formData
-          });
+          formHook.reset(
+            alignDevboxMemoryToSlideMarks(
+              {
+                ...createDefaultFormData,
+                ...formData
+              },
+              memorySlideMarkList
+            )
+          );
           localStorage.removeItem('devbox_create_form_data');
         } catch (error) {
           console.error('Failed to parse saved form data:', error);
         }
       }
     }
-  }, [searchParams, formHook]);
+  }, [captureDevboxName, createDefaultFormData, memorySlideMarkList, searchParams, formHook]);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const isEdit = useMemo(() => !!devboxName, []);
@@ -176,7 +198,7 @@ const DevboxCreatePage = () => {
     [templateListQuery.data?.templateList]
   );
 
-  const generateDefaultYamlList = () => generateYamlList(defaultDevboxEditValueV2, env);
+  const generateDefaultYamlList = () => generateYamlList(formHook.getValues(), env);
 
   // update yamlList every time yamlList change
   const debouncedUpdateYaml = useMemo(
@@ -234,6 +256,23 @@ const DevboxCreatePage = () => {
       debouncedUpdateYaml.cancel();
     };
   }, [debouncedUpdateYaml, env, formHook]);
+
+  const currentMemory = formHook.watch('memory');
+
+  useEffect(() => {
+    if (isEdit) return;
+
+    const currentFormData = formHook.getValues();
+    const alignedFormData = alignDevboxMemoryToSlideMarks(currentFormData, memorySlideMarkList);
+
+    if (alignedFormData === currentFormData) return;
+
+    formHook.setValue('memory', alignedFormData.memory);
+    if (alignedFormData.sharedMemory !== currentFormData.sharedMemory) {
+      formHook.setValue('sharedMemory', alignedFormData.sharedMemory);
+    }
+    setYamlList(generateYamlList(alignedFormData, env));
+  }, [currentMemory, env, formHook, isEdit, memorySlideMarkList]);
 
   const { refetch: refetchPrice } = useQuery(['init-price'], setSourcePrice, {
     enabled: !!sourcePrice?.gpu,

@@ -61,6 +61,21 @@ test('parseNumericSliderMarks applies value scale and label formatter', () => {
   );
 });
 
+test('parseNumericSliderMarks maps memory Gi marks to Mi values', () => {
+  assert.deepEqual(
+    parseNumericSliderMarks({
+      raw: '8,16,32',
+      fallback,
+      valueScale: 1024
+    }),
+    [
+      { label: '8', value: 8192 },
+      { label: '16', value: 16384 },
+      { label: '32', value: 32768 }
+    ]
+  );
+});
+
 test('parseNumericSliderMarks falls back for empty or invalid values', () => {
   assert.deepEqual(parseNumericSliderMarks({ raw: '', fallback }), fallback);
   assert.deepEqual(parseNumericSliderMarks({ raw: 'foo,0,-1', fallback }), fallback);

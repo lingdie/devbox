@@ -6,18 +6,10 @@ import { useFormContext } from 'react-hook-form';
 
 import { DevboxEditTypeV2 } from '@/types/devbox';
 import { useEnvStore } from '@/stores/env';
-import { parseNumericSliderMarks } from '@/utils/sliderMarks';
+import { parseMemorySlideMarkList } from '@/utils/devboxResourceMarks';
 
 import { Label } from '@labring/sealos-ui/label';
 import { Slider } from '@labring/sealos-ui/slider';
-
-const fallbackMemorySlideMarkList = [
-  { label: '2', value: 2048 },
-  { label: '4', value: 4096 },
-  { label: '8', value: 8192 },
-  { label: '16', value: 16384 },
-  { label: '32', value: 32768 }
-];
 
 export default function Memory() {
   const t = useTranslations();
@@ -25,11 +17,7 @@ export default function Memory() {
   const { watch, setValue } = useFormContext<DevboxEditTypeV2>();
 
   const MemorySlideMarkList = useMemo(() => {
-    return parseNumericSliderMarks({
-      raw: env.memorySlideMarkList,
-      fallback: fallbackMemorySlideMarkList,
-      valueScale: 1024
-    });
+    return parseMemorySlideMarkList(env.memorySlideMarkList);
   }, [env.memorySlideMarkList]);
 
   const currentValue = watch('memory');
