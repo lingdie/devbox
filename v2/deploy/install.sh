@@ -86,6 +86,31 @@ get_configmap_data() {
   fetch_configmap_data_key "${name}" "${key}" "${namespace}" 1 0 2>/dev/null || true
 }
 
+get_required_configmap_data_if_present() {
+  local namespace=$1
+  local name=$2
+  local key=$3
+  local resource=""
+  local value=""
+
+  if ! resource="$(kubectl get configmap "${name}" -n "${namespace}" \
+    --ignore-not-found -o name --request-timeout=30s 2>/dev/null)"; then
+    die "Failed to check ${namespace}/${name} before preserving ${key}; refusing to continue because the SSH host key could change."
+  fi
+  if [ -z "${resource}" ]; then
+    return 0
+  fi
+
+  if ! value="$(fetch_configmap_data_key "${name}" "${key}" "${namespace}" 5 1 2>/dev/null)"; then
+    die "Failed to read ${namespace}/${name}/${key}; refusing to continue because the SSH host key could change."
+  fi
+  if [ -z "${value}" ]; then
+    die "Existing ConfigMap ${namespace}/${name} has an empty ${key}; refusing to continue because the SSH host key could change."
+  fi
+
+  printf '%s' "${value}"
+}
+
 decode_base64() {
   local raw=$1
   local decoded=""
@@ -323,11 +348,21 @@ prepare_user_values() {
 
 collect_legacy_values() {
   local legacy_server_config=""
+  local explicit_ssh_host_key_seed="${sshHostKeySeed:-${SSH_HOST_KEY_SEED:-}}"
 
   legacy_server_config="$(kubectl get configmap devbox-server-config -n devbox-server -o "jsonpath={.data.config\\.yaml}" 2>/dev/null || true)"
   legacy_server_gateway_domain="$(read_legacy_config_value "${legacy_server_config}" '.gateway.domain')"
   legacy_frontend_domain_secret="$(get_secret_data devbox-frontend devbox-frontend-runtime DEVBOX_DOMAIN_CHALLENGE_SECRET)"
-  legacy_ssh_host_key_seed="$(get_configmap_data devbox-system sshgate SSH_HOST_KEY_SEED)"
+  legacy_ssh_host_key_seed=""
+  current_ssh_host_key_seed=""
+  if [ -z "${explicit_ssh_host_key_seed}" ]; then
+    legacy_ssh_host_key_seed="$(get_required_configmap_data_if_present devbox-system sshgate SSH_HOST_KEY_SEED)"
+    if [ "${NAMESPACE}" = "devbox-system" ]; then
+      current_ssh_host_key_seed="${legacy_ssh_host_key_seed}"
+    else
+      current_ssh_host_key_seed="$(get_required_configmap_data_if_present "${NAMESPACE}" sshgate SSH_HOST_KEY_SEED)"
+    fi
+  fi
   legacy_server_jwt_secret="$(get_secret_data devbox-server devbox-server-jwt-key jwt-signing.key)"
 }
 
@@ -406,7 +441,7 @@ resolve_devbox_values() {
   ssh_host_key_seed="$(first_non_empty \
     "${sshHostKeySeed:-${SSH_HOST_KEY_SEED:-}}" \
     "${legacy_ssh_host_key_seed}" \
-    "$(get_configmap_data "${NAMESPACE}" sshgate SSH_HOST_KEY_SEED)")"
+    "${current_ssh_host_key_seed}")"
   ssh_domain="$(first_non_empty "devbox-ssh.${cloud_domain}")"
 }
 
