@@ -112,7 +112,6 @@ export async function POST(req: NextRequest) {
       {
         spec: {
           network: {
-            type: 'NodePort',
             extraPorts
           },
           config: {

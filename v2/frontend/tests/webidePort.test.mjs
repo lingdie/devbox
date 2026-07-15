@@ -156,3 +156,17 @@ test('WebIDE readiness only matches the target full host', () => {
     true
   );
 });
+
+test('WebIDE port update preserves the DevBox network type', () => {
+  const source = fs.readFileSync(
+    path.join(process.cwd(), 'app/api/updateDevboxWebIDEPort/route.ts'),
+    'utf8'
+  );
+  const patchIndex = source.indexOf('patchNamespacedCustomObject(');
+  const servicePatchIndex = source.indexOf('const serviceResponse', patchIndex);
+  const devboxPatchBlock = source.slice(patchIndex, servicePatchIndex);
+
+  assert.match(devboxPatchBlock, /network:\s*{\s*extraPorts\s*}/s);
+  assert.equal(devboxPatchBlock.includes("type: 'NodePort'"), false);
+  assert.equal(devboxPatchBlock.includes('type: "NodePort"'), false);
+});
