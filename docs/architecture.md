@@ -138,6 +138,19 @@ ConfigMap files are represented as form entries and rendered into ConfigMap volu
 
 Backend route handlers return structured JSON through `services/backend/response.ts`. Kubernetes quota errors are normalized to i18n keys before generic 403 permission mapping so users see resource-specific guidance.
 
+Lifecycle routes that change `Devbox.spec.state` preflight the current commit
+record before mutating frontend-managed Ingress state. If
+`status.commitRecords[status.contentID].commitStatus` is `Committing`, internal
+frontend routes return a 409 i18n key and v2alpha routes return a 409 conflict
+instead of allowing the CRD validation rule to surface a raw Kubernetes 422
+after partial Ingress changes.
+
+The v2 frontend also adapts the same commit state into `isCommitting` for list
+and detail views. Release, start, pause, and restart controls are disabled while
+the current commit record is `Committing`; detail status polling continues in
+that state even if the DevBox is otherwise paused or stopped so the UI can
+re-enable actions once the release completes.
+
 DevBox delete/recreate flows preserve name reuse semantics across internal,
 v1-compatible, and v2alpha APIs. Delete handlers wait until the DevBox CR is
 gone before reporting success, and create handlers wait when an existing

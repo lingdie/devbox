@@ -14,6 +14,11 @@ import {
 import { json2DevboxRelease } from '@/utils/json2Yaml';
 import { ReleaseAndDeployDevboxRequestSchema } from './schema';
 import { z } from 'zod';
+import {
+  DEVBOX_COMMIT_IN_PROGRESS_MESSAGE,
+  isDevboxCommitInProgress,
+  isDevboxStateChangeBlockedByCommitError
+} from '@/services/backend/devboxLifecycle';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +32,21 @@ export async function POST(req: NextRequest) {
     const { applyYamlList, namespace, k8sCustomObjects, k8sCore, k8sNetworkingApp } = await getK8s({
       kubeconfig: await authSession(headerList)
     });
+
+    const { body: currentDevbox } = (await k8sCustomObjects.getNamespacedCustomObject(
+      'devbox.sealos.io',
+      'v1alpha2',
+      namespace,
+      'devboxes',
+      devboxName
+    )) as { body: unknown };
+
+    if (isDevboxCommitInProgress(currentDevbox)) {
+      return jsonRes({
+        code: 409,
+        message: DEVBOX_COMMIT_IN_PROGRESS_MESSAGE
+      });
+    }
 
     // 2. shutdown devbox
     const ingressesResponse2 = await k8sNetworkingApp.listNamespacedIngress(
@@ -314,6 +334,14 @@ export async function POST(req: NextRequest) {
     return jsonRes(response);
   } catch (err: any) {
     console.log(err);
+    if (isDevboxStateChangeBlockedByCommitError(err)) {
+      return jsonRes({
+        code: 409,
+        message: DEVBOX_COMMIT_IN_PROGRESS_MESSAGE,
+        data: err?.body || err
+      });
+    }
+
     if (err instanceof z.ZodError) {
       return jsonRes({
         code: 400,

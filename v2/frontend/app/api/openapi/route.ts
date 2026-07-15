@@ -91,12 +91,31 @@ import {
   GetPrivateKeyResponseSchema,
   GetPrivateKeyErrorResponseSchema
 } from '../v1/devbox/[name]/privatekey/schema';
+import { DEVBOX_COMMIT_IN_PROGRESS_MESSAGE } from '@/services/backend/devboxLifecycle';
 
 const ErrorResponseSchema = z.object({
   code: z.number(),
   message: z.string(),
   data: z.string().optional()
 });
+
+const lifecycleCommitInProgressResponse = {
+  description: 'Conflict - the current Devbox content is still committing.',
+  content: {
+    'application/json': {
+      schema: ErrorResponseSchema,
+      examples: {
+        commit_in_progress: {
+          summary: 'Commit in progress',
+          value: {
+            code: 409,
+            message: DEVBOX_COMMIT_IN_PROGRESS_MESSAGE
+          }
+        }
+      }
+    }
+  }
+} as const;
 
 // generate openapi document
 const tmpOpenApiDocument = (sealosDomain: string) =>
@@ -1132,6 +1151,7 @@ Returns a success message confirming the Devbox has been started.
 **Error Codes:**
 - \`400\`: Invalid request parameters or devbox name format
 - \`404\`: Devbox not found
+- \`409\`: Current Devbox content is still committing
 - \`500\`: Failed to start Devbox or restore services`,
           parameters: [
             {
@@ -1214,6 +1234,7 @@ Returns a success message confirming the Devbox has been started.
                 }
               }
             },
+            '409': lifecycleCommitInProgressResponse,
             '500': {
               description: 'Internal Server Error - Failed to start Devbox or restore services.',
               content: {
@@ -1260,6 +1281,7 @@ Returns a success message confirming the Devbox has been paused.
 **Error Codes:**
 - \`400\`: Invalid request parameters or devbox name format
 - \`404\`: Devbox not found
+- \`409\`: Current Devbox content is still committing
 - \`500\`: Failed to pause Devbox or update ingress`,
           parameters: [
             {
@@ -1342,6 +1364,7 @@ Returns a success message confirming the Devbox has been paused.
                 }
               }
             },
+            '409': lifecycleCommitInProgressResponse,
             '500': {
               description:
                 'Internal Server Error - Failed to pause Devbox or update ingress configuration.',
@@ -1393,6 +1416,7 @@ Returns a success message confirming the Devbox has been shut down.
 **Error Codes:**
 - \`400\`: Invalid request parameters or devbox name format
 - \`404\`: Devbox not found
+- \`409\`: Current Devbox content is still committing
 - \`500\`: Failed to shutdown Devbox or release ports`,
           parameters: [
             {
@@ -1475,6 +1499,7 @@ Returns a success message confirming the Devbox has been shut down.
                 }
               }
             },
+            '409': lifecycleCommitInProgressResponse,
             '500': {
               description: 'Internal Server Error - Failed to shutdown Devbox or release ports.',
               content: {
@@ -1522,6 +1547,7 @@ Returns a success message confirming the Devbox has been restarted.
 - \`400\`: Invalid request parameters or devbox name format
 - \`404\`: Devbox not found
 - \`408\`: Request timeout - pods did not delete within expected time
+- \`409\`: Current Devbox content is still committing
 - \`500\`: Failed to restart Devbox`,
           parameters: [
             {
@@ -1623,6 +1649,7 @@ Returns a success message confirming the Devbox has been restarted.
                 }
               }
             },
+            '409': lifecycleCommitInProgressResponse,
             '500': {
               description: 'Internal Server Error - Failed to complete the restart cycle.',
               content: {

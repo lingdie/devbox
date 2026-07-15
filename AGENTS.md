@@ -60,6 +60,16 @@ pnpm build
 - When the online WebIDE feature is enabled, the chart renders `devbox-startup` and hashes its data into the controller pod template annotation so startup script changes roll the controller.
 - Every chart-managed ConfigMap or Secret consumed by a v2 deploy workload must be hashed into that workload's pod template annotations. `devbox-frontend-config` and `devbox-frontend-runtime` roll `devbox-frontend`; `devbox-startup` rolls the controller; `server` chart config and self-managed JWT Secret roll `devbox-server`.
 - ConfigMap-mounted file updates require a DevBox restart from the frontend flow so changes take effect inside the workspace.
+- DevBox lifecycle route handlers that patch `spec.state` must check the current
+  `status.commitRecords[status.contentID].commitStatus` before mutating
+  frontend-managed Ingress state. When it is `Committing`, return a
+  user-actionable 409 instead of letting the CRD reject the state change after
+  Ingress has already been paused.
+- v2 frontend list and detail actions must surface the same commit guard before
+  the user clicks: adapt DevBox CRs into an `isCommitting` UI field and disable
+  release/start/pause/restart actions while the current commit record is
+  `Committing`. Detail polling must keep refreshing while this flag is true so
+  disabled actions recover automatically after the release finishes.
 - DevBox public access is v2 frontend-managed Service/Ingress state, not a CRD
   or gateway contract change. `CUSTOM_PUBLIC_DOMAIN_PREFIX_ENABLED=true` treats
   `publicDomain` as a prefix plus `domain` suffix while preserving old full-host

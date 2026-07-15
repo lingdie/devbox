@@ -22,11 +22,13 @@ Targeted v2 frontend regression checks:
 
 ```bash
 pnpm -C v2/frontend test:devbox-deletion
+pnpm -C v2/frontend test:devbox-lifecycle
 pnpm -C v2/frontend test:error-message
 pnpm -C v2/frontend test:header-import-actions
 pnpm -C v2/frontend test:import-upload-runtime
 pnpm -C v2/frontend test:network-domain-routes
 pnpm -C v2/frontend test:patch-yaml
+pnpm -C v2/frontend test:release-dialog
 pnpm -C v2/frontend test:status-filter
 pnpm -C v2/frontend test:toast-panel-style
 pnpm -C v2/frontend test:webide-port
@@ -271,6 +273,12 @@ make build
   verify the Deployment has `APP_BRAND_NAME=<name>` and the Sealos App CR
   display fields render from `app.appBrandName`.
 - ConfigMap edits do not appear in the workspace: restart the DevBox after update.
+- A lifecycle action returns `devbox_commit_in_progress` or a v2alpha 409
+  conflict about committing an image: the current content is still committing.
+  Inspect `status.commitRecords[status.contentID].commitStatus` on the DevBox CR
+  and wait until it leaves `Committing` before retrying the lifecycle action.
+  The v2 frontend should disable release/start/pause/restart actions while this
+  is true and continue detail polling until the disabled actions recover.
 - IDE options missing: check `ENABLED_IDES` and `components/IDEButton.tsx` grouping/filtering.
 - IDE or SSH connection opens with port `65535`: inspect the DevBox CR
   `status.network.nodePort`. For NodePort mode, missing nodePort values, `0`,

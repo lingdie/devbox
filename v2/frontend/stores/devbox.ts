@@ -189,6 +189,7 @@ export const useDevboxStore = create<State>()(
         const sshPort = currentDevbox?.sshPort;
         const status = currentDevbox?.status;
         const statusPhase = currentDevbox?.statusPhase;
+        const isCommitting = !!currentDevbox?.isCommitting;
 
         if (!status) return Promise.reject('devbox status is empty');
 
@@ -200,6 +201,7 @@ export const useDevboxStore = create<State>()(
             if (statusPhase) {
               state.devboxDetail.statusPhase = statusPhase;
             }
+            state.devboxDetail.isCommitting = isCommitting;
             state.devboxDetail.isPause = isPause;
             if (state.devboxDetail.sshConfig && sshPort) {
               state.devboxDetail.sshConfig.sshPort = sshPort;
@@ -211,6 +213,7 @@ export const useDevboxStore = create<State>()(
             if (statusPhase) {
               state.devboxList[targetIndex].statusPhase = statusPhase;
             }
+            state.devboxList[targetIndex].isCommitting = isCommitting;
           }
         });
         return 'success';

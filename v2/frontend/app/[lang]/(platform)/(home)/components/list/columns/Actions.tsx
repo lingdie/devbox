@@ -48,6 +48,7 @@ export const Actions = memo<ActionsProps>(
     const router = useRouter();
     const t = useTranslations();
     const item = row.original;
+    const isLifecycleActionDisabled = !!item.isCommitting;
 
     return (
       <div className="flex items-center justify-start gap-2">
@@ -75,7 +76,11 @@ export const Actions = memo<ActionsProps>(
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-40">
-            <DropdownMenuItem className="h-9" onClick={() => onOpenRelease(item)}>
+            <DropdownMenuItem
+              className="h-9"
+              disabled={isLifecycleActionDisabled}
+              onClick={() => onOpenRelease(item)}
+            >
               <ArrowBigUpDash className="h-4 w-4 text-neutral-500" />
               {t('release')}
             </DropdownMenuItem>
@@ -100,6 +105,7 @@ export const Actions = memo<ActionsProps>(
               item.status.value === 'Paused') && (
               <DropdownMenuItem
                 className="flex h-9 cursor-pointer items-center rounded-md px-3 text-sm"
+                disabled={isLifecycleActionDisabled}
                 onClick={() => onStartDevbox(item)}
               >
                 <Play className="h-4 w-4 text-neutral-500" />
@@ -111,6 +117,7 @@ export const Actions = memo<ActionsProps>(
               item.status.value !== 'Paused' && (
                 <DropdownMenuItem
                   className="flex h-9 cursor-pointer items-center rounded-md px-3 text-sm"
+                  disabled={isLifecycleActionDisabled}
                   onClick={() => onRestartDevbox(item)}
                 >
                   <IterationCw className="h-4 w-4 text-neutral-500" />
@@ -120,6 +127,7 @@ export const Actions = memo<ActionsProps>(
             {item.status.value === 'Running' && (
               <DropdownMenuItem
                 className="flex h-9 cursor-pointer items-center rounded-md px-3 text-sm"
+                disabled={isLifecycleActionDisabled}
                 onClick={() => onOpenShutdown(item)}
               >
                 <Pause className="h-4 w-4 text-neutral-500" />
@@ -143,6 +151,7 @@ export const Actions = memo<ActionsProps>(
   (prev, next) =>
     prev.row.original.id === next.row.original.id &&
     prev.row.original.status.value === next.row.original.status.value &&
+    prev.row.original.isCommitting === next.row.original.isCommitting &&
     prev.row.original.rwStorage?.percent === next.row.original.rwStorage?.percent &&
     prev.row.original.sshPort === next.row.original.sshPort
 );

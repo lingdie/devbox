@@ -4,6 +4,11 @@ import { getK8s } from '@/services/backend/kubernetes';
 import { devboxKey } from '@/constants/devbox';
 import { RequestSchema } from './schema';
 import { sendError, sendValidationError, ErrorType, ErrorCode } from '@/app/api/v2alpha/api-error';
+import {
+  DEVBOX_COMMIT_IN_PROGRESS_API_MESSAGE,
+  isDevboxCommitInProgress,
+  isDevboxStateChangeBlockedByCommitError
+} from '@/services/backend/devboxLifecycle';
 
 export const dynamic = 'force-dynamic';
 
@@ -72,14 +77,16 @@ export async function POST(req: NextRequest, { params }: { params: { name: strin
       kubeconfig: await authSession(headerList)
     });
 
+    let devbox: unknown;
     try {
-      await k8sCustomObjects.getNamespacedCustomObject(
+      const { body } = (await k8sCustomObjects.getNamespacedCustomObject(
         'devbox.sealos.io',
         'v1alpha2',
         namespace,
         'devboxes',
         devboxName
-      );
+      )) as { body: unknown };
+      devbox = body;
     } catch (err: any) {
       if (err?.response?.statusCode === 404 || err?.statusCode === 404) {
         return sendError({
@@ -90,6 +97,15 @@ export async function POST(req: NextRequest, { params }: { params: { name: strin
         });
       }
       throw err;
+    }
+
+    if (isDevboxCommitInProgress(devbox)) {
+      return sendError({
+        status: 409,
+        type: ErrorType.RESOURCE_ERROR,
+        code: ErrorCode.CONFLICT,
+        message: DEVBOX_COMMIT_IN_PROGRESS_API_MESSAGE
+      });
     }
 
     const ingressesResponse = await k8sNetworkingApp.listNamespacedIngress(
@@ -155,6 +171,15 @@ export async function POST(req: NextRequest, { params }: { params: { name: strin
     return new NextResponse(null, { status: 204 });
   } catch (err: any) {
     console.error('Pause devbox error:', err);
+    if (isDevboxStateChangeBlockedByCommitError(err)) {
+      return sendError({
+        status: 409,
+        type: ErrorType.RESOURCE_ERROR,
+        code: ErrorCode.CONFLICT,
+        message: DEVBOX_COMMIT_IN_PROGRESS_API_MESSAGE
+      });
+    }
+
     return sendError({
       status: 500,
       type: ErrorType.INTERNAL_ERROR,

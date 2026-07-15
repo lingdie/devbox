@@ -411,6 +411,7 @@
   "pause_devbox_info": "发布后自动启动机器",
   "pause_error": "暂停失败",
   "pause_success": "暂停成功",
+  "devbox_commit_in_progress": "当前 DevBox 正在发版中，请等待发版完成后再操作。",
   "pause_warning_note": "注意：{brandName} 暂停时将保留存储卷，并将继续产生费用（当前限时免费）。",
   "pause_warning_question": "确定要暂停吗？",
   "pause_warning_title": "警告",

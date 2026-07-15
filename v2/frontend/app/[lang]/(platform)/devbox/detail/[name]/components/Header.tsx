@@ -55,15 +55,19 @@ const Header = ({ refetchDevboxDetail }: HeaderProps) => {
     devboxDetail.status.value === DevboxStatusEnum.Stopped ||
     devboxDetail.status.value === DevboxStatusEnum.Shutdown;
   const isLifecycleActionDisabled = isStopping || isPending;
+  const isCommitActionDisabled = !!devboxDetail.isCommitting;
   const isUpdateDisabled = isStopping;
   const storageDiagnosticTooltip = devboxDetail.storageDiagnostic
-    ? [
-        t(devboxDetail.storageDiagnostic.messageKey),
-        devboxDetail.storageDiagnostic.message
-      ]
+    ? [t(devboxDetail.storageDiagnostic.messageKey), devboxDetail.storageDiagnostic.message]
         .filter(Boolean)
         .join('\n')
     : undefined;
+  const statusTooltip = [
+    storageDiagnosticTooltip,
+    isCommitActionDisabled ? t('release_pending_tip') : undefined
+  ]
+    .filter(Boolean)
+    .join('\n');
 
   return (
     <div className="flex min-h-20 w-full items-center justify-between gap-5">
@@ -80,7 +84,7 @@ const Header = ({ refetchDevboxDetail }: HeaderProps) => {
           status={devboxDetail.status}
           isSSHGate={devboxDetail.networkType === 'SSHGate'}
           isShutdown={devboxDetail.status.value === DevboxStatusEnum.Shutdown}
-          tooltip={storageDiagnosticTooltip}
+          tooltip={statusTooltip || undefined}
         />
       </div>
       {/* right */}
@@ -110,7 +114,7 @@ const Header = ({ refetchDevboxDetail }: HeaderProps) => {
               variant="outline"
               size="lg"
               onClick={() => handleStartDevbox(devboxDetail)}
-              disabled={isLifecycleActionDisabled}
+              disabled={isLifecycleActionDisabled || isCommitActionDisabled}
             >
               {t('start')}
             </Button>
@@ -120,7 +124,7 @@ const Header = ({ refetchDevboxDetail }: HeaderProps) => {
               size="lg"
               className="guide-close-button"
               onClick={() => setOnOpenShutdown(true)}
-              disabled={isLifecycleActionDisabled}
+              disabled={isLifecycleActionDisabled || isCommitActionDisabled}
             >
               {t('pause')}
             </Button>
@@ -137,7 +141,7 @@ const Header = ({ refetchDevboxDetail }: HeaderProps) => {
             variant="outline"
             size="lg"
             onClick={() => handleRestartDevbox(devboxDetail)}
-            disabled={isLifecycleActionDisabled || isStopped}
+            disabled={isLifecycleActionDisabled || isCommitActionDisabled || isStopped}
           >
             {t('restart')}
           </Button>

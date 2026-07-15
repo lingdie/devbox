@@ -198,6 +198,7 @@ export interface DevboxDetailTypeV2 extends json2DevboxData {
   conditions?: DevboxConditionItemType[];
   lastContainerStatus?: V1ContainerStatus;
   storageDiagnostic?: DevboxStorageDiagnostic;
+  isCommitting?: boolean;
   sshConfig?: {
     sshUser: string;
     sshDomain: string;
@@ -244,6 +245,7 @@ export interface DevboxListItemTypeV2 {
   conditions?: DevboxConditionItemType[];
   lastContainerStatus?: V1ContainerStatus;
   storageDiagnostic?: DevboxStorageDiagnostic;
+  isCommitting?: boolean;
   sshPort: number;
   networkType?: 'NodePort' | 'Tailnet' | 'SSHGate';
 }

@@ -4,6 +4,11 @@ import { authSession } from '@/services/backend/auth';
 import { getK8s } from '@/services/backend/kubernetes';
 import { devboxKey } from '@/constants/devbox';
 import { RequestSchema } from './schema';
+import {
+  DEVBOX_COMMIT_IN_PROGRESS_MESSAGE,
+  isDevboxCommitInProgress,
+  isDevboxStateChangeBlockedByCommitError
+} from '@/services/backend/devboxLifecycle';
 
 export const dynamic = 'force-dynamic';
 
@@ -76,6 +81,21 @@ export async function POST(req: NextRequest, { params }: { params: { name: strin
       kubeconfig: await authSession(headerList)
     });
 
+    const { body: devbox } = (await k8sCustomObjects.getNamespacedCustomObject(
+      'devbox.sealos.io',
+      'v1alpha2',
+      namespace,
+      'devboxes',
+      devboxName
+    )) as { body: unknown };
+
+    if (isDevboxCommitInProgress(devbox)) {
+      return jsonRes({
+        code: 409,
+        message: DEVBOX_COMMIT_IN_PROGRESS_MESSAGE
+      });
+    }
+
     const ingressesResponse = await k8sNetworkingApp.listNamespacedIngress(
       namespace,
       undefined,
@@ -145,6 +165,13 @@ export async function POST(req: NextRequest, { params }: { params: { name: strin
     });
   } catch (err: any) {
     console.error('Pause devbox error:', err);
+    if (isDevboxStateChangeBlockedByCommitError(err)) {
+      return jsonRes({
+        code: 409,
+        message: DEVBOX_COMMIT_IN_PROGRESS_MESSAGE,
+        data: err?.body || err
+      });
+    }
 
     return jsonRes({
       code: 500,

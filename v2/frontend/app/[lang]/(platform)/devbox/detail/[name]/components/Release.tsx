@@ -66,6 +66,7 @@ const Release = () => {
 
   const { env } = useEnvStore();
   const { devboxDetail: devbox, devboxVersionList, setDevboxVersionList } = useDevboxStore();
+  const isCommitActionDisabled = !!devbox?.isCommitting;
 
   const [initialized, setInitialized] = useState(false);
   const [onOpenRelease, setOnOpenRelease] = useState(false);
@@ -309,7 +310,7 @@ const Release = () => {
               <TooltipTrigger asChild>
                 <span className="max-w-[12.5rem] cursor-pointer truncate">{item.description}</span>
               </TooltipTrigger>
-              <TooltipContent className="max-w-[300px] break-words whitespace-pre-wrap">
+              <TooltipContent className="max-w-[300px] whitespace-pre-wrap break-words">
                 <p>{item.description}</p>
               </TooltipContent>
             </Tooltip>
@@ -367,21 +368,27 @@ const Release = () => {
   const { guideRelease, setGuideRelease, guideIDE } = useGuideStore();
   const isClientSide = useClientSideValue(true);
   const handleOpenRelease = useCallback(() => {
+    if (isCommitActionDisabled) return;
     setGuideRelease(true);
     setOnOpenRelease(true);
-  }, [setOnOpenRelease, setGuideRelease]);
+  }, [isCommitActionDisabled, setOnOpenRelease, setGuideRelease]);
 
   useEffect(() => {
-    if (!guideRelease && guideIDE && isClientSide) {
+    if (!guideRelease && guideIDE && isClientSide && !isCommitActionDisabled) {
       startDriver(startGuideRelease(t, handleOpenRelease));
     }
-  }, [guideRelease, handleOpenRelease, isClientSide, t, guideIDE]);
+  }, [guideRelease, handleOpenRelease, isClientSide, isCommitActionDisabled, t, guideIDE]);
 
   return (
     <div className="flex h-[40%] flex-col items-center gap-4 rounded-xl border-[0.5px] bg-white px-6 py-5 shadow-sm">
       <div className="flex w-full items-center justify-between !overflow-visible">
         <span className="text-lg/7 font-medium">{t('version_history')}</span>
-        <Button className="guide-release-button" onClick={handleOpenRelease} variant="outline">
+        <Button
+          className="guide-release-button"
+          onClick={handleOpenRelease}
+          variant="outline"
+          disabled={isCommitActionDisabled}
+        >
           <ArrowBigUpDash className="h-4 w-4 text-neutral-500" />
           {t('release_version')}
         </Button>
@@ -397,7 +404,7 @@ const Release = () => {
             <ArrowBigUpDash className="h-6 w-6 text-zinc-400" />
           </div>
           <div className="flex flex-col items-center gap-1">
-            <span className="font-semibold text-center text-sm text-black">{t('no_versions')}</span>
+            <span className="text-center text-sm font-semibold text-black">{t('no_versions')}</span>
             <span className="text-center text-sm/5 text-neutral-500">
               {t('click_release_to_deploy_app')}
             </span>

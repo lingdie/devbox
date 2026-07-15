@@ -41,6 +41,7 @@ import {
   ErrorCode,
   createErrorExample
 } from '@/app/api/v2alpha/api-error';
+import { DEVBOX_COMMIT_IN_PROGRESS_API_MESSAGE } from '@/services/backend/devboxLifecycle';
 
 // ---------------------------------------------------------------------------
 // Shared parameter and response helpers (reduce repetition)
@@ -86,6 +87,25 @@ const unauthorizedResponse = {
             ErrorType.AUTHENTICATION_ERROR,
             ErrorCode.AUTHENTICATION_REQUIRED,
             'No valid credentials provided.'
+          )
+        }
+      }
+    }
+  }
+} as const;
+
+const lifecycleCommitInProgressResponse = {
+  description: 'The current Devbox content is committing and cannot change lifecycle state yet.',
+  content: {
+    'application/json': {
+      schema: createError409Schema([ErrorCode.CONFLICT]),
+      examples: {
+        commitInProgress: {
+          summary: 'Commit in progress',
+          value: createErrorExample(
+            ErrorType.RESOURCE_ERROR,
+            ErrorCode.CONFLICT,
+            DEVBOX_COMMIT_IN_PROGRESS_API_MESSAGE
           )
         }
       }
@@ -877,6 +897,7 @@ const tmpOpenApiDocument = (sealosDomain: string) =>
                 }
               }
             },
+            '409': lifecycleCommitInProgressResponse,
             '500': {
               description: 'Failed to start the Devbox.',
               content: {
@@ -957,6 +978,7 @@ const tmpOpenApiDocument = (sealosDomain: string) =>
                 }
               }
             },
+            '409': lifecycleCommitInProgressResponse,
             '500': {
               description: 'Failed to pause the Devbox.',
               content: {
@@ -1035,6 +1057,7 @@ const tmpOpenApiDocument = (sealosDomain: string) =>
                 }
               }
             },
+            '409': lifecycleCommitInProgressResponse,
             '500': {
               description: 'Failed to shut down the Devbox.',
               content: {
@@ -1115,6 +1138,7 @@ const tmpOpenApiDocument = (sealosDomain: string) =>
                 }
               }
             },
+            '409': lifecycleCommitInProgressResponse,
             '500': {
               description: 'Restart cycle failed.',
               content: {

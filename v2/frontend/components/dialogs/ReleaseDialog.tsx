@@ -18,12 +18,7 @@ import {
 } from '@/api/devbox';
 import { useErrorMessage } from '@/hooks/useErrorMessage';
 
-import {
-  Dialog,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter
-} from '@labring/sealos-ui/dialog';
+import { Dialog, DialogHeader, DialogTitle, DialogFooter } from '@labring/sealos-ui/dialog';
 import { Input } from '@labring/sealos-ui/input';
 import { Label } from '@labring/sealos-ui/label';
 import { Button } from '@labring/sealos-ui/button';
@@ -106,7 +101,8 @@ const ReleaseDialog = ({ onClose, onSuccess, devbox, open }: ReleaseDialogProps)
       return;
     }
 
-    handleReleaseDevbox(isAutoStart);
+    onClose();
+    void handleReleaseDevbox(isAutoStart);
   };
 
   const handleReleaseDevbox = useCallback(
@@ -177,7 +173,6 @@ const ReleaseDialog = ({ onClose, onSuccess, devbox, open }: ReleaseDialogProps)
           release_number: versionList.length + 1
         });
         onSuccess();
-        onClose();
       } catch (error: any) {
         toast.error(getErrorMessage(error, 'submit_release_failed'));
         console.error(error);
@@ -192,7 +187,6 @@ const ReleaseDialog = ({ onClose, onSuccess, devbox, open }: ReleaseDialogProps)
       releaseDes,
       t,
       onSuccess,
-      onClose,
       versionList.length,
       getErrorMessage,
       setDevboxDetail,

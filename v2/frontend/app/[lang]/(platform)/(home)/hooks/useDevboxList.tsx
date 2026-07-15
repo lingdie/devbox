@@ -22,7 +22,9 @@ export const useDevboxList = () => {
     refetchInterval: () => {
       const devboxList = useDevboxStore.getState().devboxList;
       const allStoppedOrShutdown = devboxList.every(
-        (devbox) => devbox.status.value === 'Stopped' || devbox.status.value === 'Shutdown'
+        (devbox) =>
+          !devbox.isCommitting &&
+          (devbox.status.value === 'Stopped' || devbox.status.value === 'Shutdown')
       );
       return allStoppedOrShutdown ? false : 3000;
     },
@@ -43,6 +45,7 @@ export const useDevboxList = () => {
         newItem.id !== oldItem.id ||
         newItem.status.value !== oldItem.status.value ||
         newItem.statusPhase !== oldItem.statusPhase ||
+        newItem.isCommitting !== oldItem.isCommitting ||
         newItem.name !== oldItem.name ||
         newItem.remark !== oldItem.remark ||
         newItem.storageDiagnostic?.reason !== oldItem.storageDiagnostic?.reason ||

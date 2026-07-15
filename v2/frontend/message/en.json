@@ -409,6 +409,7 @@
   "pause_devbox_info": "Automatically start the machine after released.",
   "pause_error": "Pause error",
   "pause_success": "Pause succeeded",
+  "devbox_commit_in_progress": "This DevBox is releasing. Wait for the release to finish before continuing.",
   "pause_warning_note": "Note: Storage volumes are retained when the {brandName} is paused and will continue to incur charges (currently free for a limited time).",
   "pause_warning_question": "Are you sure you want to pause?",
   "pause_warning_title": "Warning",

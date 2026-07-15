@@ -39,6 +39,7 @@ const DevboxDetailPage = ({ params }: { params: { name: string } }) => {
     intervalLoadPods
   } = useDevboxStore();
   const isRunning = devboxDetail?.status.value === DevboxStatusEnum.Running;
+  const shouldPollDetailStatus = !devboxDetail?.isPause || !!devboxDetail?.isCommitting;
   const shouldRefreshStorage =
     devboxDetail?.status.value === DevboxStatusEnum.Running ||
     devboxDetail?.status.value === DevboxStatusEnum.Pending;
@@ -65,13 +66,13 @@ const DevboxDetailPage = ({ params }: { params: { name: string } }) => {
   useQuery(
     ['devbox-detail-pod'],
     () => {
-      if (devboxDetail?.isPause) return null;
+      if (!shouldPollDetailStatus) return null;
       return intervalLoadPods(devboxName, true);
     },
     {
-      enabled: !devboxDetail?.isPause,
+      enabled: shouldPollDetailStatus,
       refetchOnMount: true,
-      refetchInterval: 3000
+      refetchInterval: shouldPollDetailStatus ? 3000 : false
     }
   );
 

@@ -58,6 +58,7 @@ export type KBDevboxTypeV2 = {
         commitImage: string;
         commitStatus:
           | 'Pending'
+          | 'Committing'
           | 'Running'
           | 'Stopped'
           | 'Stopping'

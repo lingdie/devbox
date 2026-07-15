@@ -33,6 +33,7 @@ import { cpuFormatToM, memoryFormatToMi } from '@labring/sealos-shared-sdk';
 import { getDevboxStorageDiagnostic } from '@/utils/devboxDiagnostics';
 import { resolveSSHPort, SSHGATE_PORT_ENV } from '@/utils/ssh';
 import { normalizeStorageLimit } from '@/utils/storageLimit';
+import { isDevboxCommitInProgress } from '@/services/backend/devboxLifecycle';
 
 const toDevboxStatusEnum = (state?: string): DevboxStatusEnum =>
   Object.values(DevboxStatusEnum).includes(state as DevboxStatusEnum)
@@ -120,6 +121,7 @@ export const adaptDevboxListItemV2 = (
     devbox.status?.lastContainerStatus
   );
   const phase = getDevboxPhase(devbox);
+  const isCommitting = isDevboxCommitInProgress(devbox);
 
   return {
     id: devbox.metadata?.uid || ``,
@@ -149,6 +151,7 @@ export const adaptDevboxListItemV2 = (
     conditions: devbox.status?.conditions,
     lastContainerStatus: devbox.status?.lastContainerStatus,
     storageDiagnostic,
+    isCommitting,
     networkType: devbox.spec.network.type
   };
 };
@@ -164,6 +167,7 @@ export const adaptDevboxDetailV2 = (
     devbox.status?.conditions,
     devbox.status?.lastContainerStatus
   );
+  const isCommitting = isDevboxCommitInProgress(devbox);
 
   const config = devbox.spec.config as any;
   const devboxName = devbox.metadata.name || 'devbox';
@@ -289,6 +293,7 @@ export const adaptDevboxDetailV2 = (
     conditions: devbox.status?.conditions,
     lastContainerStatus: devbox.status?.lastContainerStatus,
     storageDiagnostic,
+    isCommitting,
     sharedMemory,
     networkType: devbox.spec.network.type
   };

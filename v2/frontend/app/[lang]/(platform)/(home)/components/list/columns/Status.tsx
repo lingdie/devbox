@@ -20,6 +20,7 @@ const StatusCell = ({ row }: CellContext<DevboxListItemTypeV2, unknown>) => {
     isDevboxStorageNearLimit(item.rwStorage?.percent);
   const tooltip =
     storageDiagnosticTooltip ||
+    (item.isCommitting ? t('release_pending_tip') : undefined) ||
     (showStorageNearLimitTooltip ? t('devbox_storage_near_limit_detail_warning') : undefined);
   const useStorageNearLimitStyle = !storageDiagnosticTooltip && showStorageNearLimitTooltip;
 
@@ -39,6 +40,7 @@ export const Status = memo<CellContext<DevboxListItemTypeV2, unknown>>(
   StatusCell,
   (prev, next) =>
     prev.row.original.status.value === next.row.original.status.value &&
+    prev.row.original.isCommitting === next.row.original.isCommitting &&
     prev.row.original.networkType === next.row.original.networkType &&
     prev.row.original.rwStorage?.percent === next.row.original.rwStorage?.percent &&
     prev.row.original.storageDiagnostic?.reason === next.row.original.storageDiagnostic?.reason &&
