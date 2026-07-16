@@ -12,6 +12,7 @@ USER_VALUES_FILE="${USER_VALUES_DIR}/devbox-v2-values.yaml"
 TOOLS_FILE="${TOOLS_FILE:-/root/.sealos/cloud/scripts/tools.sh}"
 FIXED_APP_NAMESPACE="app-system"
 FIXED_APP_NAME="devbox"
+FIXED_COMMIT_BASE_IMAGE="sealos.hub:5000/library/alpine:3.23"
 
 app_values_files=()
 
@@ -530,6 +531,7 @@ build_helm_args() {
   helm_fixed_set_args=(
     --set-string "app.namespace=${FIXED_APP_NAMESPACE}"
     --set-string "app.name=${FIXED_APP_NAME}"
+    --set-string "controller.commitWorker.defaultBaseImage=${FIXED_COMMIT_BASE_IMAGE}"
     --set-string "platform.tlsRejectUnauthorized=${tls_reject_unauthorized:-0}"
   )
 }
