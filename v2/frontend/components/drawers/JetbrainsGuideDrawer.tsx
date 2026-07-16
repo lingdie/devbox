@@ -13,7 +13,11 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@labring/sealo
 import { Stepper, Step, StepIndicator } from '@labring/sealos-ui/stepper';
 
 import { cn } from '@labring/sealos-ui';
-import { execCommandInDevboxPod } from '@/api/devbox';
+import { execCommandInDevboxPod, getJetBrainsReleases } from '@/api/devbox';
+
+const JETBRAINS_READY_MARKER = '__JETBRAINS_IDE_READY__';
+const JETBRAINS_OFFLINE_DOWNLOAD_HOST = 'data.services.jetbrains.com';
+const WGET_PROGRESS_PATTERN = /\s+(\d+)%\[/g;
 
 interface JetBrainsGuideDrawerProps {
   open: boolean;
@@ -21,6 +25,40 @@ interface JetBrainsGuideDrawerProps {
   onClose: () => void;
   sshConnectionData: SSHConnectionData;
 }
+
+const shellQuote = (value: string) => `'${value.replace(/'/g, "'\\''")}'`;
+
+const getErrorMessage = (error: unknown) => {
+  if (!error) return '';
+  if (typeof error === 'string') return error;
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'object' && 'message' in error) {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === 'string') return message;
+  }
+
+  try {
+    return JSON.stringify(error);
+  } catch {
+    return String(error);
+  }
+};
+
+const parseJetBrainsDownloadProgress = (text: string) => {
+  const progressMatch = text.match(WGET_PROGRESS_PATTERN);
+  if (!progressMatch) return null;
+
+  const progress = Number.parseInt(progressMatch[progressMatch.length - 1].split('%')[0], 10);
+  return Number.isFinite(progress) ? progress : null;
+};
+
+const shouldSkipJetBrainsDownloadCertificateCheck = (downloadLink: string) => {
+  try {
+    return new URL(downloadLink).hostname === JETBRAINS_OFFLINE_DOWNLOAD_HOST;
+  } catch {
+    return false;
+  }
+};
 
 const JetBrainsGuideDrawer = ({ open, onClose, sshConnectionData }: JetBrainsGuideDrawerProps) => {
   const t = useTranslations();
@@ -53,64 +91,83 @@ const JetBrainsGuideDrawer = ({ open, onClose, sshConnectionData }: JetBrainsGui
   const handleConnectIDE = useCallback(async () => {
     setOnConnecting(true);
 
-    const res = await fetch(
-      `https://data.services.jetbrains.com/products/releases?code=${selectedIDE.productCode}&type=release&latest=true&build=`,
-      {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json'
-        }
-      }
-    );
-    const data = await res.json();
-
     const controller = new AbortController();
     controllerRef.current = controller;
 
-    const version = data[selectedIDE.productCode][0].version;
-    const downloadLink = data[selectedIDE.productCode][0].downloads['linux']['link'];
-    const idePathName = selectedIDE.value;
-
-    // NOTE: workingDir /home/devbox/project -> /home/devbox, workingDir maybe change in the future
-    const basePath = sshConnectionData.workingDir.split('/').slice(0, -1).join('/');
-
-    const execDownloadCommand = `
-    IDE_DIR="${basePath}/.cache/JetBrains/${idePathName}${version}";
-    if [ -d "$IDE_DIR" ] && [ ! -f "$IDE_DIR/bin/${selectedIDE.binName}" ]; then
-      rm -rf "$IDE_DIR";
-    fi;
-    [ ! -d ${basePath}/.cache/JetBrains/${idePathName}${version} ] && mkdir -p ${basePath}/.cache/JetBrains/${idePathName}${version} && wget -q --show-progress --progress=bar:force -O- ${downloadLink} | tar -xzC ${basePath}/.cache/JetBrains/${idePathName}${version} --strip-components=1 && chmod -R 776 ${basePath}/.cache && chown -R devbox:devbox ${basePath}/.cache`;
+    let version = '';
+    let idePathName = '';
 
     try {
+      const data = await getJetBrainsReleases(selectedIDE.productCode);
+
+      version = data[selectedIDE.productCode][0].version;
+      const downloadLink = data[selectedIDE.productCode][0].downloads['linux']['link'];
+      idePathName = selectedIDE.value;
+
+      // NOTE: workingDir /home/devbox/project -> /home/devbox, workingDir maybe change in the future
+      const basePath = sshConnectionData.workingDir.split('/').slice(0, -1).join('/');
+      const ideDir = `${basePath}/.cache/JetBrains/${idePathName}${version}`;
+      const cacheDir = `${basePath}/.cache`;
+      const binPath = `${ideDir}/bin/${selectedIDE.binName}`;
+      const wgetCertificateArgs = shouldSkipJetBrainsDownloadCertificateCheck(downloadLink)
+        ? '--no-check-certificate '
+        : '';
+
+      const execDownloadCommand = `
+    set -e;
+    IDE_DIR=${shellQuote(ideDir)};
+    BIN_PATH=${shellQuote(binPath)};
+    CACHE_DIR=${shellQuote(cacheDir)};
+    DOWNLOAD_URL=${shellQuote(downloadLink)};
+    TMP_ARCHIVE="$IDE_DIR.tar.gz.part";
+    trap 'rm -f "$TMP_ARCHIVE"' EXIT;
+    if [ -d "$IDE_DIR" ] && [ ! -f "$BIN_PATH" ]; then
+      rm -rf "$IDE_DIR";
+    fi;
+    if [ ! -f "$BIN_PATH" ]; then
+      mkdir -p "$IDE_DIR";
+      wget ${wgetCertificateArgs}-q --show-progress --progress=bar:force -O "$TMP_ARCHIVE" "$DOWNLOAD_URL";
+      tar -xzf "$TMP_ARCHIVE" -C "$IDE_DIR" --strip-components=1;
+      chmod -R 776 "$CACHE_DIR";
+      chown -R devbox:devbox "$CACHE_DIR";
+    fi;
+    test -f "$BIN_PATH";
+    echo ${JETBRAINS_READY_MARKER}`;
+
       await execCommandInDevboxPod({
         devboxName: sshConnectionData.devboxName,
         command: execDownloadCommand,
-        idePath: `/home/devbox/.cache/JetBrains/${idePathName}${version}`,
+        idePath: ideDir,
         onDownloadProgress: (progressEvent) => {
-          const text = progressEvent.event.target.response;
-          const progressMatch = text.match(/\s+(\d+)%\[/g);
-          const progress = progressMatch
-            ? parseInt(progressMatch[progressMatch.length - 1].split('%')[0])
-            : null;
+          const text = String(progressEvent.event.target.response ?? '');
+          const progress = parseJetBrainsDownloadProgress(text);
 
-          if (progress) {
+          if (text.includes(JETBRAINS_READY_MARKER)) {
+            setProgress(100);
+          } else if (progress !== null) {
             setProgress(progress);
           }
         },
         signal: controller.signal
       });
-      setOnConnecting(false);
-      setProgress(0);
-    } catch (error: any) {
-      if (
-        !error ||
-        error.startsWith('nvidia driver modules are not yet loaded, invoking runc directly') ||
-        error.includes('100%')
-      ) {
+      if (idePathName && version) {
         connectIDE(idePathName, version);
       }
+    } catch (error: any) {
+      const errorMessage = getErrorMessage(error);
+      if (
+        !controller.signal.aborted &&
+        (errorMessage.includes(JETBRAINS_READY_MARKER) ||
+          errorMessage.startsWith('nvidia driver modules are not yet loaded, invoking runc directly'))
+      ) {
+        if (idePathName && version) {
+          connectIDE(idePathName, version);
+        }
+      }
+    } finally {
       setProgress(0);
       setOnConnecting(false);
+      controllerRef.current = null;
     }
   }, [selectedIDE, sshConnectionData.devboxName, connectIDE, sshConnectionData.workingDir]);
 
@@ -343,8 +400,8 @@ const jetbrainsIDEObj: { [key: string]: JetbrainsIDEObj } = {
   },
   RustRover: {
     label: 'RustRover',
-    value: 'rustover',
-    binName: 'rustover.sh',
+    value: 'rustrover',
+    binName: 'rustrover.sh',
     productCode: 'RR'
   }
 };

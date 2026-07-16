@@ -96,6 +96,12 @@ pnpm build
   feedback should follow Applaunchpad semantics: duplicate, reserved, invalid,
   and occupied prefixes are actionable field-level states, while unknown
   backend failures only mean availability cannot be confirmed yet.
+- v2 JetBrains Remote Development downloads are started from
+  `v2/frontend/components/drawers/JetbrainsGuideDrawer.tsx` and executed inside
+  the workspace through `/api/execCommandInDevboxPod`. If an offline center
+  intercepts `data.services.jetbrains.com`, keep certificate bypass scoped to
+  that offline download host only; public JetBrains download hosts should keep
+  normal TLS verification.
 - v2 frontend advanced configuration uses split section switches:
   `ENABLE_ADVANCED_ENV_AND_CONFIGMAP`, `ENABLE_ADVANCED_NFS`, and
   `ENABLE_ADVANCED_SHARED_MEMORY`. Do not use legacy `ENABLE_ADVANCED_CONFIG`

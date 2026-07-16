@@ -15,6 +15,7 @@
     "test:error-message": "node --test tests/errorMessage.test.mjs",
     "test:header-import-actions": "node --test tests/headerImportActions.test.mjs",
     "test:import-upload-runtime": "node --test tests/importUploadRuntime.test.mjs",
+    "test:jetbrains-guide": "node --test tests/jetbrainsGuideDrawer.test.mjs",
     "test:network-domain-routes": "node --test tests/networkDomainRoutes.test.mjs",
     "test:patch-yaml": "node --test tests/devboxPatchYamlList.test.mjs",
     "test:release-dialog": "node --test tests/releaseDialog.test.mjs",

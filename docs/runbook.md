@@ -26,6 +26,7 @@ pnpm -C v2/frontend test:devbox-lifecycle
 pnpm -C v2/frontend test:error-message
 pnpm -C v2/frontend test:header-import-actions
 pnpm -C v2/frontend test:import-upload-runtime
+pnpm -C v2/frontend test:jetbrains-guide
 pnpm -C v2/frontend test:network-domain-routes
 pnpm -C v2/frontend test:patch-yaml
 pnpm -C v2/frontend test:release-dialog
@@ -280,6 +281,16 @@ make build
   The v2 frontend should disable release/start/pause/restart actions while this
   is true and continue detail polling until the disabled actions recover.
 - IDE options missing: check `ENABLED_IDES` and `components/IDEButton.tsx` grouping/filtering.
+- JetBrains Remote Development connect stays at `0%` in an offline cluster:
+  first check `/api/jetbrains/releases?code=GO&latest=true` and confirm the
+  returned `downloads.linux.link` points at
+  `https://data.services.jetbrains.com/jetbrains/download/backend/...`. Then
+  exec into the workspace and confirm `data.services.jetbrains.com` resolves to
+  the offline center and
+  `wget --no-check-certificate --spider <downloads.linux.link>` returns `200`.
+  The v2 drawer only skips certificate verification for that offline-center
+  host; public JetBrains download hosts should continue using normal TLS
+  verification.
 - IDE or SSH connection opens with port `65535`: inspect the DevBox CR
   `status.network.nodePort`. For NodePort mode, missing nodePort values, `0`,
   and legacy placeholder `65535` mean the SSH port is not ready yet; the

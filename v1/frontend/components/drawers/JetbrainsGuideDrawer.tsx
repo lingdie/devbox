@@ -13,7 +13,7 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@labring/sealo
 import { Stepper, Step, StepIndicator } from '@labring/sealos-ui/stepper';
 
 import { cn } from '@labring/sealos-ui';
-import { execCommandInDevboxPod } from '@/api/devbox';
+import { execCommandInDevboxPod, getJetBrainsReleases } from '@/api/devbox';
 
 interface JetBrainsGuideDrawerProps {
   open: boolean;
@@ -53,35 +53,29 @@ const JetBrainsGuideDrawer = ({ open, onClose, jetbrainsGuideData }: JetBrainsGu
   const handleConnectIDE = useCallback(async () => {
     setOnConnecting(true);
 
-    const res = await fetch(
-      `https://data.services.jetbrains.com/products/releases?code=${selectedIDE.productCode}&type=release&latest=true&build=`,
-      {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json'
-        }
-      }
-    );
-    const data = await res.json();
-
     const controller = new AbortController();
     controllerRef.current = controller;
 
-    const version = data[selectedIDE.productCode][0].version;
-    const downloadLink = data[selectedIDE.productCode][0].downloads['linux']['link'];
-    const idePathName = selectedIDE.value;
+    let version = '';
+    let idePathName = '';
 
-    // NOTE: workingDir /home/devbox/project -> /home/devbox, workingDir maybe change in the future
-    const basePath = jetbrainsGuideData.workingDir.split('/').slice(0, -1).join('/');
+    try {
+      const data = await getJetBrainsReleases(selectedIDE.productCode);
 
-    const execDownloadCommand = `
+      version = data[selectedIDE.productCode][0].version;
+      const downloadLink = data[selectedIDE.productCode][0].downloads['linux']['link'];
+      idePathName = selectedIDE.value;
+
+      // NOTE: workingDir /home/devbox/project -> /home/devbox, workingDir maybe change in the future
+      const basePath = jetbrainsGuideData.workingDir.split('/').slice(0, -1).join('/');
+
+      const execDownloadCommand = `
     IDE_DIR="${basePath}/.cache/JetBrains/${idePathName}${version}";
     if [ -d "$IDE_DIR" ] && [ ! -f "$IDE_DIR/bin/${selectedIDE.binName}" ]; then
       rm -rf "$IDE_DIR";
     fi;
     [ ! -d ${basePath}/.cache/JetBrains/${idePathName}${version} ] && mkdir -p ${basePath}/.cache/JetBrains/${idePathName}${version} && wget -q --show-progress --progress=bar:force -O- ${downloadLink} | tar -xzC ${basePath}/.cache/JetBrains/${idePathName}${version} --strip-components=1 && chmod -R 776 ${basePath}/.cache && chown -R devbox:devbox ${basePath}/.cache`;
 
-    try {
       await execCommandInDevboxPod({
         devboxName: jetbrainsGuideData.devboxName,
         command: execDownloadCommand,
@@ -107,7 +101,9 @@ const JetBrainsGuideDrawer = ({ open, onClose, jetbrainsGuideData }: JetBrainsGu
         error.startsWith('nvidia driver modules are not yet loaded, invoking runc directly') ||
         error.includes('100%')
       ) {
-        connectIDE(idePathName, version);
+        if (idePathName && version) {
+          connectIDE(idePathName, version);
+        }
       }
       setProgress(0);
       setOnConnecting(false);

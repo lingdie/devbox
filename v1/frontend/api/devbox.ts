@@ -89,6 +89,14 @@ export const execCommandInDevboxPod = (data: {
     signal: data.signal
   });
 
+export const getJetBrainsReleases = (productCode: string) =>
+  GET<Record<string, any[]>>('/api/jetbrains/releases', {
+    code: productCode,
+    type: 'release',
+    latest: 'true',
+    build: ''
+  });
+
 export const updateDevboxRemark = (data: { devboxName: string; remark: string }) =>
   POST('/api/updateDevboxRemark', data);
 
