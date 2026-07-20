@@ -168,6 +168,7 @@ chart at `v2/deploy/charts/devbox-v2`.
 ```bash
 helm lint v2/deploy/charts/devbox-v2
 helm template devbox-v2 v2/deploy/charts/devbox-v2 --namespace devbox-system --include-crds
+bash v2/deploy/scripts/test-migrate-controller-v1-to-v2.sh
 python3 /Users/cuisongliu/.codex/skills/sealos-apps-audit/scripts/audit_sealos_apps.py \
   /Users/cuisongliu/Workspaces/go/src/github.com/sealos-apps/devbox \
   --deploy-dir v2/deploy \
@@ -179,6 +180,63 @@ Cluster installs read app values from
 release namespace is `devbox-system`; override `NAMESPACE` only when the cluster
 is intentionally merging all DevBox v2 components into another namespace. The
 Sealos App CR remains fixed at `app-system/devbox`.
+
+### Offline v1 Controller upgrade
+
+Installing the v2 package over a CRD whose only storage version is `v1alpha1`
+automatically opens a maintenance window. Do not separately delete the v1 CRD or
+any DevBox CR: deleting those objects runs finalizers and can remove workspace
+resources. The installer performs the safe order instead:
+
+1. Back up CRDs and CRs.
+2. Stop the v1 write path and wait for each running workspace commit to finish.
+3. Stop the v1 Controller.
+4. Migrate DevBox and DevBoxRelease objects and their dependent owner references.
+5. Replace `status.storedVersions`, install the strict v2 CRDs, remove the v1 Helm
+   release, and start the v2 workloads.
+
+The migration requires all v1 DevBoxReleases to be terminal. It also requires
+each originally running DevBox to reach `status.phase=Stopped`, have no matching
+Pod, and have a newest `status.commitHistory[0]` with `status=Success` and a
+non-empty image. The newest successful commit image is written to v2
+`spec.image`; the original v1 source image is retained in the
+`devbox.sealos.io/v1-source-image` annotation and in the migration audit TSV.
+
+Backups are written to:
+
+```text
+/root/.sealos/cloud/backups/devbox-v1-to-v2/<timestamp>-<pid>/
+```
+
+Important files are `devboxes-before-stop.json`, `devboxes-after-stop.json`,
+`devboxreleases-v1.json`, `original-states.tsv`, `scaled-deployments.tsv`,
+`migrated-devboxes.tsv`, and `migration-complete`.
+
+If the installer fails before adding the temporary v2 storage version, it
+automatically restores v1 desired states and Deployment replica counts. If it
+fails after that point, keep v1 stopped and resume forward from the reported
+backup directory:
+
+```bash
+DEVBOX_V1_MIGRATION_RESUME_DIR=/root/.sealos/cloud/backups/devbox-v1-to-v2/<backup> \
+  bash v2/deploy/install.sh
+```
+
+After a successful install, verify the storage versions and migrated workloads:
+
+```bash
+kubectl get crd devboxes.devbox.sealos.io \
+  -o jsonpath='{.spec.versions[*].name}{" storage="}{.status.storedVersions}{"\n"}'
+kubectl get crd devboxreleases.devbox.sealos.io \
+  -o jsonpath='{.spec.versions[*].name}{" storage="}{.status.storedVersions}{"\n"}'
+kubectl get devboxes.v1alpha2.devbox.sealos.io -A
+kubectl get pods -A -l app.kubernetes.io/part-of=devbox
+```
+
+Both CRDs must report only `v1alpha2`. Previously running DevBoxes should return
+to Running after the v2 Controller initializes `status.contentID` and
+`status.commitRecords`; DevBoxes that were Stopped or Shutdown must retain that
+desired state. Keep the backup until those checks pass.
 
 `install.sh` loads app values as plain Helm values files, then injects discovered
 runtime values as Helm arguments. Override runtime values with environment

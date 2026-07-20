@@ -11,6 +11,8 @@
 - `charts/devbox-v2/charts/httpgate`: HTTP gateway subchart.
 - `charts/devbox-v2/charts/sshgate`: SSH gateway subchart.
 - `scripts/sync-crds.sh`: copies v2 controller CRDs into the chart.
+- `scripts/migrate-controller-v1-to-v2.sh`: performs the offline, lossless v1
+  Controller storage migration before the v2 chart is installed.
 
 ## Runtime Model
 
@@ -68,7 +70,47 @@ Chart-managed config and secret data is hashed into the workload that consumes i
 
 ## Migration Behavior
 
-Before installing `devbox-v2`, `install.sh` preserves important legacy values and removes old v2 component deploys:
+Before installing `devbox-v2`, `install.sh` first checks the live DevBox CRD
+storage version. A cluster that already stores `v1alpha2`, or has no DevBox CRD,
+continues through the normal install path. A cluster that stores `v1alpha1`
+enters a maintenance migration:
+
+1. Back up both CRDs, all DevBox and DevBoxRelease objects, and every original
+   DevBox desired state under
+   `/root/.sealos/cloud/backups/devbox-v1-to-v2/<timestamp>-<pid>`.
+2. Scale down the v1 frontend, reject the migration if a DevBoxRelease is still
+   pending, and set every running DevBox to `Stopped`.
+3. Wait until each previously running DevBox has no Pod and its newest v1
+   `commitHistory` entry is `Success`. The migration stops rather than risk data
+   loss when this cannot be proven within 30 minutes.
+4. Scale down the v1 Controller and temporarily serve both CRD versions while
+   making `v1alpha2` the storage version.
+5. Rewrite each DevBox to v2. Its newest successful v1 commit image becomes the
+   v2 initial image, `resource.ephemeral-storage` is copied to `storageLimit`,
+   and the original Running/Stopped/Shutdown desired state is restored. Matching
+   owner references on Services, Secrets, ConfigMaps, PVCs, Ingresses,
+   certificates, execution RBAC, Jobs, and DevBoxReleases are changed to
+   `v1alpha2` before the old API version is removed.
+6. Rewrite DevBoxRelease fields, set both CRDs' `status.storedVersions` to
+   `v1alpha2`, apply the final strict v2 CRDs, and uninstall the Helm-owned v1
+   release before installing the v2 chart.
+
+Failures before the temporary CRD bridge automatically restore the recorded v1
+Deployment replica counts and original DevBox states. After the bridge, do not
+restart v1. Fix the reported error and rerun with the exact backup directory:
+
+```bash
+DEVBOX_V1_MIGRATION_RESUME_DIR=/root/.sealos/cloud/backups/devbox-v1-to-v2/<backup> \
+  bash install.sh
+```
+
+Override the stop timeout with `DEVBOX_V1_MIGRATION_TIMEOUT_SECONDS`, and the
+backup root with `DEVBOX_V1_MIGRATION_BACKUP_ROOT`. Keep the completed backup
+until every migrated DevBox has successfully started on v2. A non-default v1
+Helm release can be supplied during recovery with `DEVBOX_V1_RELEASE_NAME` and
+`DEVBOX_V1_RELEASE_NAMESPACE`.
+
+The installer also preserves important legacy values and removes old v2 component deploys:
 
 - preserves `devbox-frontend-runtime/DEVBOX_DOMAIN_CHALLENGE_SECRET`
 - preserves `devbox-server-jwt-key/jwt-signing.key`
@@ -78,13 +120,14 @@ Before installing `devbox-v2`, `install.sh` preserves important legacy values an
 - removes old `devbox-server` namespace resources
 - removes old `devbox-frontend` namespace
 
-The controller CRDs are applied before Helm install. Controller resource names and RuntimeClass names remain compatible with the previous v2 deployment.
+The controller CRDs are migrated or applied before Helm install. Controller resource names and RuntimeClass names remain compatible with the previous v2 deployment.
 
 ## Local Validation
 
 ```bash
 helm lint v2/deploy/charts/devbox-v2
 helm template devbox-v2 v2/deploy/charts/devbox-v2 -n devbox-system --include-crds >/tmp/devbox-v2-rendered.yaml
+bash v2/deploy/scripts/test-migrate-controller-v1-to-v2.sh
 python3 /Users/cuisongliu/.codex/skills/sealos-apps-audit/scripts/audit_sealos_apps.py \
   /Users/cuisongliu/Workspaces/go/src/github.com/sealos-apps/devbox \
   --deploy-dir v2/deploy \

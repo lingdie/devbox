@@ -11,6 +11,7 @@
 - `charts/devbox-v2/charts/httpgate`：HTTP 网关子 chart。
 - `charts/devbox-v2/charts/sshgate`：SSH 网关子 chart。
 - `scripts/sync-crds.sh`：同步 v2 controller CRD 到 chart。
+- `scripts/migrate-controller-v1-to-v2.sh`：在安装 v2 chart 前执行允许停机、但不丢失工作区数据的 v1 Controller 迁移。
 
 ## 部署模型
 
@@ -68,7 +69,40 @@ Chart 管理的配置和 Secret 数据会写入消费它的 workload pod templat
 
 ## 迁移行为
 
-安装 `devbox-v2` 前，`install.sh` 会保留重要旧值并移除旧 v2 分散部署：
+安装 `devbox-v2` 前，`install.sh` 会先检查线上 DevBox CRD 的存储版本。尚未安装
+DevBox CRD 或已经使用 `v1alpha2` 的集群继续走普通安装流程；仍使用 `v1alpha1`
+的集群会自动进入维护迁移：
+
+1. 把两个 CRD、全部 DevBox/DevBoxRelease 对象和每个 DevBox 的原始期望状态备份到
+   `/root/.sealos/cloud/backups/devbox-v1-to-v2/<timestamp>-<pid>`。
+2. 缩容 v1 frontend；如果仍有 Pending DevBoxRelease 则拒绝升级；把所有运行中的
+   DevBox 切换为 `Stopped`。
+3. 等待每个原本运行的 DevBox 不再有 Pod，并确认最新 v1 `commitHistory` 为
+   `Success`。默认 30 分钟内无法证明内容已持久化时，迁移会停止，不会冒险继续。
+4. 缩容 v1 Controller，在临时同时提供两个 CRD API 版本的窗口中把存储版本切到
+   `v1alpha2`。
+5. 逐个重写 DevBox：最新成功的 v1 commit 镜像成为 v2 初始镜像，
+   `resource.ephemeral-storage` 复制到 `storageLimit`，并恢复原来的
+   Running/Stopped/Shutdown 期望状态。在移除旧 API 版本前，同时把 Service、Secret、
+   ConfigMap、PVC、Ingress、证书、执行用 RBAC/Job 和 DevBoxRelease 上匹配 UID 的
+   ownerReference 改为 `v1alpha2`。
+6. 转换 DevBoxRelease 字段，把两个 CRD 的 `status.storedVersions` 收敛为
+   `v1alpha2`，应用最终严格 v2 CRD，并在安装 v2 chart 前卸载 Helm 管理的 v1 release。
+
+临时 CRD bridge 写入前发生错误时，脚本会自动恢复 v1 Deployment 副本数和 DevBox
+原始状态。bridge 写入后不要重启 v1；修复报错后使用日志给出的备份目录续跑：
+
+```bash
+DEVBOX_V1_MIGRATION_RESUME_DIR=/root/.sealos/cloud/backups/devbox-v1-to-v2/<backup> \
+  bash install.sh
+```
+
+可用 `DEVBOX_V1_MIGRATION_TIMEOUT_SECONDS` 覆盖停机等待时间，用
+`DEVBOX_V1_MIGRATION_BACKUP_ROOT` 覆盖备份根目录。确认所有迁移后的 DevBox 都能在 v2
+成功启动前，不要删除完成备份。v1 使用非默认 Helm release 时，恢复阶段可通过
+`DEVBOX_V1_RELEASE_NAME` 和 `DEVBOX_V1_RELEASE_NAMESPACE` 指定。
+
+安装器还会保留重要旧值并移除旧 v2 分散部署：
 
 - 保留 `devbox-frontend-runtime/DEVBOX_DOMAIN_CHALLENGE_SECRET`
 - 保留 `devbox-server-jwt-key/jwt-signing.key`
@@ -78,13 +112,14 @@ Chart 管理的配置和 Secret 数据会写入消费它的 workload pod templat
 - 删除旧 `devbox-server` namespace 下可重建资源
 - 删除旧 `devbox-frontend` namespace
 
-controller CRD 会在 Helm install 前先应用。controller 资源名和 RuntimeClass 名保持 v2 兼容。
+controller CRD 会在 Helm install 前完成迁移或应用。controller 资源名和 RuntimeClass 名保持 v2 兼容。
 
 ## 本地验证
 
 ```bash
 helm lint v2/deploy/charts/devbox-v2
 helm template devbox-v2 v2/deploy/charts/devbox-v2 -n devbox-system --include-crds >/tmp/devbox-v2-rendered.yaml
+bash v2/deploy/scripts/test-migrate-controller-v1-to-v2.sh
 python3 /Users/cuisongliu/.codex/skills/sealos-apps-audit/scripts/audit_sealos_apps.py \
   /Users/cuisongliu/Workspaces/go/src/github.com/sealos-apps/devbox \
   --deploy-dir v2/deploy \

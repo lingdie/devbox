@@ -5,6 +5,7 @@ RELEASE_NAME="${RELEASE_NAME:-devbox-v2}"
 NAMESPACE="${NAMESPACE:-devbox-system}"
 HELM_OPTS="${HELM_OPTS:-}"
 CHART_DIR="./charts/devbox-v2"
+MIGRATION_SCRIPT="./scripts/migrate-controller-v1-to-v2.sh"
 DEFAULT_VALUES_FILE="${CHART_DIR}/devbox-v2-values.yaml"
 APP_VALUES_NAME="${APP_VALUES_NAME:-devbox-v2}"
 USER_VALUES_DIR="/root/.sealos/cloud/values/apps/${APP_VALUES_NAME}"
@@ -454,6 +455,13 @@ apply_crds() {
   fi
 }
 
+migrate_v1_controller_if_needed() {
+  [ -f "${MIGRATION_SCRIPT}" ] || die "v1 Controller migration script not found: ${MIGRATION_SCRIPT}"
+
+  DEVBOX_V1_MIGRATION_BACKUP_ROOT="${DEVBOX_V1_MIGRATION_BACKUP_ROOT:-/root/.sealos/cloud/backups/devbox-v1-to-v2}" \
+    bash "${MIGRATION_SCRIPT}" "${CHART_DIR}" "${NAMESPACE}"
+}
+
 cleanup_legacy_releases() {
   if helm status devbox-v2-frontend -n devbox-frontend >/dev/null 2>&1; then
     info "Uninstalling legacy devbox-v2-frontend release"
@@ -549,6 +557,7 @@ main() {
   collect_legacy_values
   resolve_platform_values
   resolve_devbox_values
+  migrate_v1_controller_if_needed
   apply_crds
   cleanup_legacy_releases
   ensure_app_namespace

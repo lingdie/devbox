@@ -124,11 +124,19 @@ renders controller and frontend resources, and vendors `server`, `httpgate`, and
 release namespace to `devbox-system`, and keeps the Sealos App CR fixed at
 `app-system/devbox`. Helm does not own shared namespaces.
 
-During migration, `install.sh` uninstalls or deletes the old frontend, server,
-HTTP gateway, and SSH gateway deploy surfaces before deploying the unified
-chart. Existing controller resources are adopted into the Helm release instead
-of being deleted, preserving controller continuity while allowing future chart
-upgrades.
+During a v2-to-v2 migration, `install.sh` uninstalls or deletes the old frontend,
+server, HTTP gateway, and SSH gateway deploy surfaces before deploying the
+unified chart. Existing v2 controller resources are adopted into the Helm
+release instead of being deleted.
+
+A v1-to-v2 Controller migration is deliberately offline because `v1alpha1` and
+`v1alpha2` use different status and release schemas. The installer first stops
+v1 DevBoxes and waits for their runtime commits, then stores the newest
+successful commit image as each migrated DevBox's v2 starting image. A temporary
+dual-version CRD keeps both owner-reference API versions resolvable while CRs
+and dependent Kubernetes resources are rewritten. Only after every object is
+stored as `v1alpha2` and every matching owner reference points to `v1alpha2`
+does the installer remove `v1alpha1` and start the v2 Controller.
 
 ## ConfigMap Mounts
 
