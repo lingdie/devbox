@@ -191,16 +191,38 @@ resources. The installer performs the safe order instead:
 1. Back up CRDs and CRs.
 2. Stop the v1 write path and wait for each running workspace commit to finish.
 3. Stop the v1 Controller.
-4. Migrate DevBox and DevBoxRelease objects and their dependent owner references.
+4. Migrate DevBox and DevBoxRelease objects, verify preserved DevBox fields, and
+   rewrite dependent owner references.
 5. Replace `status.storedVersions`, install the strict v2 CRDs, remove the v1 Helm
    release, and start the v2 workloads.
 
 The migration requires all v1 DevBoxReleases to be terminal. It also requires
 each originally running DevBox to reach `status.phase=Stopped`, have no matching
-Pod, and have a newest `status.commitHistory[0]` with `status=Success` and a
-non-empty image. The newest successful commit image is written to v2
-`spec.image`; the original v1 source image is retained in the
-`devbox.sealos.io/v1-source-image` annotation and in the migration audit TSV.
+Pod, and have its newest timestamped commit record reach `status=Success` with a
+non-empty image. The newest successful commit image by timestamp is written to
+v2 `spec.image`; the original v1 source image is retained in the
+`devbox.sealos.io/v1-source-image` annotation. The v1 squash value and source
+RuntimeClass are retained in `devbox.sealos.io/v1-squash` and
+`devbox.sealos.io/v1-runtime-class-name`. The audit TSV records those values and
+the effective v2 RuntimeClass.
+
+The migration verifies that `spec.resource`, `spec.templateID`, the complete
+`spec.config` subtree, `spec.network`, `spec.nodeSelector`, `spec.tolerations`,
+and `spec.affinity` are unchanged by the object patch. This covers env value and
+valueFrom entries, ports, volume mounts, volume sources, GPU resources, and
+scheduling constraints. It aborts before installing the final CRD if any of
+those fields changes.
+
+For v1 objects with an empty RuntimeClass, set the v2 default when it differs
+from `devbox-runtime`:
+
+```bash
+DEVBOX_V1_MIGRATION_RUNTIME_CLASS_NAME=custom-devbox-runtime \
+  bash v2/deploy/install.sh
+```
+
+The value falls back to `DEVBOX_RUNTIME_CLASS_NAME` and then to
+`devbox-runtime`. It must match the RuntimeClass installed by the v2 chart.
 
 Backups are written to:
 
@@ -210,7 +232,9 @@ Backups are written to:
 
 Important files are `devboxes-before-stop.json`, `devboxes-after-stop.json`,
 `devboxreleases-v1.json`, `original-states.tsv`, `scaled-deployments.tsv`,
-`migrated-devboxes.tsv`, and `migration-complete`.
+`migrated-devboxes.tsv`, and `migration-complete`. The JSON backups retain the
+complete v1 commit history; only the newest successful image is promoted into
+the v2 DevBox status model.
 
 If the installer fails before adding the temporary v2 storage version, it
 automatically restores v1 desired states and Deployment replica counts. If it

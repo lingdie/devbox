@@ -132,11 +132,15 @@ release instead of being deleted.
 A v1-to-v2 Controller migration is deliberately offline because `v1alpha1` and
 `v1alpha2` use different status and release schemas. The installer first stops
 v1 DevBoxes and waits for their runtime commits, then stores the newest
-successful commit image as each migrated DevBox's v2 starting image. A temporary
-dual-version CRD keeps both owner-reference API versions resolvable while CRs
-and dependent Kubernetes resources are rewritten. Only after every object is
-stored as `v1alpha2` and every matching owner reference points to `v1alpha2`
-does the installer remove `v1alpha1` and start the v2 Controller.
+successful commit image by timestamp as each migrated DevBox's v2 starting
+image. Empty RuntimeClass values are defaulted for v2, while the source
+RuntimeClass and removed squash flag are retained as audit annotations. A
+temporary dual-version CRD keeps both owner-reference API versions resolvable
+while CRs and dependent Kubernetes resources are rewritten. The migration
+compares resource, config, network, and scheduling fields before and after each
+patch. Only after every object passes that preservation check, is stored as
+`v1alpha2`, and has matching owner references pointing to `v1alpha2` does the
+installer remove `v1alpha1` and start the v2 Controller.
 
 ## ConfigMap Mounts
 

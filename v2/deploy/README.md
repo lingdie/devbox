@@ -81,17 +81,25 @@ enters a maintenance migration:
 2. Scale down the v1 frontend, reject the migration if a DevBoxRelease is still
    pending, and set every running DevBox to `Stopped`.
 3. Wait until each previously running DevBox has no Pod and its newest v1
-   `commitHistory` entry is `Success`. The migration stops rather than risk data
-   loss when this cannot be proven within 30 minutes.
+   `commitHistory` entry by timestamp is `Success`. The migration stops rather
+   than risk data loss when this cannot be proven within 30 minutes.
 4. Scale down the v1 Controller and temporarily serve both CRD versions while
    making `v1alpha2` the storage version.
-5. Rewrite each DevBox to v2. Its newest successful v1 commit image becomes the
-   v2 initial image, `resource.ephemeral-storage` is copied to `storageLimit`,
-   and the original Running/Stopped/Shutdown desired state is restored. Matching
-   owner references on Services, Secrets, ConfigMaps, PVCs, Ingresses,
-   certificates, execution RBAC, Jobs, and DevBoxReleases are changed to
-   `v1alpha2` before the old API version is removed.
-6. Rewrite DevBoxRelease fields, set both CRDs' `status.storedVersions` to
+5. Rewrite each DevBox to v2. Its newest successful v1 commit image by timestamp
+   becomes the v2 initial image, `resource.ephemeral-storage` is copied to
+   `storageLimit`, and the original Running/Stopped/Shutdown desired state is
+   restored. Empty v1 `runtimeClassName` values become the configured v2
+   migration default (`devbox-runtime` by default). The removed v1 `squash`
+   value and original RuntimeClass are retained as migration annotations for
+   audit. Matching owner references on Services, Secrets, ConfigMaps, PVCs,
+   Ingresses, certificates, execution RBAC, Jobs, and DevBoxReleases are changed
+   to `v1alpha2` before the old API version is removed.
+6. Verify after every object patch that resource values, the complete config
+   subtree (including env, ports, volumes, and volume mounts), network settings,
+   and scheduling settings are byte-for-byte unchanged in kubectl's JSONPath
+   representation. Stop before installing the final CRD if any preserved field
+   changes.
+7. Rewrite DevBoxRelease fields, set both CRDs' `status.storedVersions` to
    `v1alpha2`, apply the final strict v2 CRDs, and uninstall the Helm-owned v1
    release before installing the v2 chart.
 
@@ -104,10 +112,16 @@ DEVBOX_V1_MIGRATION_RESUME_DIR=/root/.sealos/cloud/backups/devbox-v1-to-v2/<back
   bash install.sh
 ```
 
-Override the stop timeout with `DEVBOX_V1_MIGRATION_TIMEOUT_SECONDS`, and the
-backup root with `DEVBOX_V1_MIGRATION_BACKUP_ROOT`. Keep the completed backup
-until every migrated DevBox has successfully started on v2. A non-default v1
-Helm release can be supplied during recovery with `DEVBOX_V1_RELEASE_NAME` and
+Override the stop timeout with `DEVBOX_V1_MIGRATION_TIMEOUT_SECONDS`, the backup
+root with `DEVBOX_V1_MIGRATION_BACKUP_ROOT`, and the RuntimeClass assigned to v1
+objects that have no value with `DEVBOX_V1_MIGRATION_RUNTIME_CLASS_NAME`. The
+RuntimeClass variable also falls back to `DEVBOX_RUNTIME_CLASS_NAME`, then to
+`devbox-runtime`; set it explicitly when the v2 chart uses a custom RuntimeClass.
+Keep the completed backup until every migrated DevBox has successfully started
+on v2. The backup contains the complete v1 commit history, while
+`migrated-devboxes.tsv` records source/commit images, storage, v1 squash, and
+source/effective RuntimeClass values. A non-default v1 Helm release can be
+supplied during recovery with `DEVBOX_V1_RELEASE_NAME` and
 `DEVBOX_V1_RELEASE_NAMESPACE`.
 
 The installer also preserves important legacy values and removes old v2 component deploys:

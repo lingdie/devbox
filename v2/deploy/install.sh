@@ -459,6 +459,7 @@ migrate_v1_controller_if_needed() {
   [ -f "${MIGRATION_SCRIPT}" ] || die "v1 Controller migration script not found: ${MIGRATION_SCRIPT}"
 
   DEVBOX_V1_MIGRATION_BACKUP_ROOT="${DEVBOX_V1_MIGRATION_BACKUP_ROOT:-/root/.sealos/cloud/backups/devbox-v1-to-v2}" \
+    DEVBOX_V1_MIGRATION_RUNTIME_CLASS_NAME="${DEVBOX_V1_MIGRATION_RUNTIME_CLASS_NAME:-${DEVBOX_RUNTIME_CLASS_NAME:-devbox-runtime}}" \
     bash "${MIGRATION_SCRIPT}" "${CHART_DIR}" "${NAMESPACE}"
 }
 

@@ -77,16 +77,21 @@ DevBox CRD 或已经使用 `v1alpha2` 的集群继续走普通安装流程；仍
    `/root/.sealos/cloud/backups/devbox-v1-to-v2/<timestamp>-<pid>`。
 2. 缩容 v1 frontend；如果仍有 Pending DevBoxRelease 则拒绝升级；把所有运行中的
    DevBox 切换为 `Stopped`。
-3. 等待每个原本运行的 DevBox 不再有 Pod，并确认最新 v1 `commitHistory` 为
+3. 等待每个原本运行的 DevBox 不再有 Pod，并按时间确认最新 v1 `commitHistory` 为
    `Success`。默认 30 分钟内无法证明内容已持久化时，迁移会停止，不会冒险继续。
 4. 缩容 v1 Controller，在临时同时提供两个 CRD API 版本的窗口中把存储版本切到
    `v1alpha2`。
-5. 逐个重写 DevBox：最新成功的 v1 commit 镜像成为 v2 初始镜像，
+5. 逐个重写 DevBox：按时间取最新成功的 v1 commit 镜像作为 v2 初始镜像，
    `resource.ephemeral-storage` 复制到 `storageLimit`，并恢复原来的
-   Running/Stopped/Shutdown 期望状态。在移除旧 API 版本前，同时把 Service、Secret、
-   ConfigMap、PVC、Ingress、证书、执行用 RBAC/Job 和 DevBoxRelease 上匹配 UID 的
-   ownerReference 改为 `v1alpha2`。
-6. 转换 DevBoxRelease 字段，把两个 CRD 的 `status.storedVersions` 收敛为
+   Running/Stopped/Shutdown 期望状态。v1 `runtimeClassName` 为空时补迁移默认值
+   （默认 `devbox-runtime`）；已经移除的 v1 `squash` 和原 RuntimeClass 写入迁移注解
+   供审计。在移除旧 API 版本前，同时把 Service、Secret、ConfigMap、PVC、Ingress、
+   证书、执行用 RBAC/Job 和 DevBoxRelease 上匹配 UID 的 ownerReference 改为
+   `v1alpha2`。
+6. 每个对象 patch 后立即校验 resource、完整 config 子树（包括 env、ports、volumes、
+   volumeMounts）、network 和调度字段与 patch 前完全一致；任何保留字段变化都会在
+   安装最终 CRD 前终止迁移。
+7. 转换 DevBoxRelease 字段，把两个 CRD 的 `status.storedVersions` 收敛为
    `v1alpha2`，应用最终严格 v2 CRD，并在安装 v2 chart 前卸载 Helm 管理的 v1 release。
 
 临时 CRD bridge 写入前发生错误时，脚本会自动恢复 v1 Deployment 副本数和 DevBox
@@ -98,9 +103,13 @@ DEVBOX_V1_MIGRATION_RESUME_DIR=/root/.sealos/cloud/backups/devbox-v1-to-v2/<back
 ```
 
 可用 `DEVBOX_V1_MIGRATION_TIMEOUT_SECONDS` 覆盖停机等待时间，用
-`DEVBOX_V1_MIGRATION_BACKUP_ROOT` 覆盖备份根目录。确认所有迁移后的 DevBox 都能在 v2
-成功启动前，不要删除完成备份。v1 使用非默认 Helm release 时，恢复阶段可通过
-`DEVBOX_V1_RELEASE_NAME` 和 `DEVBOX_V1_RELEASE_NAMESPACE` 指定。
+`DEVBOX_V1_MIGRATION_BACKUP_ROOT` 覆盖备份根目录；通过
+`DEVBOX_V1_MIGRATION_RUNTIME_CLASS_NAME` 指定原字段为空时写入的 v2 RuntimeClass。
+该值还会依次回退到 `DEVBOX_RUNTIME_CLASS_NAME` 和 `devbox-runtime`；v2 chart 使用自定义
+RuntimeClass 时应显式设置。确认所有迁移后的 DevBox 都能在 v2 成功启动前，不要删除
+完成备份：完整 v1 commitHistory 位于 JSON 备份中，`migrated-devboxes.tsv` 记录源/提交
+镜像、存储、v1 squash 和迁移前后 RuntimeClass。v1 使用非默认 Helm release 时，恢复
+阶段可通过 `DEVBOX_V1_RELEASE_NAME` 和 `DEVBOX_V1_RELEASE_NAMESPACE` 指定。
 
 安装器还会保留重要旧值并移除旧 v2 分散部署：
 

@@ -11,6 +11,7 @@ V2_DEVBOX_RESOURCE="devboxes.v1alpha2.devbox.sealos.io"
 V2_DEVBOX_RELEASE_RESOURCE="devboxreleases.v1alpha2.devbox.sealos.io"
 MIGRATION_BACKUP_DIR=""
 MIGRATION_ROLLBACK_ALLOWED="false"
+MIGRATION_RUNTIME_CLASS_NAME="${DEVBOX_V1_MIGRATION_RUNTIME_CLASS_NAME:-${DEVBOX_RUNTIME_CLASS_NAME:-devbox-runtime}}"
 
 migration_info() {
   if declare -F info >/dev/null 2>&1; then
@@ -238,21 +239,24 @@ v1_devbox_stop_is_durable() {
   local namespace=$1
   local name=$2
   local phase
+  local latest_commit
+  local latest_commit_time
   local latest_commit_status
   local latest_commit_image
   local pod_names
 
   phase="$(kubectl get "${V1_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
     -o jsonpath='{.status.phase}')"
-  latest_commit_status="$(kubectl get "${V1_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
-    -o jsonpath='{.status.commitHistory[0].status}')"
-  latest_commit_image="$(kubectl get "${V1_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
-    -o jsonpath='{.status.commitHistory[0].image}')"
+  latest_commit="$(kubectl get "${V1_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
+    -o jsonpath='{range .status.commitHistory[*]}{.time}{"\t"}{.status}{"\t"}{.image}{"\n"}{end}' |
+    LC_ALL=C sort -r -k1,1 | sed -n '1p')"
+  IFS=$'\t' read -r latest_commit_time latest_commit_status latest_commit_image <<<"${latest_commit}"
   pod_names="$(kubectl get pods -n "${namespace}" \
     -l "app.kubernetes.io/name=${name},app.kubernetes.io/part-of=devbox,app.kubernetes.io/managed-by=sealos" \
     -o name)"
 
   [ "${phase}" = "Stopped" ] &&
+    [ -n "${latest_commit_time}" ] &&
     [ "${latest_commit_status}" = "Success" ] &&
     [ -n "${latest_commit_image}" ] &&
     [ -z "${pod_names}" ]
@@ -390,13 +394,48 @@ rewrite_devbox_dependent_owner_references() {
   done
 }
 
-first_successful_v1_commit_image() {
+latest_successful_v1_commit_image() {
+  local namespace=$1
+  local name=$2
+  local latest_commit
+
+  latest_commit="$(kubectl get "${V2_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
+    -o jsonpath='{range .status.commitHistory[?(@.status=="Success")]}{.time}{"\t"}{.image}{"\n"}{end}' |
+    LC_ALL=C sort -r -k1,1 | sed -n '1p')"
+  printf '%s' "${latest_commit#*$'\t'}"
+}
+
+preserved_devbox_spec_snapshot() {
   local namespace=$1
   local name=$2
 
   kubectl get "${V2_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
-    -o jsonpath='{range .status.commitHistory[?(@.status=="Success")]}{.image}{"\n"}{end}' |
-    sed -n '1p'
+    -o jsonpath='{.spec.resource}{"\n"}{.spec.templateID}{"\n"}{.spec.config}{"\n"}{.spec.network}{"\n"}{.spec.nodeSelector}{"\n"}{.spec.tolerations}{"\n"}{.spec.affinity}'
+}
+
+verify_preserved_devbox_spec() {
+  local namespace=$1
+  local name=$2
+  local expected=$3
+  local actual
+
+  actual="$(preserved_devbox_spec_snapshot "${namespace}" "${name}")"
+  if [ "${actual}" != "${expected}" ]; then
+    migration_die "Migration changed preserved resource/config/network/scheduling fields for DevBox ${namespace}/${name}. Restore it from ${MIGRATION_BACKUP_DIR}/devboxes-after-stop.json before resuming."
+  fi
+}
+
+verify_migrated_runtime_class() {
+  local namespace=$1
+  local name=$2
+  local expected=$3
+  local actual
+
+  actual="$(kubectl get "${V2_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
+    -o jsonpath='{.spec.runtimeClassName}')"
+  if [ "${actual}" != "${expected}" ]; then
+    migration_die "DevBox ${namespace}/${name} RuntimeClass migration failed: expected ${expected}, got ${actual:-<empty>}"
+  fi
 }
 
 migrate_one_devbox() {
@@ -407,9 +446,15 @@ migrate_one_devbox() {
   local committed_image
   local storage_limit
   local storage_patch=""
+  local runtime_class_name
+  local runtime_class_patch
+  local v1_runtime_class_name
+  local v1_squash
+  local preserved_spec
   local object_patch
   local migration_marker
 
+  preserved_spec="$(preserved_devbox_spec_snapshot "${namespace}" "${name}")"
   migration_marker="$(kubectl get "${V2_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
     -o jsonpath='{.metadata.annotations.devbox\.sealos\.io/migrated-from-version}')"
   if [ "${migration_marker}" = "v1alpha1" ]; then
@@ -417,17 +462,36 @@ migrate_one_devbox() {
       -o jsonpath='{.metadata.annotations.devbox\.sealos\.io/v1-source-image}')"
     committed_image="$(kubectl get "${V2_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
       -o jsonpath='{.spec.image}')"
+    v1_squash="$(kubectl get "${V2_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
+      -o jsonpath='{.metadata.annotations.devbox\.sealos\.io/v1-squash}')"
+    v1_runtime_class_name="$(kubectl get "${V2_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
+      -o jsonpath='{.metadata.annotations.devbox\.sealos\.io/v1-runtime-class-name}')"
   else
     source_image="$(kubectl get "${V2_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
       -o jsonpath='{.spec.image}')"
-    committed_image="$(first_successful_v1_commit_image "${namespace}" "${name}")"
+    committed_image="$(latest_successful_v1_commit_image "${namespace}" "${name}")"
     committed_image="${committed_image:-${source_image}}"
+    v1_squash="$(kubectl get "${V2_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
+      -o jsonpath='{.spec.squash}')"
+    v1_runtime_class_name="$(kubectl get "${V2_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
+      -o jsonpath='{.spec.runtimeClassName}')"
   fi
+  v1_squash="${v1_squash:-false}"
   storage_limit="$(kubectl get "${V2_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
     -o jsonpath="{.spec.resource['ephemeral-storage']}")"
+  runtime_class_name="$(kubectl get "${V2_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
+    -o jsonpath='{.spec.runtimeClassName}')"
+  if [ -z "${runtime_class_name}" ]; then
+    runtime_class_name="${MIGRATION_RUNTIME_CLASS_NAME}"
+  fi
+  [ -n "${runtime_class_name}" ] ||
+    migration_die "The v2 RuntimeClass for migrated DevBoxes is empty. Set DEVBOX_V1_MIGRATION_RUNTIME_CLASS_NAME."
+  runtime_class_patch="\"runtimeClassName\":\"$(json_escape "${runtime_class_name}")\""
 
   if [ -n "${storage_limit}" ]; then
     storage_patch=",\"storageLimit\":\"$(json_escape "${storage_limit}")\""
+  else
+    migration_warn "DevBox ${namespace}/${name} has no resource.ephemeral-storage; leaving storageLimit empty"
   fi
 
   migration_info "Migrating DevBox ${namespace}/${name} to v1alpha2"
@@ -435,23 +499,33 @@ migrate_one_devbox() {
     object_patch="{
       \"metadata\":{\"annotations\":{
         \"devbox.sealos.io/migrated-from-version\":\"v1alpha1\",
-        \"devbox.sealos.io/v1-source-image\":\"$(json_escape "${source_image}")\"
+        \"devbox.sealos.io/v1-source-image\":\"$(json_escape "${source_image}")\",
+        \"devbox.sealos.io/v1-squash\":\"$(json_escape "${v1_squash}")\",
+        \"devbox.sealos.io/v1-runtime-class-name\":\"$(json_escape "${v1_runtime_class_name}")\"
       }},
       \"spec\":{
         \"squash\":null,
         \"state\":\"$(json_escape "${original_state}")\",
-        \"image\":\"$(json_escape "${committed_image}")\"${storage_patch}
+        \"image\":\"$(json_escape "${committed_image}")\",
+        ${runtime_class_patch}${storage_patch}
       }
     }"
     kubectl patch "${V2_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
       --type=merge -p "${object_patch}"
+  elif [ -z "$(kubectl get "${V2_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
+    -o jsonpath='{.spec.runtimeClassName}')" ]; then
+    kubectl patch "${V2_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" --type=merge \
+      -p "{\"spec\":{${runtime_class_patch}}}"
   fi
+  verify_preserved_devbox_spec "${namespace}" "${name}" "${preserved_spec}"
+  verify_migrated_runtime_class "${namespace}" "${name}" "${runtime_class_name}"
   kubectl patch "${V2_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
     --subresource=status --type=merge \
     -p '{"status":{"commitHistory":null,"lastState":null,"state":null,"contentID":"","node":"","commitRecords":{},"conditions":[]}}'
   rewrite_devbox_dependent_owner_references "${namespace}" "${name}"
-  printf '%s\t%s\t%s\t%s\t%s\t%s\n' \
-    "${namespace}" "${name}" "${original_state}" "${source_image}" "${committed_image}" "${storage_limit}" \
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    "${namespace}" "${name}" "${original_state}" "${source_image}" "${committed_image}" \
+    "${storage_limit}" "${v1_squash}" "${v1_runtime_class_name}" "${runtime_class_name}" \
     >>"${MIGRATION_BACKUP_DIR}/migrated-devboxes.tsv"
 }
 
@@ -661,6 +735,7 @@ migrate_controller_v1_to_v2() {
   require_migration_command kubectl
   require_migration_command helm
   require_migration_command sed
+  require_migration_command sort
   if [ -n "${resume_dir}" ] && [ ! -d "${resume_dir}" ]; then
     migration_die "Migration resume directory does not exist: ${resume_dir}"
   fi
@@ -722,7 +797,8 @@ migrate_controller_v1_to_v2() {
   backup_dir="${backup_root}/$(date -u +%Y%m%dT%H%M%SZ)-$$"
   mkdir -p "${backup_dir}"
   : >"${backup_dir}/scaled-deployments.tsv"
-  : >"${backup_dir}/migrated-devboxes.tsv"
+  printf '%s\n' $'namespace\tname\toriginal_state\tsource_image\tcommitted_image\tstorage_limit\tv1_squash\tv1_runtime_class_name\truntime_class_name' \
+    >"${backup_dir}/migrated-devboxes.tsv"
   MIGRATION_BACKUP_DIR="${backup_dir}"
   MIGRATION_ROLLBACK_ALLOWED="true"
   trap migration_exit_trap EXIT

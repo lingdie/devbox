@@ -81,10 +81,10 @@ if [ "${command}" = "get" ] && [ "${resource}" = "devboxes.v1alpha1.devbox.sealo
     printf '{"apiVersion":"v1","items":[]}'
   elif [[ "${args}" == *'.status.phase'* ]]; then
     printf 'Stopped'
-  elif [[ "${args}" == *'.status.commitHistory[0].status'* ]]; then
-    printf '%s' "${FAKE_COMMIT_STATUS:-Success}"
-  elif [[ "${args}" == *'.status.commitHistory[0].image'* ]]; then
-    printf 'registry.example/ns-a/%s:stopped' "${name}"
+  elif [[ "${args}" == *'.status.commitHistory[*]'* ]]; then
+    printf '2026-07-19T10:00:00Z\tSuccess\tregistry.example/ns-a/%s:previous\n' "${name}"
+    printf '2026-07-20T10:00:00Z\t%s\tregistry.example/ns-a/%s:stopped\n' \
+      "${FAKE_COMMIT_STATUS:-Success}" "${name}"
   fi
   exit 0
 fi
@@ -112,12 +112,16 @@ if [ "${command}" = "get" ] && [ "${resource}" = "devboxes.v1alpha2.devbox.sealo
       commit_image='registry.example/ns-a/box-a:stopped'
       storage='20Gi'
       uid='uid-box-a'
+      v1_squash='true'
+      v1_runtime_class=''
       ;;
     box-b)
       source_image='registry.example/runtime:base-b'
       commit_image='registry.example/ns-a/box-b:previous'
       storage='8Gi'
       uid='uid-box-b'
+      v1_squash='false'
+      v1_runtime_class='custom-runtime'
       ;;
     *) exit 1 ;;
   esac
@@ -131,10 +135,34 @@ if [ "${command}" = "get" ] && [ "${resource}" = "devboxes.v1alpha2.devbox.sealo
     [ "${FAKE_MIGRATED:-0}" = "1" ] && printf 'v1alpha1'
   elif [[ "${args}" == *'v1-source-image'* ]]; then
     printf '%s' "${source_image}"
+  elif [[ "${args}" == *'v1-squash'* ]]; then
+    printf '%s' "${v1_squash}"
+  elif [[ "${args}" == *'v1-runtime-class-name'* ]]; then
+    printf '%s' "${v1_runtime_class}"
   elif [[ "${args}" == *'commitHistory'* ]]; then
-    printf '%s\n' "${commit_image}"
+    printf '2026-07-19T10:00:00Z\tregistry.example/ns-a/%s:old-success\n' "${name}"
+    printf '2026-07-20T10:00:00Z\t%s\n' "${commit_image}"
   elif [[ "${args}" == *'ephemeral-storage'* ]]; then
     printf '%s' "${storage}"
+  elif [[ "${args}" == *'.spec.squash'* ]]; then
+    printf '%s' "${v1_squash}"
+  elif [[ "${args}" == *'.spec.runtimeClassName'* ]]; then
+    if { [ "${FAKE_MIGRATED:-0}" = "1" ] || [ -f "${FAKE_STATE}/runtime-migrated-${name}" ]; } &&
+      [ -z "${v1_runtime_class}" ]; then
+      printf '%s' "${DEVBOX_V1_MIGRATION_RUNTIME_CLASS_NAME:-devbox-runtime}"
+    else
+      printf '%s' "${v1_runtime_class}"
+    fi
+  elif [[ "${args}" == *'.spec.config'* ]]; then
+    printf '%s\n' \
+      'map[cpu:2 memory:4Gi nvidia.com/gpu:1]' \
+      'runtime-template' \
+      'map[env:[map[name:PLAIN value:value] map[name:FROM_SECRET valueFrom:map[secretKeyRef:map[key:token name:user-secret]]]] ports:[map[containerPort:22 name:ssh] map[containerPort:3000 name:web]] appPorts:[map[name:web port:3000 targetPort:3000]] volumeMounts:[map[mountPath:/data name:data readOnly:true subPath:workspace] map[mountPath:/config name:config]] volumes:[map[name:data persistentVolumeClaim:map[claimName:user-pvc]] map[configMap:map[name:user-config] name:config] map[csi:map[driver:example.csi.io] name:csi-data]]]' \
+      'map[extraPorts:[map[containerPort:3000]] type:NodePort]' \
+      'map[nvidia.com/gpu.product:A100]' \
+      '[map[effect:NoSchedule key:gpu operator:Exists]]' \
+      'map[nodeAffinity:map[requiredDuringSchedulingIgnoredDuringExecution:map[nodeSelectorTerms:[map[matchExpressions:[map[key:zone operator:In values:[a]]]]]]]]'
+    [ ! -f "${FAKE_STATE}/preserved-spec-mutated-${name}" ] || printf '\nmutated=true'
   elif [[ "${args}" == *'.metadata.uid'* ]]; then
     printf '%s' "${uid}"
   fi
@@ -191,6 +219,16 @@ if [ "${command}" = "patch" ] && [ "${resource}" = "crd" ]; then
   exit 0
 fi
 
+if [ "${command}" = "patch" ] && [ "${resource}" = "devboxes.v1alpha2.devbox.sealos.io" ]; then
+  if [[ "${args}" == *'runtimeClassName'* ]]; then
+    touch "${FAKE_STATE}/runtime-migrated-${name}"
+  fi
+  if [ "${FAKE_MUTATE_PRESERVED:-0}" = "1" ] && [[ "${args}" == *'migrated-from-version'* ]]; then
+    touch "${FAKE_STATE}/preserved-spec-mutated-${name}"
+  fi
+  exit 0
+fi
+
 if [ "${command}" = "apply" ]; then
   rm -f "${FAKE_STATE}"/bridge-*
   touch "${FAKE_STATE}/final"
@@ -222,6 +260,7 @@ export PATH="${FAKE_BIN}:${PATH}"
 export DEVBOX_V1_MIGRATION_BACKUP_ROOT="${TMP_DIR}/backups"
 export DEVBOX_V1_MIGRATION_POLL_SECONDS=0
 export DEVBOX_V1_MIGRATION_TIMEOUT_SECONDS=5
+export DEVBOX_V1_MIGRATION_RUNTIME_CLASS_NAME=devbox-runtime-v2
 
 bash "${SCRIPT_DIR}/migrate-controller-v1-to-v2.sh" \
   "${DEPLOY_DIR}/charts/devbox-v2" devbox-system
@@ -240,6 +279,10 @@ assert_log_contains() {
 assert_log_contains 'patch devboxes.v1alpha1.devbox.sealos.io box-a'
 assert_log_contains 'registry.example/ns-a/box-a:stopped'
 assert_log_contains 'storageLimit'
+assert_log_contains 'runtimeClassName'
+assert_log_contains 'devbox-runtime-v2'
+assert_log_contains 'v1-squash'
+assert_log_contains '.spec.config'
 assert_log_contains 'patch service/box-a'
 assert_log_contains '/metadata/ownerReferences/0/apiVersion'
 assert_log_contains 'patch crd devboxes.devbox.sealos.io --subresource=status'
@@ -253,10 +296,16 @@ completion_file="$(find "${TMP_DIR}/backups" -name migration-complete -type f -p
 }
 
 audit_file="$(find "${TMP_DIR}/backups" -name migrated-devboxes.tsv -type f -print -quit)"
-grep -F $'ns-a\tbox-a\tRunning\tregistry.example/runtime:base-a\tregistry.example/ns-a/box-a:stopped\t20Gi' \
+grep -F $'ns-a\tbox-a\tRunning\tregistry.example/runtime:base-a\tregistry.example/ns-a/box-a:stopped\t20Gi\ttrue\t\tdevbox-runtime-v2' \
   "${audit_file}" >/dev/null
-grep -F $'ns-a\tbox-b\tStopped\tregistry.example/runtime:base-b\tregistry.example/ns-a/box-b:previous\t8Gi' \
+grep -F $'ns-a\tbox-b\tStopped\tregistry.example/runtime:base-b\tregistry.example/ns-a/box-b:previous\t8Gi\tfalse\tcustom-runtime\tcustom-runtime' \
   "${audit_file}" >/dev/null
+
+if grep -F 'kubectl patch devboxes.v1alpha2.devbox.sealos.io' "${COMMAND_LOG}" |
+  grep -E '\\"(config|resource|network|nodeSelector|tolerations|affinity)\\"' >/dev/null; then
+  printf 'Migration patch unexpectedly rewrote preserved DevBox fields\n' >&2
+  exit 1
+fi
 
 rm -f "${FAKE_STATE}/final"
 : >"${COMMAND_LOG}"
@@ -296,7 +345,7 @@ bash "${SCRIPT_DIR}/migrate-controller-v1-to-v2.sh" \
 
 assert_log_contains 'patch devboxes.v1alpha2.devbox.sealos.io box-a -n ns-a --subresource=status'
 assert_log_contains 'apply -f'
-if grep -F -- 'squash' "${COMMAND_LOG}" >/dev/null; then
+if grep -F -- '\"squash\":null' "${COMMAND_LOG}" >/dev/null; then
   printf 'Resume scenario rewrote an already migrated DevBox spec\n' >&2
   exit 1
 fi
@@ -316,6 +365,26 @@ assert_log_contains 'helm uninstall devbox-v1 -n devbox-system --wait'
 }
 if grep -F -- 'patch devboxes.v1alpha2' "${COMMAND_LOG}" >/dev/null; then
   printf 'Post-CRD resume unexpectedly rewrote migrated objects\n' >&2
+  exit 1
+fi
+
+mutation_state="${TMP_DIR}/mutation-state"
+mkdir -p "${mutation_state}"
+: >"${COMMAND_LOG}"
+export FAKE_STATE="${mutation_state}"
+export FAKE_MUTATE_PRESERVED=1
+export DEVBOX_V1_MIGRATION_BACKUP_ROOT="${TMP_DIR}/mutation-backups"
+unset FAKE_MIGRATED DEVBOX_V1_MIGRATION_RESUME_DIR
+
+if bash "${SCRIPT_DIR}/migrate-controller-v1-to-v2.sh" \
+  "${DEPLOY_DIR}/charts/devbox-v2" devbox-system; then
+  printf 'Expected preserved-spec verification failure did not occur\n' >&2
+  exit 1
+fi
+
+assert_log_contains 'patch devboxes.v1alpha2.devbox.sealos.io box-a'
+if [ -f "${mutation_state}/final" ]; then
+  printf 'Preserved-spec failure unexpectedly reached final CRD installation\n' >&2
   exit 1
 fi
 
