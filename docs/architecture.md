@@ -127,7 +127,9 @@ release namespace to `devbox-system`, and keeps the Sealos App CR fixed at
 During a v2-to-v2 migration, `install.sh` uninstalls or deletes the old frontend,
 server, HTTP gateway, and SSH gateway deploy surfaces before deploying the
 unified chart. Existing v2 controller resources are adopted into the Helm
-release instead of being deleted.
+release instead of being deleted. During a v1-to-v2 migration, the old v1
+Controller Deployment is always removed and recreated from the v2 chart; only
+compatible non-workload resources are eligible for adoption.
 
 A v1-to-v2 Controller migration is deliberately offline because `v1alpha1` and
 `v1alpha2` use different status and release schemas. The installer first stops

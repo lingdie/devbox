@@ -92,7 +92,9 @@ DevBox CRD 或已经使用 `v1alpha2` 的集群继续走普通安装流程；仍
    volumeMounts）、network 和调度字段与 patch 前完全一致；任何保留字段变化都会在
    安装最终 CRD 前终止迁移。
 7. 转换 DevBoxRelease 字段，把两个 CRD 的 `status.storedVersions` 收敛为
-   `v1alpha2`，应用最终严格 v2 CRD，并在安装 v2 chart 前卸载 Helm 管理的 v1 release。
+   `v1alpha2`，应用最终严格 v2 CRD，卸载 Helm 管理的 v1 release，并在安装 v2 chart
+   前显式删除任何残留的 v1 Controller Deployment。非 Helm 安装会直接删除旧 Controller
+   和 frontend workload。
 
 临时 CRD bridge 写入前发生错误时，脚本会自动恢复 v1 Deployment 副本数和 DevBox
 原始状态。bridge 写入后不要重启 v1；修复报错后使用日志给出的备份目录续跑：

@@ -250,6 +250,7 @@ set -euo pipefail
 printf 'helm' >>"${COMMAND_LOG}"
 printf ' %q' "$@" >>"${COMMAND_LOG}"
 printf '\n' >>"${COMMAND_LOG}"
+[ "${1:-}" != "status" ] || [ "${FAKE_HELM_STATUS_MISSING:-0}" != "1" ] || exit 1
 exit 0
 EOF
 
@@ -288,6 +289,7 @@ assert_log_contains '/metadata/ownerReferences/0/apiVersion'
 assert_log_contains 'patch crd devboxes.devbox.sealos.io --subresource=status'
 assert_log_contains 'apply -f'
 assert_log_contains 'helm uninstall devbox-v1 -n devbox-system --wait'
+assert_log_contains 'delete deployment devbox-controller-manager -n devbox-system --ignore-not-found=true'
 
 completion_file="$(find "${TMP_DIR}/backups" -name migration-complete -type f -print -quit)"
 [ -n "${completion_file}" ] || {
@@ -359,6 +361,7 @@ bash "${SCRIPT_DIR}/migrate-controller-v1-to-v2.sh" \
   "${DEPLOY_DIR}/charts/devbox-v2" devbox-system
 
 assert_log_contains 'helm uninstall devbox-v1 -n devbox-system --wait'
+assert_log_contains 'delete deployment devbox-controller-manager -n devbox-system --ignore-not-found=true'
 [ -f "${post_crd_dir}/migration-complete" ] || {
   printf 'Post-CRD resume did not write its completion marker\n' >&2
   exit 1
@@ -367,6 +370,26 @@ if grep -F -- 'patch devboxes.v1alpha2' "${COMMAND_LOG}" >/dev/null; then
   printf 'Post-CRD resume unexpectedly rewrote migrated objects\n' >&2
   exit 1
 fi
+
+non_helm_state="${TMP_DIR}/non-helm-state"
+non_helm_dir="${TMP_DIR}/non-helm-backup"
+mkdir -p "${non_helm_state}" "${non_helm_dir}"
+touch "${non_helm_state}/final"
+: >"${COMMAND_LOG}"
+export FAKE_STATE="${non_helm_state}"
+export FAKE_HELM_STATUS_MISSING=1
+export DEVBOX_V1_MIGRATION_RESUME_DIR="${non_helm_dir}"
+
+bash "${SCRIPT_DIR}/migrate-controller-v1-to-v2.sh" \
+  "${DEPLOY_DIR}/charts/devbox-v2" devbox-system
+
+assert_log_contains 'delete deployment devbox-controller-manager -n devbox-system --ignore-not-found=true'
+assert_log_contains 'delete deployment devbox-frontend -n devbox-system --ignore-not-found=true'
+if grep -F -- 'helm uninstall' "${COMMAND_LOG}" >/dev/null; then
+  printf 'Non-Helm cleanup unexpectedly attempted Helm uninstall\n' >&2
+  exit 1
+fi
+unset FAKE_HELM_STATUS_MISSING
 
 mutation_state="${TMP_DIR}/mutation-state"
 mkdir -p "${mutation_state}"

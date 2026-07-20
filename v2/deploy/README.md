@@ -100,8 +100,10 @@ enters a maintenance migration:
    representation. Stop before installing the final CRD if any preserved field
    changes.
 7. Rewrite DevBoxRelease fields, set both CRDs' `status.storedVersions` to
-   `v1alpha2`, apply the final strict v2 CRDs, and uninstall the Helm-owned v1
-   release before installing the v2 chart.
+   `v1alpha2`, apply the final strict v2 CRDs, uninstall the Helm-owned v1
+   release, and explicitly remove any remaining v1 Controller Deployment before
+   installing the v2 chart. Non-Helm installs remove the old Controller and
+   frontend workloads directly.
 
 Failures before the temporary CRD bridge automatically restore the recorded v1
 Deployment replica counts and original DevBox states. After the bridge, do not

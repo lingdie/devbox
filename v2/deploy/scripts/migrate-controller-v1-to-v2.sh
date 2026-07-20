@@ -645,10 +645,18 @@ validate_final_v2_crd() {
     migration_die "Unexpected storedVersions for ${crd_name}: ${stored_versions}"
 }
 
-cleanup_non_helm_v1_frontend() {
+delete_v1_controller_deployment() {
   local namespace=$1
 
-  migration_info "Removing non-Helm v1 frontend resources from ${namespace}"
+  migration_info "Removing v1 Controller Deployment from ${namespace}"
+  kubectl delete deployment devbox-controller-manager -n "${namespace}" --ignore-not-found=true
+}
+
+cleanup_non_helm_v1_resources() {
+  local namespace=$1
+
+  migration_info "Removing non-Helm v1 resources from ${namespace}"
+  delete_v1_controller_deployment "${namespace}"
   kubectl delete deployment devbox-frontend -n "${namespace}" --ignore-not-found=true
   kubectl delete service devbox-frontend -n "${namespace}" --ignore-not-found=true
   kubectl delete configmap devbox-frontend-config -n "${namespace}" --ignore-not-found=true
@@ -668,13 +676,14 @@ uninstall_v1_helm_release() {
   release_namespace="${release_namespace:-${DEVBOX_V1_RELEASE_NAMESPACE:-${controller_namespace}}}"
 
   if ! helm status "${release_name}" -n "${release_namespace}" >/dev/null 2>&1; then
-    migration_warn "No Helm-owned v1 controller release found; the v2 chart will adopt the existing controller resources."
-    cleanup_non_helm_v1_frontend "${controller_namespace}"
+    migration_warn "No Helm-owned v1 controller release found; removing the v1 workloads before the v2 install."
+    cleanup_non_helm_v1_resources "${controller_namespace}"
     return 0
   fi
 
   migration_info "Uninstalling v1 Helm release ${release_name} from ${release_namespace}"
   helm uninstall "${release_name}" -n "${release_namespace}" --wait
+  delete_v1_controller_deployment "${controller_namespace}"
 }
 
 complete_v2_storage_migration() {

@@ -194,7 +194,7 @@ resources. The installer performs the safe order instead:
 4. Migrate DevBox and DevBoxRelease objects, verify preserved DevBox fields, and
    rewrite dependent owner references.
 5. Replace `status.storedVersions`, install the strict v2 CRDs, remove the v1 Helm
-   release, and start the v2 workloads.
+   release and any residual v1 Controller Deployment, then start the v2 workloads.
 
 The migration requires all v1 DevBoxReleases to be terminal. It also requires
 each originally running DevBox to reach `status.phase=Stopped`, have no matching
