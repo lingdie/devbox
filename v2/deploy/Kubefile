@@ -4,5 +4,6 @@ ARG TARGETARCH
 COPY registry registry
 COPY install.sh install.sh
 COPY charts charts
+COPY upgrade-pre-devbox upgrade-pre-devbox
 
 CMD ["bash install.sh"]
