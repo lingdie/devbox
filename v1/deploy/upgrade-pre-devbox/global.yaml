@@ -1,0 +1,106 @@
+global:
+  dnsmasqIP: ""
+  os:
+    isKylinV10: false
+  install:
+    dryRun: false
+  cluster:
+    maxPods: 180
+    vip: 169.254.20.20
+    podCIDR: 10.0.0.0/10
+    serviceCIDR: 10.192.0.0/12
+    serviceNodePortRange: 30000-50000
+    masters: ""
+    nodes: ""
+    ssh:
+      key: /root/.ssh/id_rsa
+      password: ""
+  runtime:
+    data: /data/sealos
+    containersStorage: /data/containers
+    containerdStorage: /data/containerd
+    containerdRunStorage: /data/containerd_run
+    kubeletStorage: /data/kubelet
+    etcdStorage: /var/lib/etcd
+  network:
+    cilium:
+      native: false
+      maskSize: 24
+      interface: eth0
+  billing:
+    currency: cny
+  cert:
+    mode: self-signed # acme,https,self-signed,offline
+    certFile: ""
+    keyFile: ""
+  http:
+    domain: 127.0.0.1.nip.io
+    httpsPort: 443
+    httpPort: 80
+    disableHttps: false
+  storage:
+    openebs:
+      storage: /data/openebs
+      vgName: "" # default LVM VG for fixed SC openebs-vg-lvm/openebs-backup
+      volumeGroups: []
+      # - vgName: "fast-vg"
+      #   storageClassName: "openebs-vg-fast"
+  objectStorage:
+    minio:
+      storageSize: 10Gi
+    registry:
+      storageType: filesystem # filesystem,s3
+      s3:
+        bucket: sealos-egistry-hub
+        accessKey: ""
+        secretKey: ""
+        region: ""
+        endpoint: ""
+        secure: false
+        forcePathStyle: false
+    backuprepo:
+      native: false
+      storageType: minio # minio,s3
+      provider: s3
+      bucket: sealos-file-backup
+      accessKey: ""
+      secretKey: ""
+      region: ""
+      endpoint: ""
+      volumeCapacity: 100Gi
+    databaseBackup:
+      native: false
+      storageType: minio # minio,s3
+      provider: s3
+      bucket: sealos-database-backup
+      prefix: cockroachdb
+      accessKey: ""
+      secretKey: ""
+      region: ""
+      endpoint: ""
+  featureConfigs:
+    enabledFeatures:
+      - import_ide
+      - gitea_template
+    database:
+      type: cockroachdb
+      kubeblocksVersion: "0.8.2"
+      version: v23.1.11
+      mongodbURI: ""
+      nmAgentMongodbURI: ""
+#      components:
+#        postgresql:
+#          type: postgresql
+#          app:
+#            name: appdb
+#        mongodb:
+#          type: postgresql
+#          resourcesTraffic:
+#            name: Traffic
+    regionInfo:
+      jwtGlobal: ""
+      passwordSalt: ""
+    localDatabase:
+      uri: ""
+    globalDatabase:
+      uri: ""
