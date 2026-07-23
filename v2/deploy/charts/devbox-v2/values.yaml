@@ -84,11 +84,11 @@ frontend:
   replicas: 1
   image:
     repository: ghcr.io/sealos-apps/devbox-v2-frontend
-    tag: v5.1.2-rc6-alpha4
+    tag: sha-7108576
     pullPolicy: Always
   initImage:
     repository: ghcr.io/sealos-apps/devbox-v2-frontend
-    tag: v5.1.2-rc6-alpha4
+    tag: sha-7108576
     pullPolicy: Always
   runtimeSecret:
     enabled: true
