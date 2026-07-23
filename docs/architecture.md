@@ -143,6 +143,12 @@ compares resource, config, network, and scheduling fields before and after each
 patch. Only after every object passes that preservation check, is stored as
 `v1alpha2`, and has matching owner references pointing to `v1alpha2` does the
 installer remove `v1alpha1` and start the v2 Controller.
+Before stopping a running v1 DevBox, the migration records the active Pod and
+its exact commit record. The v1 Controller remains available until that same
+record is successful, `status.state.running` is clear, the Pod is gone, and the
+commit manifest is readable from the registry. Final CRD validation refreshes
+and polls `status.storedVersions` because that status can briefly be empty
+immediately after the strict v2 CRDs are applied.
 
 ## ConfigMap Mounts
 

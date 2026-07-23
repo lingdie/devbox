@@ -12,6 +12,8 @@ V2_DEVBOX_RELEASE_RESOURCE="devboxreleases.v1alpha2.devbox.sealos.io"
 MIGRATION_BACKUP_DIR=""
 MIGRATION_ROLLBACK_ALLOWED="false"
 MIGRATION_RUNTIME_CLASS_NAME="${DEVBOX_V1_MIGRATION_RUNTIME_CLASS_NAME:-${DEVBOX_RUNTIME_CLASS_NAME:-devbox-runtime}}"
+MIGRATION_REGISTRY_USER=""
+MIGRATION_REGISTRY_PASSWORD=""
 
 migration_info() {
   if declare -F info >/dev/null 2>&1; then
@@ -56,7 +58,7 @@ crd_version_matrix() {
 
 crd_stored_versions() {
   kubectl get crd "$1" \
-    -o jsonpath='{range .status.storedVersions[*]}{.}{"\n"}{end}'
+    -o jsonpath='{range .status.storedVersions[*]}{@}{"\n"}{end}'
 }
 
 is_v1_only_crd() {
@@ -217,72 +219,226 @@ ensure_no_pending_v1_releases() {
   done <<<"${releases}"
 }
 
-stop_running_v1_devboxes() {
+v1_commit_for_pod() {
+  local namespace=$1
+  local name=$2
+  local expected_pod=$3
+  local commit_time
+  local commit_pod
+  local commit_status
+  local commit_predicated_status
+  local commit_image
+
+  while IFS=$'\t' read -r commit_time commit_pod commit_status commit_predicated_status commit_image; do
+    [ "${commit_pod}" = "${expected_pod}" ] || continue
+    printf '%s\t%s\t%s\t%s\n' \
+      "${commit_time}" "${commit_status}" "${commit_predicated_status}" "${commit_image}"
+    return 0
+  done < <(kubectl get "${V1_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
+    -o jsonpath='{range .status.commitHistory[*]}{.time}{"\t"}{.pod}{"\t"}{.status}{"\t"}{.predicatedStatus}{"\t"}{.image}{"\n"}{end}')
+
+  return 1
+}
+
+capture_v1_stop_commit_baseline() {
+  local namespace=$1
+  local name=$2
+  local phase
+  local running_since
+  local pod_names
+  local commit
+  local commit_time
+  local commit_status
+  local commit_predicated_status
+  local commit_image
+
+  phase="$(kubectl get "${V1_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
+    -o jsonpath='{.status.phase}')"
+  running_since="$(kubectl get "${V1_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
+    -o jsonpath='{.status.state.running.startedAt}')"
+  pod_names="$(kubectl get pods -n "${namespace}" \
+    -l "app.kubernetes.io/name=${name},app.kubernetes.io/part-of=devbox,app.kubernetes.io/managed-by=sealos" \
+    -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}')"
+
+  [ "${phase}" = "Running" ] || return 1
+  [ -n "${running_since}" ] || return 1
+  [ -n "${pod_names}" ] || return 1
+  [[ "${pod_names}" != *$'\n'* ]] || return 1
+
+  commit="$(v1_commit_for_pod "${namespace}" "${name}" "${pod_names}" || true)"
+  IFS=$'\t' read -r commit_time commit_status commit_predicated_status commit_image <<<"${commit}"
+  [ -n "${commit_time}" ] || return 1
+  [ "${commit_status}" = "Pending" ] || return 1
+  [ "${commit_predicated_status}" = "Success" ] || return 1
+  [ -n "${commit_image}" ] || return 1
+
+  printf '%s\t%s\t%s\n' "${pod_names}" "${commit_time}" "${commit_image}"
+}
+
+wait_and_record_v1_stop_commit_baselines() {
   local states_file=$1
+  local baselines_file=$2
+  local timeout_seconds=$3
+  local poll_seconds=$4
+  local deadline=$((SECONDS + timeout_seconds))
+  local pending
   local namespace
   local name
   local state
+  local baseline
+  local temporary_file="${baselines_file}.tmp"
 
-  while IFS=$'\t' read -r namespace name state; do
-    [ -n "${name}" ] || continue
-    if [ "${state}" != "Running" ]; then
-      continue
+  while :; do
+    pending=()
+    : >"${temporary_file}"
+    while IFS=$'\t' read -r namespace name state; do
+      [ -n "${name}" ] || continue
+      [ "${state}" = "Running" ] || continue
+
+      if baseline="$(capture_v1_stop_commit_baseline "${namespace}" "${name}")"; then
+        printf '%s\t%s\t%s\n' "${namespace}" "${name}" "${baseline}" \
+          >>"${temporary_file}"
+      else
+        pending+=("${namespace}/${name}")
+      fi
+    done <"${states_file}"
+
+    if [ "${#pending[@]}" -eq 0 ]; then
+      mv "${temporary_file}" "${baselines_file}"
+      migration_info "Recorded the active v1 Pod commit for every running DevBox"
+      return 0
     fi
+    if [ "${SECONDS}" -ge "${deadline}" ]; then
+      rm -f "${temporary_file}"
+      migration_die "Timed out waiting for running v1 DevBoxes to become committable: ${pending[*]}"
+    fi
+
+    migration_info "Waiting for committable v1 DevBoxes: ${pending[*]}"
+    sleep "${poll_seconds}"
+  done
+}
+
+load_migration_registry_credentials() {
+  MIGRATION_REGISTRY_USER="${DEVBOX_V1_MIGRATION_REGISTRY_USER:-$(kubectl get configmap registry-config -n sealos-system -o jsonpath='{.data.ADMIN_USER}')}"
+  MIGRATION_REGISTRY_PASSWORD="${DEVBOX_V1_MIGRATION_REGISTRY_PASSWORD:-$(kubectl get configmap registry-config -n sealos-system -o jsonpath='{.data.ADMIN_PASSWORD}')}"
+  [ -n "${MIGRATION_REGISTRY_USER}" ] ||
+    migration_die "Registry user is empty; set DEVBOX_V1_MIGRATION_REGISTRY_USER before stopping v1 DevBoxes."
+  [ -n "${MIGRATION_REGISTRY_PASSWORD}" ] ||
+    migration_die "Registry password is empty; set DEVBOX_V1_MIGRATION_REGISTRY_PASSWORD before stopping v1 DevBoxes."
+}
+
+registry_manifest_exists() {
+  local image=$1
+  local registry
+  local repository_and_tag
+  local repository
+  local tag
+  local scheme
+  local status
+
+  [[ "${image}" == */*:* ]] || return 1
+  registry="${image%%/*}"
+  repository_and_tag="${image#*/}"
+  repository="${repository_and_tag%:*}"
+  tag="${repository_and_tag##*:}"
+  [ -n "${registry}" ] && [ -n "${repository}" ] && [ -n "${tag}" ] || return 1
+
+  for scheme in https http; do
+    status="$(curl --silent --location --insecure --connect-timeout 5 --max-time 15 \
+      --output /dev/null --write-out '%{http_code}' \
+      --user "${MIGRATION_REGISTRY_USER}:${MIGRATION_REGISTRY_PASSWORD}" \
+      --header 'Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
+      "${scheme}://${registry}/v2/${repository}/manifests/${tag}" || true)"
+    [ "${status}" = "200" ] && return 0
+  done
+
+  return 1
+}
+
+stop_running_v1_devboxes() {
+  local baselines_file=$1
+  local namespace
+  local name
+  local expected_pod
+  local expected_commit_time
+  local expected_commit_image
+  local actual_baseline
+
+  while IFS=$'\t' read -r namespace name expected_pod expected_commit_time expected_commit_image; do
+    [ -n "${name}" ] || continue
+    actual_baseline="$(capture_v1_stop_commit_baseline "${namespace}" "${name}" || true)"
+    [ "${actual_baseline}" = "${expected_pod}"$'\t'"${expected_commit_time}"$'\t'"${expected_commit_image}" ] ||
+      migration_die "The active Pod or commit changed before stopping v1 DevBox ${namespace}/${name}; retry the migration."
 
     migration_info "Stopping v1 DevBox ${namespace}/${name} before migration"
     kubectl patch "${V1_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
       --type=merge -p '{"spec":{"state":"Stopped"}}'
-  done <"${states_file}"
+  done <"${baselines_file}"
 }
 
 v1_devbox_stop_is_durable() {
   local namespace=$1
   local name=$2
+  local expected_pod=$3
+  local expected_commit_time=$4
+  local expected_commit_image=$5
+  local desired_state
   local phase
-  local latest_commit
-  local latest_commit_time
-  local latest_commit_status
-  local latest_commit_image
+  local running_since
+  local commit
+  local commit_time
+  local commit_status
+  local commit_predicated_status
+  local commit_image
   local pod_names
 
+  desired_state="$(kubectl get "${V1_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
+    -o jsonpath='{.spec.state}')"
   phase="$(kubectl get "${V1_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
     -o jsonpath='{.status.phase}')"
-  latest_commit="$(kubectl get "${V1_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
-    -o jsonpath='{range .status.commitHistory[*]}{.time}{"\t"}{.status}{"\t"}{.image}{"\n"}{end}' |
-    LC_ALL=C sort -r -k1,1 | sed -n '1p')"
-  IFS=$'\t' read -r latest_commit_time latest_commit_status latest_commit_image <<<"${latest_commit}"
+  running_since="$(kubectl get "${V1_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
+    -o jsonpath='{.status.state.running.startedAt}')"
+  commit="$(v1_commit_for_pod "${namespace}" "${name}" "${expected_pod}" || true)"
+  IFS=$'\t' read -r commit_time commit_status commit_predicated_status commit_image <<<"${commit}"
   pod_names="$(kubectl get pods -n "${namespace}" \
     -l "app.kubernetes.io/name=${name},app.kubernetes.io/part-of=devbox,app.kubernetes.io/managed-by=sealos" \
     -o name)"
 
-  [ "${phase}" = "Stopped" ] &&
-    [ -n "${latest_commit_time}" ] &&
-    [ "${latest_commit_status}" = "Success" ] &&
-    [ -n "${latest_commit_image}" ] &&
-    [ -z "${pod_names}" ]
+  [ "${desired_state}" = "Stopped" ] &&
+    [ "${phase}" = "Stopped" ] &&
+    [ -z "${running_since}" ] &&
+    [ "${commit_time}" = "${expected_commit_time}" ] &&
+    [ "${commit_status}" = "Success" ] &&
+    [ "${commit_predicated_status}" = "Success" ] &&
+    [ "${commit_image}" = "${expected_commit_image}" ] &&
+    [ -z "${pod_names}" ] &&
+    registry_manifest_exists "${expected_commit_image}"
 }
 
 wait_for_v1_devboxes_to_stop() {
-  local states_file=$1
+  local baselines_file=$1
   local timeout_seconds=$2
   local poll_seconds=$3
   local deadline=$((SECONDS + timeout_seconds))
   local pending
   local namespace
   local name
-  local state
+  local expected_pod
+  local expected_commit_time
+  local expected_commit_image
 
   while :; do
     pending=()
-    while IFS=$'\t' read -r namespace name state; do
+    while IFS=$'\t' read -r namespace name expected_pod expected_commit_time expected_commit_image; do
       [ -n "${name}" ] || continue
-      if [ "${state}" = "Running" ] && ! v1_devbox_stop_is_durable "${namespace}" "${name}"; then
+      if ! v1_devbox_stop_is_durable \
+        "${namespace}" "${name}" "${expected_pod}" "${expected_commit_time}" "${expected_commit_image}"; then
         pending+=("${namespace}/${name}")
       fi
-    done <"${states_file}"
+    done <"${baselines_file}"
 
     if [ "${#pending[@]}" -eq 0 ]; then
-      migration_info "All running v1 DevBoxes have durable commits and no remaining Pods"
+      migration_info "All running v1 DevBoxes stopped, cleared Running state, and published their active Pod commits"
       return 0
     fi
     if [ "${SECONDS}" -ge "${deadline}" ]; then
@@ -405,6 +561,29 @@ latest_successful_v1_commit_image() {
   printf '%s' "${latest_commit#*$'\t'}"
 }
 
+v1_stop_baseline_image() {
+  local namespace=$1
+  local name=$2
+  local baselines_file="${MIGRATION_BACKUP_DIR}/stop-commit-baselines.tsv"
+  local baseline_namespace
+  local baseline_name
+  local baseline_pod
+  local baseline_time
+  local baseline_image
+
+  [ -f "${baselines_file}" ] || return 1
+  while IFS=$'\t' read -r baseline_namespace baseline_name baseline_pod baseline_time baseline_image; do
+    if [ "${baseline_namespace}" = "${namespace}" ] &&
+      [ "${baseline_name}" = "${name}" ] &&
+      [ -n "${baseline_pod}" ] && [ -n "${baseline_time}" ]; then
+      printf '%s' "${baseline_image}"
+      return 0
+    fi
+  done <"${baselines_file}"
+
+  return 1
+}
+
 preserved_devbox_spec_snapshot() {
   local namespace=$1
   local name=$2
@@ -444,6 +623,7 @@ migrate_one_devbox() {
   local original_state=$3
   local source_image
   local committed_image
+  local verified_stop_image
   local storage_limit
   local storage_patch=""
   local runtime_class_name
@@ -471,6 +651,12 @@ migrate_one_devbox() {
       -o jsonpath='{.spec.image}')"
     committed_image="$(latest_successful_v1_commit_image "${namespace}" "${name}")"
     committed_image="${committed_image:-${source_image}}"
+    if [ "${original_state}" = "Running" ]; then
+      verified_stop_image="$(v1_stop_baseline_image "${namespace}" "${name}" || true)"
+      if [ -n "${verified_stop_image}" ] && [ "${committed_image}" != "${verified_stop_image}" ]; then
+        migration_die "Latest successful commit for DevBox ${namespace}/${name} does not match the verified stop commit."
+      fi
+    fi
     v1_squash="$(kubectl get "${V2_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
       -o jsonpath='{.spec.squash}')"
     v1_runtime_class_name="$(kubectl get "${V2_DEVBOX_RESOURCE}" "${name}" -n "${namespace}" \
@@ -632,17 +818,37 @@ mark_v2_as_only_stored_version() {
     -p '{"status":{"storedVersions":["v1alpha2"]}}'
 }
 
-validate_final_v2_crd() {
+wait_for_final_v2_crd() {
   local crd_name=$1
+  local timeout_seconds=${DEVBOX_V1_MIGRATION_CRD_TIMEOUT_SECONDS:-120}
+  local poll_seconds=${DEVBOX_V1_MIGRATION_CRD_POLL_SECONDS:-${DEVBOX_V1_MIGRATION_POLL_SECONDS:-5}}
+  local deadline=$((SECONDS + timeout_seconds))
   local matrix
   local stored_versions
 
-  matrix="$(crd_version_matrix "${crd_name}")"
-  stored_versions="$(crd_stored_versions "${crd_name}")"
-  [ "${matrix}" = "v1alpha2:true:true" ] ||
-    migration_die "Unexpected final versions for ${crd_name}: ${matrix}"
-  [ "${stored_versions}" = "v1alpha2" ] ||
-    migration_die "Unexpected storedVersions for ${crd_name}: ${stored_versions}"
+  while :; do
+    matrix="$(crd_version_matrix "${crd_name}" 2>/dev/null || true)"
+    stored_versions="$(crd_stored_versions "${crd_name}" 2>/dev/null || true)"
+    if [ "${matrix}" = "v1alpha2:true:true" ] &&
+      [ "${stored_versions}" = "v1alpha2" ]; then
+      migration_info "CRD ${crd_name} now stores only v1alpha2"
+      return 0
+    fi
+
+    if [ "${SECONDS}" -ge "${deadline}" ]; then
+      migration_die "Timed out waiting for final v1alpha2 CRD ${crd_name}: versions=${matrix:-<empty>}, storedVersions=${stored_versions:-<empty>}"
+    fi
+
+    if [ "${matrix}" = "v1alpha2:true:true" ]; then
+      migration_warn "CRD ${crd_name} has not published storedVersions=v1alpha2 yet; refreshing the status"
+      if ! mark_v2_as_only_stored_version "${crd_name}"; then
+        migration_warn "Failed to refresh storedVersions for ${crd_name}; retrying"
+      fi
+    else
+      migration_warn "Waiting for final v1alpha2 versions on ${crd_name}: ${matrix:-<empty>}"
+    fi
+    sleep "${poll_seconds}"
+  done
 }
 
 delete_v1_controller_deployment() {
@@ -719,8 +925,8 @@ complete_v2_storage_migration() {
   kubectl apply -f "${chart_dir}/crds"
   kubectl wait --for=condition=Established "crd/${DEVBOX_CRD_NAME}" --timeout=60s
   kubectl wait --for=condition=Established "crd/${DEVBOX_RELEASE_CRD_NAME}" --timeout=60s
-  validate_final_v2_crd "${DEVBOX_CRD_NAME}"
-  validate_final_v2_crd "${DEVBOX_RELEASE_CRD_NAME}"
+  wait_for_final_v2_crd "${DEVBOX_CRD_NAME}"
+  wait_for_final_v2_crd "${DEVBOX_RELEASE_CRD_NAME}"
   kubectl get "${V2_DEVBOX_RESOURCE}" -A >/dev/null
   kubectl get "${V2_DEVBOX_RELEASE_RESOURCE}" -A >/dev/null
 
@@ -743,6 +949,7 @@ migrate_controller_v1_to_v2() {
 
   require_migration_command kubectl
   require_migration_command helm
+  require_migration_command curl
   require_migration_command sed
   require_migration_command sort
   if [ -n "${resume_dir}" ] && [ ! -d "${resume_dir}" ]; then
@@ -819,9 +1026,13 @@ migrate_controller_v1_to_v2() {
 
   ensure_no_pending_v1_releases
   scale_frontend_write_paths "${backup_dir}" "${release_namespace}"
-  stop_running_v1_devboxes "${backup_dir}/original-states.tsv"
+  wait_and_record_v1_stop_commit_baselines \
+    "${backup_dir}/original-states.tsv" "${backup_dir}/stop-commit-baselines.tsv" \
+    "${timeout_seconds}" "${poll_seconds}"
+  load_migration_registry_credentials
+  stop_running_v1_devboxes "${backup_dir}/stop-commit-baselines.tsv"
   wait_for_v1_devboxes_to_stop \
-    "${backup_dir}/original-states.tsv" "${timeout_seconds}" "${poll_seconds}"
+    "${backup_dir}/stop-commit-baselines.tsv" "${timeout_seconds}" "${poll_seconds}"
   kubectl get "${V1_DEVBOX_RESOURCE}" -A -o json >"${backup_dir}/devboxes-after-stop.json"
 
   record_and_scale_deployment "${backup_dir}" "${controller_namespace}" devbox-controller-manager

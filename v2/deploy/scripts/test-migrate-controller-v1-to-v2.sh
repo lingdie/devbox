@@ -38,13 +38,30 @@ if [ "${command}" = "get" ] && [ "${resource}" = "crd" ]; then
       printf 'v1alpha1:true:true\n'
     fi
   elif [[ "${args}" == *'.status.storedVersions'* ]]; then
+    if [[ "${args}" == *'{range .status.storedVersions[*]}{.}'* ]]; then
+      exit 0
+    fi
     if [ -f "${FAKE_STATE}/final" ]; then
+      if [ "${FAKE_TRANSIENT_EMPTY_STORED_VERSIONS:-0}" = "1" ] &&
+        [ ! -f "${FAKE_STATE}/stored-versions-observed-${name}" ]; then
+        touch "${FAKE_STATE}/stored-versions-observed-${name}"
+        exit 0
+      fi
       printf 'v1alpha2\n'
     else
       printf 'v1alpha1\n'
     fi
   elif [[ "${args}" == *'-o yaml'* ]]; then
     printf 'apiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\nmetadata:\n  name: %s\n' "${name}"
+  fi
+  exit 0
+fi
+
+if [ "${command}" = "get" ] && [ "${resource}" = "configmap" ] && [ "${name}" = "registry-config" ]; then
+  if [[ "${args}" == *'.data.ADMIN_USER'* ]]; then
+    printf 'registry-user'
+  elif [[ "${args}" == *'.data.ADMIN_PASSWORD'* ]]; then
+    printf 'registry-password'
   fi
   exit 0
 fi
@@ -79,12 +96,39 @@ if [ "${command}" = "get" ] && [ "${resource}" = "devboxes.v1alpha1.devbox.sealo
     printf 'ns-a\tbox-a\tRunning\nns-a\tbox-b\tStopped\n'
   elif [[ "${args}" == *'-A -o json'* ]]; then
     printf '{"apiVersion":"v1","items":[]}'
+  elif [[ "${args}" == *'.spec.state'* ]]; then
+    if [ ! -f "${FAKE_STATE}/stop-requested-${name}" ]; then
+      printf 'Running'
+    elif [ "${FAKE_TRANSIENT_DESIRED_RUNNING_STATE:-0}" = "1" ] &&
+      [ ! -f "${FAKE_STATE}/desired-state-observed-${name}" ]; then
+      touch "${FAKE_STATE}/desired-state-observed-${name}"
+      printf 'Running'
+    else
+      printf 'Stopped'
+    fi
   elif [[ "${args}" == *'.status.phase'* ]]; then
-    printf 'Stopped'
+    if [ -f "${FAKE_STATE}/stop-requested-${name}" ]; then
+      printf 'Stopped'
+    else
+      printf 'Running'
+    fi
+  elif [[ "${args}" == *'.status.state.running.startedAt'* ]]; then
+    if [ ! -f "${FAKE_STATE}/stop-requested-${name}" ]; then
+      printf '2026-07-20T10:00:01Z'
+    elif [ "${FAKE_TRANSIENT_RUNNING_STATE:-0}" = "1" ] &&
+      [ ! -f "${FAKE_STATE}/running-state-observed-${name}" ]; then
+      touch "${FAKE_STATE}/running-state-observed-${name}"
+      printf '2026-07-20T10:00:01Z'
+    fi
   elif [[ "${args}" == *'.status.commitHistory[*]'* ]]; then
-    printf '2026-07-19T10:00:00Z\tSuccess\tregistry.example/ns-a/%s:previous\n' "${name}"
-    printf '2026-07-20T10:00:00Z\t%s\tregistry.example/ns-a/%s:stopped\n' \
-      "${FAKE_COMMIT_STATUS:-Success}" "${name}"
+    printf '2026-07-19T10:00:00Z\t%s-previous\tSuccess\tSuccess\tregistry.example/ns-a/%s:previous\n' \
+      "${name}" "${name}"
+    current_status=Pending
+    if [ -f "${FAKE_STATE}/stop-requested-${name}" ]; then
+      current_status="${FAKE_COMMIT_STATUS:-Success}"
+    fi
+    printf '2026-07-20T10:00:00Z\t%s-current\t%s\tSuccess\tregistry.example/ns-a/%s:stopped\n' \
+      "${name}" "${current_status}" "${name}"
   fi
   exit 0
 fi
@@ -99,6 +143,10 @@ if [ "${command}" = "get" ] && [ "${resource}" = "devboxreleases.v1alpha1.devbox
 fi
 
 if [ "${command}" = "get" ] && [ "${resource}" = "pods" ]; then
+  if [[ "${args}" == *'app.kubernetes.io/name=box-a,'* ]] &&
+    [ ! -f "${FAKE_STATE}/stop-requested-box-a" ]; then
+    printf 'box-a-current\n'
+  fi
   exit 0
 fi
 
@@ -215,7 +263,19 @@ if [ "${command}" = "get" ] && [[ "${args}" == *'-o name'* ]]; then
 fi
 
 if [ "${command}" = "patch" ] && [ "${resource}" = "crd" ]; then
+  if [[ "${args}" == *'--subresource=status'* ]]; then
+    exit 0
+  fi
   touch "${FAKE_STATE}/bridge-${name}"
+  exit 0
+fi
+
+if [ "${command}" = "patch" ] && [ "${resource}" = "devboxes.v1alpha1.devbox.sealos.io" ]; then
+  if [[ "${args}" == *'"state":"Stopped"'* ]]; then
+    touch "${FAKE_STATE}/stop-requested-${name}"
+  elif [[ "${args}" == *'"state":"Running"'* ]]; then
+    rm -f "${FAKE_STATE}/stop-requested-${name}"
+  fi
   exit 0
 fi
 
@@ -254,14 +314,28 @@ printf '\n' >>"${COMMAND_LOG}"
 exit 0
 EOF
 
-chmod +x "${FAKE_BIN}/kubectl" "${FAKE_BIN}/helm"
+cat >"${FAKE_BIN}/curl" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+
+printf 'curl' >>"${COMMAND_LOG}"
+printf ' %q' "$@" >>"${COMMAND_LOG}"
+printf '\n' >>"${COMMAND_LOG}"
+printf '200'
+EOF
+
+chmod +x "${FAKE_BIN}/kubectl" "${FAKE_BIN}/helm" "${FAKE_BIN}/curl"
 
 export COMMAND_LOG FAKE_STATE
 export PATH="${FAKE_BIN}:${PATH}"
 export DEVBOX_V1_MIGRATION_BACKUP_ROOT="${TMP_DIR}/backups"
 export DEVBOX_V1_MIGRATION_POLL_SECONDS=0
 export DEVBOX_V1_MIGRATION_TIMEOUT_SECONDS=5
+export DEVBOX_V1_MIGRATION_CRD_TIMEOUT_SECONDS=5
 export DEVBOX_V1_MIGRATION_RUNTIME_CLASS_NAME=devbox-runtime-v2
+export FAKE_TRANSIENT_EMPTY_STORED_VERSIONS=1
+export FAKE_TRANSIENT_DESIRED_RUNNING_STATE=1
+export FAKE_TRANSIENT_RUNNING_STATE=1
 
 bash "${SCRIPT_DIR}/migrate-controller-v1-to-v2.sh" \
   "${DEPLOY_DIR}/charts/devbox-v2" devbox-system
@@ -291,6 +365,36 @@ assert_log_contains 'apply -f'
 assert_log_contains 'helm uninstall devbox-v1 -n devbox-system --wait'
 assert_log_contains 'delete deployment devbox-controller-manager -n devbox-system --ignore-not-found=true'
 
+status_patch_count="$(grep -F -c -- 'patch crd devboxes.devbox.sealos.io --subresource=status' "${COMMAND_LOG}")"
+if [ "${status_patch_count}" -lt 2 ]; then
+  printf 'Expected final CRD convergence to refresh storedVersions after a transient empty read\n' >&2
+  exit 1
+fi
+
+assert_log_contains 'patch devboxes.v1alpha2.devbox.sealos.io box-a'
+assert_log_contains 'curl'
+assert_log_contains '/v2/ns-a/box-a/manifests/stopped'
+
+baseline_file="$(find "${TMP_DIR}/backups" -name stop-commit-baselines.tsv -type f -print -quit)"
+[ -n "${baseline_file}" ] || {
+  printf 'Stop commit baseline was not written\n' >&2
+  exit 1
+}
+grep -F $'ns-a\tbox-a\tbox-a-current\t2026-07-20T10:00:00Z\tregistry.example/ns-a/box-a:stopped' \
+  "${baseline_file}" >/dev/null
+
+running_state_read_count="$(grep -F -c -- '.status.state.running.startedAt' "${COMMAND_LOG}")"
+if [ "${running_state_read_count}" -lt 4 ]; then
+  printf 'Expected migration to keep polling while v1 status.state was still Running\n' >&2
+  exit 1
+fi
+
+desired_state_read_count="$(grep -F -c -- '.spec.state' "${COMMAND_LOG}")"
+if [ "${desired_state_read_count}" -lt 3 ]; then
+  printf 'Expected migration to keep the v1 Controller running while spec.state was still Running\n' >&2
+  exit 1
+fi
+
 completion_file="$(find "${TMP_DIR}/backups" -name migration-complete -type f -print -quit)"
 [ -n "${completion_file}" ] || {
   printf 'Migration completion marker was not written\n' >&2
@@ -309,9 +413,12 @@ if grep -F 'kubectl patch devboxes.v1alpha2.devbox.sealos.io' "${COMMAND_LOG}" |
   exit 1
 fi
 
-rm -f "${FAKE_STATE}/final"
+rm -f "${FAKE_STATE}/final" "${FAKE_STATE}"/stop-requested-* \
+  "${FAKE_STATE}"/desired-state-observed-* "${FAKE_STATE}"/running-state-observed-*
 : >"${COMMAND_LOG}"
 export FAKE_COMMIT_STATUS=Pending
+export FAKE_TRANSIENT_DESIRED_RUNNING_STATE=0
+export FAKE_TRANSIENT_RUNNING_STATE=0
 export DEVBOX_V1_MIGRATION_BACKUP_ROOT="${TMP_DIR}/rollback-backups"
 export DEVBOX_V1_MIGRATION_TIMEOUT_SECONDS=0
 
@@ -323,7 +430,11 @@ fi
 
 assert_log_contains 'scale deployment devbox-frontend -n devbox-system --replicas=1'
 assert_log_contains 'patch devboxes.v1alpha1.devbox.sealos.io box-a'
-assert_log_contains '\"state\":\"Running\"'
+if ! grep -F -- 'patch devboxes.v1alpha1.devbox.sealos.io box-a' "${COMMAND_LOG}" |
+  grep -F -- 'Running' >/dev/null; then
+  printf 'Rollback did not restore the original Running desired state\n' >&2
+  exit 1
+fi
 if grep -F -- 'patch crd devboxes.devbox.sealos.io --type=json' "${COMMAND_LOG}" >/dev/null; then
   printf 'Rollback scenario reached the irreversible CRD bridge unexpectedly\n' >&2
   exit 1

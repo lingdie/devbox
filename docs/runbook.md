@@ -197,10 +197,14 @@ resources. The installer performs the safe order instead:
    release and any residual v1 Controller Deployment, then start the v2 workloads.
 
 The migration requires all v1 DevBoxReleases to be terminal. It also requires
-each originally running DevBox to reach `status.phase=Stopped`, have no matching
-Pod, and have its newest timestamped commit record reach `status=Success` with a
-non-empty image. The newest successful commit image by timestamp is written to
-v2 `spec.image`; the original v1 source image is retained in the
+each originally running DevBox to have exactly one ready active Pod and a
+matching `Pending` commit record before shutdown. That Pod, commit timestamp,
+and image are saved in `stop-commit-baselines.tsv`. After requesting shutdown,
+the migration waits for that exact record to reach `status=Success`, for
+`status.state.running` to clear, for the matching Pod to disappear, and for the
+commit manifest to be readable from the registry. A previous successful commit
+cannot satisfy this check. The verified commit image is written to v2
+`spec.image`; the original v1 source image is retained in the
 `devbox.sealos.io/v1-source-image` annotation. The v1 squash value and source
 RuntimeClass are retained in `devbox.sealos.io/v1-squash` and
 `devbox.sealos.io/v1-runtime-class-name`. The audit TSV records those values and
@@ -231,10 +235,11 @@ Backups are written to:
 ```
 
 Important files are `devboxes-before-stop.json`, `devboxes-after-stop.json`,
-`devboxreleases-v1.json`, `original-states.tsv`, `scaled-deployments.tsv`,
-`migrated-devboxes.tsv`, and `migration-complete`. The JSON backups retain the
-complete v1 commit history; only the newest successful image is promoted into
-the v2 DevBox status model.
+`devboxreleases-v1.json`, `original-states.tsv`, `stop-commit-baselines.tsv`,
+`scaled-deployments.tsv`, `migrated-devboxes.tsv`, and `migration-complete`. The
+JSON backups retain the complete v1 commit history; the stop baseline identifies
+which active Pod commit was verified and promoted into the v2 DevBox status
+model.
 
 If the installer fails before adding the temporary v2 storage version, it
 automatically restores v1 desired states and Deployment replica counts. If it
